@@ -4,6 +4,10 @@ This page lists module additions and major changes in each release. For detailed
 
 ## v10.0.0-alpha.4
 
+- **editable-layers:** `SelectionLayer` passes the drawn shape to `onSelect` as `selection`, a
+  GeoJSON polygon with the selection type. Applications can select objects by position inside
+  the shape instead of by visible pixels. See [`onSelect`](./modules/editable-layers/api-reference/layers/selection-layer.md#onselect-function-required).
+
 - **layers:** [WindEffect](./modules/layers/api-reference/wind-effect.md) supplies scene wind for
   photoreal trees and `WindExtension`. Migrate tree-level `windStrength`, `windDirection`
   and `windTime` to the effect’s `strength`, `direction` and `time`. Use `windEnabled: false`
