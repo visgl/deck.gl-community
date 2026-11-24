@@ -44,6 +44,7 @@ Community layer extensions are available from `@deck.gl-community/layers/extensi
 
 ## Examples
 
+- [Coit RAD scene](/examples/layers/coit)
 - [FlameTrailLayer](/examples/layers/flame-trail)
 - [EdgeMarkerLayer](/examples/layers/edge-markers)
 - [VolumetricVideoLayer](/examples/layers/volumetric-video)
