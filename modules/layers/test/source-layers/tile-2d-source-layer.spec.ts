@@ -234,6 +234,11 @@ test.each([
     },
     expected: null
   },
+  {
+    name: 'clips to the source bounds that the layer resolved',
+    props: {sourceBounds: [0.25, 0.25, 0.75, 0.75]},
+    expected: [0.25, 0.25, 0.75, 0.75]
+  },
   {name: 'does not clip without bounds', props: {}, expected: null}
 ])('Tile2DSourceLayer#default raster render $name', ({props, expected}) => {
   const layer = createLayer(props as any);
@@ -318,6 +323,56 @@ test('Tile2DSourceLayer renders and caches shared tile layers', () => {
   expect(layer.renderLayers()[0]).toBe(firstRender[0]);
   layer.state.resolvedData = null;
   expect(layer.renderLayers()).toBeNull();
+});
+
+test('Tile2DSourceLayer passes the TileSource metadata bounds to its sublayers', () => {
+  const received: unknown[] = [];
+  const layer = createLayer({
+    id: 'bounded',
+    data: TEST_TILE_SOURCE as any,
+    renderSubLayers: props => {
+      received.push(props.sourceBounds);
+      return {id: props.id} as any;
+    }
+  });
+  const tile = {id: '0-0-0', isLoaded: true, content: {value: 1}, index: {x: 0, y: 0, z: 0}};
+  const tileset = {tiles: [tile], sourceMetadata: null as any};
+  layer.state = {
+    resolvedData: TEST_TILE_SOURCE,
+    resolvedSource: null,
+    tileset,
+    tilesetViews: new Map(),
+    isLoaded: false,
+    frameNumbers: new Map(),
+    tileLayers: new Map(),
+    unsubscribeTilesetEvents: null
+  };
+  layer.getSubLayerProps = (props: any) => props;
+
+  layer.renderLayers();
+  expect(received).toEqual([null]);
+
+  // The TileSource metadata arrives after the first render: the cached tile layers are rebuilt.
+  tileset.sourceMetadata = {
+    boundingBox: [
+      [0.25, 0.25],
+      [0.75, 0.75]
+    ]
+  };
+  layer.renderLayers();
+  expect(received).toEqual([null, [0.25, 0.25, 0.75, 0.75]]);
+
+  // A new layer instance with the same state reuses the cached tile layers.
+  const nextLayer = createLayer(layer.props);
+  nextLayer.state = layer.state;
+  nextLayer.getSubLayerProps = layer.getSubLayerProps;
+  nextLayer.renderLayers();
+  expect(received).toHaveLength(2);
+
+  // The layer props win over the TileSource metadata.
+  layer.props = {...layer.props, extent: [0.1, 0.2, 0.3, 0.4]} as any;
+  layer.renderLayers();
+  expect(received.at(-1)).toEqual([0.1, 0.2, 0.3, 0.4]);
 });
 
 test('Tile2DSourceLayer renders local MVT sources and forwards tile errors', async () => {

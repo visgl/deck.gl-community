@@ -78,6 +78,11 @@ export type Tile2DSourceLayerProps<DataT = unknown> = Omit<
         _offset: number;
         tile: Tile2DHeader<DataT>;
         tileSource: TileSourceRuntime;
+        /**
+         * Bounds of the source as `[west, south, east, north]`: `extent`, else
+         * `metadata.boundingBox`, else the bounds in the TileSource metadata. Null when unbounded.
+         */
+        sourceBounds: [number, number, number, number] | null;
       }
     ) => Layer | null | LayersList;
     /** Maximum tile count kept in cache. */
@@ -128,6 +133,8 @@ type Tile2DSourceLayerState<DataT> = {
   isLoaded: boolean;
   frameNumbers: Map<string, number>;
   tileLayers: Map<string, any[]>;
+  /** Source bounds that the cached tile layers were built with, as a cache key. */
+  sourceBoundsKey?: string;
   unsubscribeTilesetEvents: (() => void) | null;
 };
 
@@ -413,6 +420,16 @@ export class Tile2DSourceLayer<DataT = any> extends CompositeLayer<Tile2DSourceL
       return null;
     }
 
+    // The TileSource metadata can arrive after the first tiles render. Rebuild the cached tile
+    // layers when the bounds change, so that the raster clip uses them.
+    const sourceBounds = this._getSourceBounds(tileset);
+    const sourceBoundsKey = sourceBounds ? sourceBounds.join(',') : '';
+    // The key is in `state`, because deck.gl replaces the layer instance on each props update.
+    if (sourceBoundsKey !== (this.state.sourceBoundsKey ?? '')) {
+      this.state.sourceBoundsKey = sourceBoundsKey;
+      tileLayers.clear();
+    }
+
     return tileset.tiles.map(tile => {
       let layers = tileLayers.get(tile.id);
       if (!tile.isLoaded && !tile.content) {
@@ -429,7 +446,8 @@ export class Tile2DSourceLayer<DataT = any> extends CompositeLayer<Tile2DSourceL
               data: tile.content as DataT,
               _offset: 0,
               tile,
-              tileSource: resolvedData
+              tileSource: resolvedData,
+              sourceBounds
             } as any)
           : null;
         layers = this._flattenTileLayers(rendered);
@@ -474,6 +492,20 @@ export class Tile2DSourceLayer<DataT = any> extends CompositeLayer<Tile2DSourceL
         showTileBorders
       } as any)
     ];
+  }
+
+  /**
+   * Returns the source bounds in the same order of precedence as the tileset extent:
+   * `extent`, then `metadata.boundingBox`, then the bounds in the TileSource metadata.
+   */
+  private _getSourceBounds(tileset: {
+    sourceMetadata?: TileSourceMetadata | null;
+  }): [number, number, number, number] | null {
+    const bounds =
+      this.props.extent ??
+      flattenTileBounds(this.props.metadata?.boundingBox) ??
+      flattenTileBounds(tileset.sourceMetadata?.boundingBox);
+    return bounds && bounds.length >= 4 ? [bounds[0], bounds[1], bounds[2], bounds[3]] : null;
   }
 
   /** Resolves the shared tileset configuration from current layer props. */
@@ -775,6 +807,7 @@ function defaultRenderSubLayers<DataT>(
     _offset: number;
     tile: Tile2DHeader<DataT>;
     tileSource: TileSourceRuntime;
+    sourceBounds?: [number, number, number, number] | null;
   }
 ) {
   const {tileSource, showTileBorders, minZoom, maxZoom, tile} = props;
@@ -822,7 +855,7 @@ function defaultRenderSubLayers<DataT>(
         ];
         const clipBounds = getRasterTileClipBounds(
           tileBounds,
-          props.extent ?? flattenTileBounds(props.metadata?.boundingBox)
+          props.sourceBounds ?? props.extent ?? flattenTileBounds(props.metadata?.boundingBox)
         );
         layers.push(
           new BitmapLayer(
