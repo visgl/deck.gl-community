@@ -4,7 +4,13 @@
 
 import {CompositeLayer, _GlobeViewport as GlobeViewport} from '@deck.gl/core';
 import {SimpleMeshLayer} from '@deck.gl/mesh-layers';
-import type {CompositeLayerProps, Position, UpdateParameters} from '@deck.gl/core';
+import type {
+  AccessorContext,
+  AccessorFunction,
+  CompositeLayerProps,
+  Position,
+  UpdateParameters
+} from '@deck.gl/core';
 
 /** Radius and height of each ring from the steel point to the beveled plastic cap. */
 const PROFILE = [
@@ -106,7 +112,7 @@ export type PinLayerProps<DataT = unknown> = CompositeLayerProps & {
   /** One row per pin. */
   data: readonly DataT[];
   /** Returns the longitude, latitude, and optional altitude of the pin tip. */
-  getPosition: (object: DataT) => Position;
+  getPosition: AccessorFunction<DataT, Position>;
 };
 
 /** Draws shaded 3D pins with a nominal screen width of 24 pixels. */
@@ -124,17 +130,7 @@ export class PinLayer<DataT = unknown> extends CompositeLayer<PinLayerProps<Data
     const {data, getPosition, updateTriggers} = this.props;
     const {viewport} = this.context;
     const isGlobe = viewport instanceof GlobeViewport;
-    // The overlaid canvas has no depth buffer shared with the basemap.
-    const visibleData = isGlobe
-      ? data.flatMap((object, index) => {
-          const [longitude, latitude, altitude = 0] = getPosition(object);
-          const [x, y, z] = viewport.projectPosition([longitude, latitude, altitude]);
-          const [cameraX, cameraY, cameraZ] = viewport.cameraPosition;
-          // A point faces the camera when its outward normal points toward the camera.
-          const facesCamera = x * (cameraX - x) + y * (cameraY - y) + z * (cameraZ - z) > 0;
-          return facesCamera ? [this.getSubLayerRow({}, object, index)] : [];
-        })
-      : data;
+    const visibleData = isGlobe ? this.filterGlobePins(viewport) : data;
 
     const subLayerProps = this.getSubLayerProps({
       id: 'mesh',
@@ -152,6 +148,21 @@ export class PinLayer<DataT = unknown> extends CompositeLayer<PinLayerProps<Data
       getOrientation: isGlobe ? [0, 0, 0] : [0, 0, -45],
       getColor: [255, 255, 255],
       material: {ambient: 0.45, diffuse: 0.65, specularColor: [0, 0, 0]}
+    });
+  }
+
+  private filterGlobePins(viewport: GlobeViewport) {
+    const {data, getPosition} = this.props;
+    const context: AccessorContext<DataT> = {index: 0, data, target: []};
+    const [cameraX, cameraY, cameraZ] = viewport.cameraPosition;
+    // The overlaid canvas has no depth buffer shared with the basemap.
+    return data.flatMap((object, index) => {
+      context.index = index;
+      const [longitude, latitude, altitude = 0] = getPosition(object, context);
+      const [x, y, z] = viewport.projectPosition([longitude, latitude, altitude]);
+      // A point faces the camera when its outward normal points toward the camera.
+      const facesCamera = x * (cameraX - x) + y * (cameraY - y) + z * (cameraZ - z) > 0;
+      return facesCamera ? [this.getSubLayerRow({}, object, index)] : [];
     });
   }
 }

@@ -13,7 +13,12 @@ it('renders every map pin and culls pins on the far side of a globe', () => {
   const data = [back, front];
   const layer = new PinLayer({
     data,
-    getPosition: position => position,
+    getPosition: (position, context) => {
+      expect(context.data).toBe(data);
+      expect(context.target).toBeInstanceOf(Array);
+      expect(data[context.index]).toBe(position);
+      return position;
+    },
     updateTriggers: {getPosition: 1},
     pickable: true
   });

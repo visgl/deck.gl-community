@@ -31,7 +31,7 @@ const layer = new PinLayer({
 In addition to standard deck.gl composite layer properties, `PinLayer` accepts:
 
 - `data` is an array with one object per pin.
-- `getPosition` is a required accessor that returns `[longitude, latitude]` or `[longitude, latitude, altitude]` for the pin tip. Altitude is measured in meters.
+- `getPosition` is a required accessor that returns `[longitude, latitude]` or `[longitude, latitude, altitude]` for the pin tip. Altitude is measured in meters. The accessor receives the original row and deck.gl accessor context, including its index in the source array.
 
 ## Attribution
 
