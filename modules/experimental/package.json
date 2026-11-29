@@ -30,28 +30,29 @@
   },
   "files": [
     "dist",
-    "src"
+    "src",
+    "THIRD-PARTY-NOTICES.md"
   ],
   "scripts": {
     "test": "vitest run",
     "test-watch": "vitest"
   },
   "dependencies": {
-    "@loaders.gl/tiles": "5.0.0-rc.2",
-    "@loaders.gl/tiles-3d": "5.0.0-rc.2",
-    "@luma.gl/shaders": "10.0.0-beta.3"
+    "@loaders.gl/tiles": "5.0.3",
+    "@loaders.gl/tiles-3d": "5.0.3",
+    "@luma.gl/shaders": "10.0.0"
   },
   "peerDependencies": {
-    "@deck.gl/core": "10.0.0-alpha.2",
-    "@deck.gl/geo-layers": "10.0.0-alpha.2",
-    "@deck.gl/layers": "10.0.0-alpha.2",
-    "@deck.gl/mesh-layers": "10.0.0-alpha.2",
-    "@loaders.gl/core": "5.0.0-rc.2",
-    "@luma.gl/core": "10.0.0-beta.3",
-    "@luma.gl/engine": "10.0.0-beta.3"
+    "@deck.gl/core": "10.0.0-alpha.3",
+    "@deck.gl/geo-layers": "10.0.0-alpha.3",
+    "@deck.gl/layers": "10.0.0-alpha.3",
+    "@deck.gl/mesh-layers": "10.0.0-alpha.3",
+    "@loaders.gl/core": "5.0.3",
+    "@luma.gl/core": "10.0.0",
+    "@luma.gl/engine": "10.0.0"
   },
   "devDependencies": {
-    "@loaders.gl/core": "5.0.0-rc.2",
-    "@luma.gl/core": "10.0.0-beta.3"
+    "@loaders.gl/core": "5.0.3",
+    "@luma.gl/core": "10.0.0"
   }
 }

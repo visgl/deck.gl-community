@@ -119,7 +119,7 @@ async function mountLayerDocsExample(container, highlight, mountProps = {}) {
   switch (highlight) {
     case 'skybox-layer': {
       const {mountSkyboxMapViewExample} = await import(
-        '../../../../examples/layers/skybox-map-view/app'
+        '../../../../examples/sky-layers/skybox-map-view/app'
       );
       return mountSkyboxMapViewExample(container, {showInfoOverlay: false, ...mountProps});
     }
@@ -163,7 +163,7 @@ async function mountLayerDocsExample(container, highlight, mountProps = {}) {
       return mountGettingStartedExample(container, {showControlsWidget: false, ...mountProps});
     }
     case 'tree-layer': {
-      const {mountSeasonalFarmExample} = await import('../../../../examples/layers/seasonal-farm/app');
+      const {mountSeasonalFarmExample} = await import('../../../../examples/vegetation-layers/seasonal-farm/app');
       return mountSeasonalFarmExample(container, mountProps);
     }
     case 'flame-trail-layer': {
@@ -182,13 +182,13 @@ async function mountLayerDocsExample(container, highlight, mountProps = {}) {
     }
     case 'horizon-graph-layer': {
       const {mountHorizonGraphLayerExample} = await import(
-        '../../../../modules/timeline-layers/examples/horizon-graph-layer/app'
+        '../../../../examples/layers/horizon-graph-layer/app'
       );
       return mountHorizonGraphLayerExample(container, {showInfoWidget: false, ...mountProps});
     }
     case 'multi-horizon-graph-layer': {
       const {mountMultiHorizonGraphLayerExample} = await import(
-        '../../../../modules/timeline-layers/examples/horizon-graph-layer/app'
+        '../../../../examples/layers/horizon-graph-layer/app'
       );
       return mountMultiHorizonGraphLayerExample(container, {showInfoWidget: false, ...mountProps});
     }
@@ -196,13 +196,16 @@ async function mountLayerDocsExample(container, highlight, mountProps = {}) {
       return mountTimeAxisLayerExample(container, mountProps);
     case 'vertical-grid-layer':
       return mountVerticalGridLayerExample(container, mountProps);
-    case 'animation-layer':
-    case 'block-layer':
     case 'time-delta-layer': {
-      const {mountInfovisLayerPrimitivesExample} = await import(
-        '../../../../examples/infovis-layers/layer-primitives/app'
+      const {mountTimeDeltaExample} = await import('../../../../examples/layers/time-delta-layer/app');
+      return mountTimeDeltaExample(container, {showInfoOverlay: false, ...mountProps});
+    }
+    case 'animation-layer':
+    case 'block-layer': {
+      const {mountAnimatedBlocksExample} = await import(
+        '../../../../examples/layers/animated-blocks/app'
       );
-      return mountInfovisLayerPrimitivesExample(container, {
+      return mountAnimatedBlocksExample(container, {
         highlight,
         showInfoOverlay: false,
         ...mountProps
@@ -711,7 +714,7 @@ function createStaticFlowDocsLayers({highlight, LineLayer, TextLayer}) {
 async function mountTimeAxisLayerExample(container, mountProps = {}) {
   const {Deck, OrthographicView} = await import('@deck.gl/core');
   const {LineLayer, TextLayer} = await import('@deck.gl/layers');
-  const {TimeAxisLayer} = await import('@deck.gl-community/timeline-layers');
+  const {TimeAxisLayer} = await import('@deck.gl-community/layers/timeline-layers');
   const rootElement = createRoot(container);
   const {startTimeMs, endTimeMs, checkpoints} = createTimelineDocsData();
 
@@ -771,7 +774,7 @@ async function mountTimeAxisLayerExample(container, mountProps = {}) {
 async function mountVerticalGridLayerExample(container, mountProps = {}) {
   const {Deck, OrthographicView} = await import('@deck.gl/core');
   const {LineLayer, TextLayer} = await import('@deck.gl/layers');
-  const {VerticalGridLayer} = await import('@deck.gl-community/timeline-layers');
+  const {VerticalGridLayer} = await import('@deck.gl-community/layers/timeline-layers');
   const rootElement = createRoot(container);
   const {startTimeMs, endTimeMs, checkpoints} = createTimelineDocsData();
 

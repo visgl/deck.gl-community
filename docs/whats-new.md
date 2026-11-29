@@ -4,15 +4,34 @@ This page lists module additions and major changes in each release. For detailed
 
 ## v10.0.0-alpha.4
 
+- **layers:** [WindEffect](./modules/layers/api-reference/wind-effect.md) supplies scene wind for
+  photoreal trees and `WindExtension`. Migrate tree-level `windStrength`, `windDirection`
+  and `windTime` to the effect’s `strength`, `direction` and `time`. Use `windEnabled: false`
+  to shelter a tree layer. Standalone Gaussian splats are wind-independent.
+- **layers:** [WindFieldLayer](./modules/geo-layers/api-reference/wind-layer.md) replaces the
+  former `WindLayer` export for station-based wind visualization.
+- **layers:** [SplatLayer](./modules/layers/api-reference/splat-layer.md) is available from
+  `@deck.gl-community/layers/splat-layers`. Existing imports remain available.
+- **layers:** experimental [EdgeMarkerLayer](./modules/layers/api-reference/edge-marker-layer.md)
+  shows targets as rings inside the viewport margins and docks arrows for targets outside the
+  margins, behind the camera, or beyond the globe horizon. Import it from
+  `@deck.gl-community/layers/common-layers`.
+- **layers:** [ZoomOpacityExtension](./modules/layers/api-reference/zoom-opacity-extension.md)
+  fades layers by viewport zoom on WebGL2 and WebGPU.
+- **layers:** Moved the infovis primitives into the [common and timeline subpaths](./upgrade-guide.md#infovis-and-timeline-packages).
+
 - **layers:** Import [SelectionPulseExtension](./modules/layers/api-reference/selection-pulse-extension.md)
   from `@deck.gl-community/layers/extensions`. The existing imports remain available.
 - **layers:** [SplatLayer](./modules/layers/api-reference/splat-layer.md#scene-assets-and-installation) supports worker-backed RAD and static scenes. Existing prepared layers can opt into shared scene sorting with a sort domain.
+- **layers:** [RasterSourceLayer](./modules/layers/api-reference/source-layer.md#projected-rasters)
+  accepts `resolveCRSDefinition` for source identifiers that need a projected or geographic CRS
+  definition. Both CPU and GPU bitmap placement use the resolved definition.
 
 - **react-fiber:** removed. The renderer moved to deck.gl, where it is `@deck.gl/react` from v10.
   See the [upgrade guide](./upgrade-guide.md#react-fiber).
 - **react:** [`DeckCanvas`](./modules/react/api-reference/deck-canvas.md) attaches several
   React presentation canvases to one application-owned Deck, each with its own views, layers
-  and widgets. Import it from `@deck.gl-community/react/deck-canvas`.
+  and widgets. Import it from `@deck.gl-community/react`.
 
 ## v10.0.0-alpha.3
 
@@ -91,7 +110,7 @@ Gallery pages, inline documentation examples, and all 37 standalone HTML example
 
 - Shorter [`TreeLayer`](/docs/modules/layers/api-reference/tree-layer) and
   [`SplatLayer`](/docs/modules/layers/api-reference/splat-layer) reference pages. The
-  [Seasonal Farm](/examples/layers/seasonal-farm) TreeLayer demo uses a settings panel for season,
+  [Seasonal Farm](/examples/vegetation-layers/seasonal-farm) TreeLayer demo uses a settings panel for season,
   crops, wind, size, crown characteristics and canopy budgets, with no text drawn over the canvas.
   The Tree Lab example is removed.
 
@@ -123,6 +142,12 @@ Gallery pages, inline documentation examples, and all 37 standalone HTML example
 
 - v9.4.7 also publishes the v9.4.6 changes below, whose npm release was interrupted after only
   `@deck.gl-community/react` published.
+
+- Breaking change for v10: editable-layers removes nine standard
+  GeoJSON type re-exports, unused `AnyGeoJson` and `Style` aliases, and the generic
+  `toDeckColor`, `utils`, and `_memoize` exports. Import GeoJSON types from `geojson`;
+  use the package's `Simple*` types for editable data. See the
+  [public export migration](./upgrade-guide.md#public-export-cleanup).
 
 - `EditableGeoJsonLayer` tooltips are no longer pickable. Before, hovering a measurement tooltip
   (such as the one left under the cursor after finishing a `DrawLineStringMode` line) made
@@ -236,11 +261,13 @@ Gallery pages, inline documentation examples, and all 37 standalone HTML example
 
 - The playground adds a **Vega** tab with live JSON editing and shared declarative unit-layout and bar-chart examples.
 
-- A private, unpublished [Vega renderer experiment](./modules/vega/README.md) ports SandDance’s MIT-licensed Vega/deck.gl renderer to vis.gl 9.4, with animated unit-layout examples and upstream attribution.
+- A private, unpublished [Vega renderer experiment](./modules/playground/vega-layers.md) ports SandDance’s MIT-licensed Vega/deck.gl renderer to vis.gl 9.4, with animated unit-layout examples and upstream attribution.
 
 - The BasemapLayers overview includes a synchronized comparison with MapLibre, with map, globe, and first-person views.
 
 - The standalone playground adds local JSON, GeoJSON, CSV, and Arrow IPC uploads with Arrow inspection and `datasource://source-id` layer references.
+- Graph layouts support validated prop-update hooks; `SimpleLayout` refreshes positions when its accessor changes.
+
 - `GraphLayer.layoutTransitionDuration` enables opt-in position interpolation independently of layout redraw throttling.
 
 - The graph viewer includes a live mini-map with click-to-recenter navigation. The playground
@@ -302,3 +329,12 @@ Released: November 20, 2024
 
 - **layers — new module (December 2023):** reusable community layers, initially including tile-source and data-driven 3D tile layers.
 - **graph-layers — new module (April 2023):** graph visualization forked from the archived graph.gl repository.
+
+### Experimental playground SQL adapter
+
+The optional `@deck.gl-community/playground/sql` entry point connects math.gl's SQL parser to
+loaders.gl's Arrow query engine through the existing query-provider contract. Named parameters,
+relational queries, catalog discovery, JSON-backed upload field access, input invalidation and
+optional stable picking IDs are supported. The standalone **SQL filtered points (POC)** example
+demonstrates parameterized filtering and ordering over named Arrow tables. See the SQL provider
+API for supported upstream operations and host responsibilities.

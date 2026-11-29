@@ -1,0 +1,21 @@
+{
+  "name": "example-timeline-layer",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "start": "vite --open",
+    "start-local": "vite --config ../../vite.config.local.mjs"
+  },
+  "dependencies": {
+    "@deck.gl-community/layers": "workspace:*",
+    "@deck.gl/core": "10.0.0-alpha.3",
+    "@deck.gl/widgets": "10.0.0-alpha.3",
+    "@luma.gl/core": "10.0.0",
+    "react": "^19.2.5",
+    "react-dom": "^19.2.5"
+  },
+  "devDependencies": {
+    "vite": "7.3.7"
+  }
+}

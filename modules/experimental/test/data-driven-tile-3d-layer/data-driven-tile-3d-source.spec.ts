@@ -7,18 +7,24 @@ const mocks = vi.hoisted(() => ({
   createI3S: vi.fn(),
   create3DTiles: vi.fn()
 }));
-vi.mock('@loaders.gl/tiles-3d', async importOriginal => ({
-  ...(await importOriginal<typeof import('@loaders.gl/tiles-3d')>()),
+vi.mock('@loaders.gl/tiles-3d/tileset', async importOriginal => ({
+  ...(await importOriginal<typeof import('@loaders.gl/tiles-3d/tileset')>()),
   Tileset3D: class {
     constructor(...args) {
       return mocks.createTileset(...args);
     }
-  },
+  }
+}));
+vi.mock('@loaders.gl/tiles-3d/i3s-source', async importOriginal => ({
+  ...(await importOriginal<typeof import('@loaders.gl/tiles-3d/i3s-source')>()),
   I3SSource: class {
     constructor(...args) {
       return mocks.createI3S(...args);
     }
-  },
+  }
+}));
+vi.mock('@loaders.gl/tiles-3d/tiles-3d-source', async importOriginal => ({
+  ...(await importOriginal<typeof import('@loaders.gl/tiles-3d/tiles-3d-source')>()),
   Tiles3DSource: class {
     constructor(...args) {
       return mocks.create3DTiles(...args);

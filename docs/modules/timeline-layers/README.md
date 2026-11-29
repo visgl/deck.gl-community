@@ -3,27 +3,31 @@ deckVersion: "10.0"
 introduced: "9.2"
 ---
 
-# @deck.gl-community/timeline-layers
+# Timeline Layers
 
-Layers for compact timeline visualizations in deck.gl.
+The `@deck.gl-community/layers/timeline-layers` subpath provides layers for compact timeline visualizations in deck.gl.
 
 ```bash
-npm install @deck.gl-community/timeline-layers
+npm install @deck.gl-community/layers
 ```
 
 :::note
-This module originated from `@deck.gl-community/infovis-layers` and contains HorizonGraph-based timeline renderers alongside the TimeAxis and VerticalGrid timeline utilities.
+These layers originated in the standalone Infovis Layers package and include HorizonGraph-based timeline renderers alongside the TimeAxis and VerticalGrid timeline utilities.
 :::
 
 ## Exports
 
 - `HorizonGraphLayer`
 - `MultiHorizonGraphLayer`
+- `TimelineLayer`
 - `TimeAxisLayer`
 - `VerticalGridLayer`
-- `formatDuration`
+- `TimeDeltaLayer` and synchronized timeline, header, and legend views
+- `formatDuration`, `formatTraceTimeMs`, and `formatTraceTimeRangeMs`
 
 ## API Reference
+
+- [TimeDeltaLayer](./api-reference/time-delta-layer.md)
 
 - [HorizonGraphLayer](./api-reference/horizon-graph-layer.md)
 - [MultiHorizonGraphLayer](./api-reference/multi-horizon-graph-layer.md)

@@ -7,7 +7,7 @@ import {fileURLToPath, pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
 
 const root = new URL('../', import.meta.url);
-const scenePath = 'common-layers/splat-layer/scene';
+const scenePath = 'splat-layers/splat-layer/scene';
 
 // The codecs resolve WASM relative to their modules. Keep those assets with each
 // worker when the bundle changes its URL and the host only serves the worker file.

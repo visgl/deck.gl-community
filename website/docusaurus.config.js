@@ -66,7 +66,17 @@ const config = {
     ]
   ],
 
+  staticDirectories: ['static', '.standalone-static'],
   plugins: [
+    function standaloneExamples() {
+      return {
+        name: 'standalone-examples',
+        async loadContent() {
+          const {buildStandaloneExamples} = await import('./scripts/build-standalone-examples.mjs');
+          await buildStandaloneExamples();
+        }
+      };
+    },
     [
       '@signalwire/docusaurus-plugin-llms-txt',
       {
@@ -98,6 +108,7 @@ const config = {
       '@docusaurus/plugin-client-redirects',
       {
         redirects: [
+          {from: '/examples/editable-layers/widget', to: '/examples/editable-layers/editor'},
           {from: '/docs/category/components', to: '/docs/category/packages'},
           {
             from: [
@@ -122,7 +133,7 @@ const config = {
           },
           {
             from: ['/examples/three/seasonal-farm'],
-            to: '/examples/layers/seasonal-farm'
+            to: '/examples/vegetation-layers/seasonal-farm'
           }
         ]
       }
@@ -152,11 +163,8 @@ const config = {
           // particular, loaders.gl and MapLibre may require different pbf majors.
           modules: ['node_modules', resolve('node_modules'), resolve('../node_modules')],
           alias: {
-            '@deck.gl-community/bing-maps': resolve('../modules/bing-maps/src'),
             '@deck.gl-community/leaflet': resolve('../modules/leaflet/src'),
             '@deck.gl-community/graph-layers': resolve('../modules/graph-layers/src'),
-            '@deck.gl-community/infovis-layers': resolve('../modules/infovis-layers/src'),
-            '@deck.gl-community/timeline-layers': resolve('../modules/timeline-layers/src'),
             '@deck.gl-community/react': resolve('../modules/react/src'),
             '@deck.gl-community/layers': resolve('../modules/layers/src'),
             '@deck.gl-community/editable-layers': resolve('../modules/editable-layers/src'),
@@ -164,19 +172,17 @@ const config = {
             '@deck.gl-community/panels': resolve('../modules/panels/src'),
             '@deck.gl-community/playground': resolve('../modules/playground/src'),
             '@deck.gl-community/widgets': resolve('../modules/widgets/src'),
-            '@deck.gl/aggregation-layers': resolve('../node_modules/@deck.gl/aggregation-layers'),
-            '@deck.gl/arcgis': resolve('../node_modules/@deck.gl/arcgis'),
-            '@deck.gl/carto': resolve('../node_modules/@deck.gl/carto'),
-            '@deck.gl/core': resolve('../node_modules/@deck.gl/core'),
-            '@deck.gl/extensions': resolve('../node_modules/@deck.gl/extensions'),
-            '@deck.gl/geo-layers': resolve('../node_modules/@deck.gl/geo-layers'),
-            '@deck.gl/google-maps': resolve('../node_modules/@deck.gl/google-maps'),
-            '@deck.gl/json': resolve('../node_modules/@deck.gl/json'),
-            '@deck.gl/layers': resolve('../node_modules/@deck.gl/layers'),
-            '@deck.gl/mapbox': resolve('../node_modules/@deck.gl/mapbox'),
-            '@deck.gl/mesh-layers': resolve('../node_modules/@deck.gl/mesh-layers'),
-            '@deck.gl/react$': resolve('node_modules/@deck.gl/react'),
-            '@deck.gl/react/legacy$': resolve('node_modules/@deck.gl/react/dist/legacy/index.js'),
+            '@deck.gl/aggregation-layers$': resolve('../node_modules/@deck.gl/aggregation-layers'),
+            '@deck.gl/arcgis$': resolve('../node_modules/@deck.gl/arcgis'),
+            '@deck.gl/carto$': resolve('../node_modules/@deck.gl/carto'),
+            '@deck.gl/core$': resolve('../node_modules/@deck.gl/core'),
+            '@deck.gl/extensions$': resolve('../node_modules/@deck.gl/extensions'),
+            '@deck.gl/geo-layers$': resolve('../node_modules/@deck.gl/geo-layers'),
+            '@deck.gl/google-maps$': resolve('../node_modules/@deck.gl/google-maps'),
+            '@deck.gl/json$': resolve('../node_modules/@deck.gl/json'),
+            '@deck.gl/layers$': resolve('../node_modules/@deck.gl/layers'),
+            '@deck.gl/mapbox$': resolve('../node_modules/@deck.gl/mapbox'),
+            '@deck.gl/mesh-layers$': resolve('../node_modules/@deck.gl/mesh-layers'),
             // Force the hoisted ESM entry. Webpack otherwise resolves to the
             // package's UMD main, which breaks default imports in vis.gl S2 code.
             long: resolve('../node_modules/long/index.js'),
@@ -202,6 +208,10 @@ const config = {
           // These modules break server side bundling
           new rspack.IgnorePlugin({
             resourceRegExp: /asciify-image/
+          }),
+          // The satellite.js WASM threads build imports these only when it runs in Node.
+          new rspack.IgnorePlugin({
+            resourceRegExp: /^node:(module|worker_threads)$/
           })
         ],
         module: {
@@ -209,7 +219,7 @@ const config = {
             // Vega and its d3 dependencies need native package exports and versions.
             {
               include: [
-                resolve('../modules/vega'),
+                resolve('../modules/playground/src/vega-layers'),
                 /[\\/]node_modules[\\/](?:vega(?:-[^\\/]*)?|d3-[^\\/]*)[\\/]/
               ],
               resolve: {alias: [], modules: ['node_modules']}

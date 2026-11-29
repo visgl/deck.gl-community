@@ -14,8 +14,9 @@ import {
   MultiHorizonGraphLayer,
   TimelineLayer,
   VerticalGridLayer
-} from '../../../timeline-layers/src';
-import {BlockLayer, FastTextLayer, TimeDeltaLayer} from '../../../infovis-layers/src';
+} from '../../src/timeline-layers';
+import {BlockLayer, FastTextLayer} from '../../src/common-layers';
+import {TimeDeltaLayer} from '../../src/timeline-layers';
 import {EditableGeoJsonLayer, ModifyMode} from '../../../editable-layers/src';
 import {EdgeArrowLayer} from '../../../graph-layers/src/layers/edge-layers/edge-arrow-layer';
 import {PathEdgeLayer} from '../../../graph-layers/src/layers/edge-layers/path-edge-layer';
@@ -25,9 +26,9 @@ import {
   FlameTrailLayer,
   PathDirection,
   PathMarkerLayer,
-  PathOutlineLayer,
-  SkyboxLayer
+  PathOutlineLayer
 } from '../../src';
+import {SkyboxLayer} from '../../src/sky-layers';
 import {GeometryLayer} from '../../src/common-layers/dependency-arrow-layer/geometry-layer';
 
 type NativeGpuError = {error?: {message?: string}};

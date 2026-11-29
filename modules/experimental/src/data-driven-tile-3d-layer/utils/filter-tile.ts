@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {Tile3D} from '@loaders.gl/tiles-3d';
+import {Tile3D} from '@loaders.gl/tiles-3d/tileset';
 import {FiltersByAttribute} from '../data-driven-tile-3d-layer';
 import {AttributeStorageInfo, I3SAttributeLoader} from '@loaders.gl/tiles-3d/i3s';
 import {load} from '@loaders.gl/core';

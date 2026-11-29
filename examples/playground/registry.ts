@@ -11,12 +11,12 @@ import * as experimental from '@deck.gl-community/experimental';
 import * as communityGeo from '@deck.gl-community/layers/geo-layers';
 import {H3Grid} from '@deck.gl-community/layers/global-grid-layers/h3';
 import {A5Grid} from '@deck.gl-community/layers/global-grid-layers/a5';
+import {SkyboxLayer, ProceduralSkyLayer} from '@deck.gl-community/layers/sky-layers';
 import * as communityWind from '@deck.gl-community/layers/wind-layers';
 import * as communityGrids from '@deck.gl-community/layers/global-grid-layers';
 import * as graph from '@deck.gl-community/graph-layers';
-import * as infovis from '@deck.gl-community/infovis-layers';
 import * as communityLayers from '@deck.gl-community/layers';
-import * as timeline from '@deck.gl-community/timeline-layers';
+import * as timeline from '@deck.gl-community/layers/timeline-layers';
 import {
   GraphGridLayerSchema,
   type PlaygroundLayerConstructor,
@@ -35,9 +35,10 @@ const LAYERS = Object.fromEntries(
     ...experimental,
     ...communityGeo,
     ...communityWind,
+    SkyboxLayer,
+    ProceduralSkyLayer,
     ...communityGrids,
     ...graph,
-    ...infovis,
     ...communityLayers,
     ...timeline,
     GridLayer: aggregation.GridLayer
