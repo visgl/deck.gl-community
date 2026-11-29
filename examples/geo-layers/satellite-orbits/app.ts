@@ -155,7 +155,7 @@ export function mountSatelliteOrbitsExample(
     onClick: info => {
       const satellite = info.layer?.id === 'orbits' ? (info.object as OrbitSatellite) : null;
       selectedNoradId = satellite?.noradId ?? null;
-      selectedPosition = null;
+      selectedPosition = satellite?.position ?? null;
       flyToZoom = null;
     },
     layers: []
@@ -269,11 +269,13 @@ export function mountSatelliteOrbitsExample(
       viewState = {...INITIAL_VIEW_STATE};
       return;
     }
-    // The layer reports the position of the selected satellite on its next update.
     const noradId = target === 'iss' ? ISS_NORAD_ID : dataset?.geoNoradId;
     if (noradId == null) return;
-    selectedNoradId = noradId;
-    selectedPosition = null;
+    if (selectedNoradId !== noradId) {
+      // The layer reports the new position on its next update.
+      selectedNoradId = noradId;
+      selectedPosition = null;
+    }
     flyToZoom = target === 'iss' ? 4 : 0;
   }
 

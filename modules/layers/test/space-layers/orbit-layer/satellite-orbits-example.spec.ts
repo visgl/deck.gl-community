@@ -4,16 +4,25 @@
 
 import {describe, expect, it, vi} from 'vitest';
 
-import {mountSatelliteOrbitsExample, type SatelliteOrbitsHandle} from './app';
-import fixture from './data/gp-fixture.omm.json';
+import {
+  mountSatelliteOrbitsExample,
+  type SatelliteOrbitsHandle
+} from '../../../../../examples/geo-layers/satellite-orbits/app';
+import fixture from '../../../../../examples/geo-layers/satellite-orbits/data/gp-fixture.omm.json';
 
 type LayerProps = {
   id: string;
   data: unknown;
+  currentTime: number;
+  selectedNoradId: number | null;
+  onSelectedPositionChange: (position: [number, number, number]) => void;
   onDataLoad: (stats: {satellites: number; rejected: number}) => void;
 };
 
-const deckProps: {layers?: {props: LayerProps}[]} = {};
+const deckProps: {
+  layers?: {props: LayerProps}[];
+  viewState?: {longitude: number; latitude: number; zoom: number};
+} = {};
 
 vi.mock('@deck.gl/core', async importOriginal => ({
   ...(await importOriginal<object>()),
@@ -33,8 +42,8 @@ vi.mock('@deck.gl-community/layers/space-layers', async importOriginal => ({
   }
 }));
 
-describe('satellite orbits: dataset switching', () => {
-  it('ignores a late live fetch and a stale data load after switching to the fixture', async () => {
+describe('satellite orbits example', () => {
+  it('switches away from a stale load and recenters on the paused fixture', async () => {
     let resolveLive: (response: Response) => void;
     const slowLive = new Promise<Response>(resolve => {
       resolveLive = resolve;
@@ -47,7 +56,13 @@ describe('satellite orbits: dataset switching', () => {
 
     const controls = new Map<
       string,
-      {value?: string; onchange?: () => void; textContent?: string; disabled?: boolean}
+      {
+        value?: string;
+        onchange?: () => void;
+        onclick?: () => void;
+        textContent?: string;
+        disabled?: boolean;
+      }
     >();
     const panel = {
       style: {},
@@ -119,6 +134,21 @@ describe('satellite orbits: dataset switching', () => {
       expect(getOrbitLayer().props.data).toBe(fixture);
       expect(getControl('status').textContent).toBe(`${fixture.length} satellites`);
       expect(handle!.stats.count).toBe(fixture.length);
+      handle!.setPlaying(false);
+      const iss = getControl('iss');
+      iss.onclick!();
+      const selected = getOrbitLayer();
+      expect(selected.props.selectedNoradId).toBe(25544);
+      selected.props.onSelectedPositionChange([12, 34, 400_000]);
+      getOrbitLayer();
+
+      // Panning the camera does not change the paused time or the selected satellite.
+      Object.assign(deckProps.viewState!, {longitude: 0, latitude: 0, zoom: 1});
+      iss.onclick!();
+      const repeated = getOrbitLayer();
+      expect(repeated.props.currentTime).toBe(selected.props.currentTime);
+      expect(repeated.props.selectedNoradId).toBe(25544);
+      expect(deckProps.viewState).toMatchObject({longitude: 12, latitude: 34, zoom: 4});
     } finally {
       cleanup?.();
       vi.unstubAllGlobals();
