@@ -48,7 +48,8 @@ it('draws and picks an explicit WebGL2 splat capture', async () => {
     pickable: true,
     source: {
       positions: new Float32Array([0, 0, 0]),
-      scales: new Float32Array([8, 8, 8]),
+      // Keep the footprint broad without crossing the orthographic near plane.
+      scales: new Float32Array([8, 8, 0.01]),
       rotations: new Float32Array([1, 0, 0, 0]),
       colors: new Uint8Array([255, 0, 0, 255]),
       opacities: new Float32Array([1])
@@ -68,8 +69,11 @@ it('draws and picks an explicit WebGL2 splat capture', async () => {
   });
   try {
     await expect.poll(() => layer.drawnSplats, {timeout: 15_000}).toBe(1);
-    const pixels = await readFrame(device, texture, framebuffer);
-    expect(pixels[(64 * 128 + 64) * 4]).toBeGreaterThan(100);
+    await expect
+      .poll(async () => (await readFrame(device, texture, framebuffer))[(64 * 128 + 64) * 4], {
+        timeout: 10_000
+      })
+      .toBeGreaterThan(100);
     expect((await deck.pickObjectAsync({x: 64, y: 64}))?.object).toBe(owner);
   } finally {
     deck.finalize();
