@@ -9,9 +9,8 @@ const SH_C0 = 0.28209479177387814;
 
 /** The part of an Arrow vector chunk that a fixed-size list column is read through. */
 type GaussianListChunk = {
-  offset: number;
   length: number;
-  children: {values: ArrayLike<number>; offset: number}[];
+  children: {values: ArrayLike<number>}[];
 };
 
 /** The part of an Arrow vector that the adapter reads. */
@@ -131,11 +130,13 @@ function readFixedSizeList(vector: GaussianColumn, size: number, count: number):
   const out = new Float32Array(count * size);
   let written = 0;
   for (const chunk of vector.data ?? []) {
-    const child = chunk.children[0];
-    // the child's offset counts child values; the chunk's counts list rows
-    const start = child.offset + chunk.offset * size;
-    for (let i = 0; i < chunk.length * size; i++) out[written + i] = child.values[start + i];
-    written += chunk.length * size;
+    const values = chunk.children[0]?.values;
+    const length = chunk.length * size;
+    if (!values || values.length < length || written + length > out.length)
+      throw new Error('Gaussian splat POSITION must contain three values per row.');
+    // Arrow slices the child value buffer along with the list. Start from that buffer's first value.
+    for (let i = 0; i < length; i++) out[written + i] = values[i];
+    written += length;
   }
   if (written !== count * size)
     throw new Error(`Gaussian splat POSITION has ${written / size} rows, not ${count}.`);

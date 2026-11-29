@@ -58,6 +58,14 @@ it('converts a decoded @loaders.gl/splats table into prepared source columns', a
   expect(getSplatSourceFromGaussianSplatsTable(table)).toBe(source);
 });
 
+it('reads positions from sliced Arrow batches', async () => {
+  const table = await loadTable();
+  const slice = table.slice(1);
+  const combined = slice.concat(table.slice(0, 1));
+  const source = getSplatSourceFromGaussianSplatsTable(combined);
+  expect(Array.from(source.positions)).toEqual([-1, 0, 5, 1, 2, 3]);
+});
+
 it('resolves a table as direct data and as instance rows', async () => {
   const table = await loadTable();
   expect(isSplatDataInput(table)).toBe(true);
