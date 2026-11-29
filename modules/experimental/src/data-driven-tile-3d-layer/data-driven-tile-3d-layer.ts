@@ -4,7 +4,9 @@
 
 import {Tile3DLayer, Tile3DLayerProps} from '@deck.gl/geo-layers';
 import {UpdateParameters, Viewport, DefaultProps} from '@deck.gl/core';
-import {TILE_TYPE, Tile3D, Tileset3D, I3SSource, Tiles3DSource} from '@loaders.gl/tiles-3d';
+import {TILE_TYPE, Tile3D, Tileset3D} from '@loaders.gl/tiles-3d/tileset';
+import {I3SSource} from '@loaders.gl/tiles-3d/i3s-source';
+import {Tiles3DSource} from '@loaders.gl/tiles-3d/tiles-3d-source';
 import {coreApi} from '@loaders.gl/core';
 
 const defaultProps: DefaultProps<DataDrivenTile3DLayerProps> = {

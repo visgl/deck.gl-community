@@ -59,10 +59,7 @@ function createLayers() {
   ];
 }
 
-/**
- * A post-process effect that returns its input buffer. Deck.gl creates its post-process buffers
- * for it, without a depth attachment.
- */
+/** A post-process effect that makes Deck allocate its buffers and returns the input. */
 function createPassThroughEffect(): Effect {
   return {
     id: 'pass-through',
@@ -337,13 +334,12 @@ describe.each([
   });
 });
 
-it('passes the scene through when deck.gl kept post-process buffers without depth on WebGPU', {
+it('darkens the ground with existing Deck post-process buffers on WebGPU', {
   timeout: TIMEOUT
 }, async ({skip}) => {
   await requireWebGPUAdapter(skip);
   const warn = spyOnWarnings();
-  // An earlier post-process effect makes deck.gl create its buffers without depth. With no layers,
-  // the frame draws nothing into them, so the frame is valid.
+  // Allocate Deck’s post-process buffers before adding CORTAO.
   await createDeck({type: 'webgpu', effects: [createPassThroughEffect()], layers: []});
   // Draw the layers once without effects, so that the frames below do not include the first
   // frame of the layers.
@@ -355,7 +351,8 @@ it('passes the scene through when deck.gl kept post-process buffers without dept
   const pixels = [project([0, -BOX - 0.00002]), project([0, -BOX * 4])];
   const {on, off} = await readPixelsWithAndWithoutEffects(pixels);
   await expectNoDeviceErrors();
-  expect(off[0][3]).toBe(255);
-  expect(on).toEqual(off);
-  expect(warn).toHaveBeenCalledWith(expect.stringContaining('post-process buffers'));
+  expect(off[1]).toEqual([200, 200, 200, 255]);
+  expect(on[0][0]).toBeLessThan(off[0][0] - 20);
+  expect(Math.abs(on[1][0] - off[1][0])).toBeLessThanOrEqual(8);
+  expect(warn).not.toHaveBeenCalledWith(expect.stringContaining('post-process buffers'));
 });

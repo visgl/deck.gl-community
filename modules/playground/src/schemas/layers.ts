@@ -79,6 +79,7 @@ export const ArcLayerPropsSchema = LineLayerPropsSchema.omit({getColor: true, co
     targetColors: ColumnSourceSchema.optional(),
     tilts: ColumnSourceSchema.optional(),
     greatCircle: z.boolean().optional(),
+    heightMode: z.enum(['relative', 'absolute']).optional(),
     numSegments: z.number().int().min(1).optional(),
     getSourceColor: color.optional(),
     getTargetColor: color.optional(),
@@ -207,6 +208,18 @@ export const PointCloudLayerPropsSchema = BaseLayerPropsSchema.extend({
 export const BitmapLayerPropsSchema = BaseLayerPropsSchema.omit({data: true}).extend({
   _projectionTolerance: z.number().nonnegative().optional(),
   image: ResourceSchema.nullable().optional(),
+  positions: ColumnSourceSchema.optional(),
+  texCoords: ColumnSourceSchema.optional(),
+  indices: ColumnSourceSchema.optional(),
+  imageMapping: z
+    .strictObject({
+      bounds: Vector4Schema,
+      imageCRS: z.union([z.string(), z.record(z.string(), z.json())]),
+      positionCRS: z.union([z.string(), z.record(z.string(), z.json())]).optional(),
+      maxEdgeLength: z.number().positive().optional()
+    })
+    .nullable()
+    .optional(),
   bounds: z
     .union([
       Vector4Schema,

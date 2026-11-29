@@ -4,7 +4,7 @@
 
 import {Deck, MapView, type Viewport} from '@deck.gl/core';
 import {SceneBufferEffect, ShaderPassEffect} from '@deck.gl-community/layers/effects';
-import {dofCompositeShaderPass} from '@luma.gl/engine/effects';
+import {depthOfField} from '@luma.gl/engine/effects';
 import {Matrix4} from '@math.gl/core/matrix';
 import {
   getDeckExampleProps,
@@ -50,7 +50,7 @@ export function createRiverfrontDepthOfFieldScene(
   });
   const effect = new ShaderPassEffect({
     id: 'riverfront-depth-of-field',
-    shaderPasses: [dofCompositeShaderPass],
+    effects: [depthOfField],
     colorFormat: 'rgba8unorm',
     getRenderOptions: options => {
       const viewport = options.viewports[0];

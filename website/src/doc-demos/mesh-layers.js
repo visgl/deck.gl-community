@@ -1,6 +1,6 @@
 /* eslint-disable no-template-curly-in-string */
 import {ScenegraphLayer, SimpleMeshLayer} from '@deck.gl/mesh-layers';
-import {OBJLoader} from '@loaders.gl/scene';
+import {OBJLoader} from '@loaders.gl/scene/obj/bundled';
 
 import {makeLayerDemo} from './demo-base';
 import {DATA_URI} from '../constants/defaults';

@@ -4,7 +4,7 @@
 
 import {Deck, type DeckProps} from '@deck.gl/core';
 import {SourceLayer} from '@deck.gl-community/layers/source-layers';
-import {PMTilesLoaderWithParser} from '@loaders.gl/tiles/pmtiles';
+import {PMTilesLoaderWithParser} from '@loaders.gl/tiles/pmtiles/bundled';
 
 const ARCHIVE_URL = new URL('./mount-whitney.pmtiles', import.meta.url).href;
 const TILE_LOADERS = [PMTilesLoaderWithParser];

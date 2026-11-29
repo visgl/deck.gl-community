@@ -9,7 +9,7 @@ import type {
   RasterData,
   RasterSourceMetadata
 } from '@loaders.gl/core/loader-utils';
-import {RasterSet} from '@loaders.gl/tiles';
+import {RasterSet} from '@loaders.gl/tiles/raster-set';
 import {RasterBitmapLayer} from '../../src/source-layers/raster-bitmap-layer';
 import {
   RasterSourceLayer,

@@ -37,9 +37,9 @@ The [Sketch Edges example](https://github.com/visgl/deck.gl-community/tree/maste
 Import `SceneBufferEffect`, `ShaderPassEffect`, and `SceneShaderPassEffect` from
 `@deck.gl-community/layers/effects`. Install the matching `@luma.gl/anari` peer
 for scene capture. `SceneBufferEffect` captures per-view color, depth, normals,
-and optional motion. `ShaderPassEffect` applies a luma.gl shader pass to the
-frame. `SceneShaderPassEffect` supplies scene buffers and camera information
-to a shader pass.
+and optional motion. Pass luma.gl effect definitions in the `effects` prop
+of `ShaderPassEffect` to process the frame. `SceneShaderPassEffect` also supplies
+scene buffers and camera information to those effects.
 
 See [Scene Buffers](/examples/layers/scene-buffers), [Depth of Field](/examples/layers/depth-of-field),
 and [Global Illumination](/examples/layers/global-illumination) for working configurations.

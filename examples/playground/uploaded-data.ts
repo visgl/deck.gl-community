@@ -1,8 +1,8 @@
 // deck.gl-community
 // SPDX-License-Identifier: MIT
 import {load} from '@loaders.gl/core';
-import {CSVLoader} from '@loaders.gl/tables';
-import {JSONLoader} from '@loaders.gl/tables';
+import {CSVLoader} from '@loaders.gl/tables/csv/bundled';
+import {JSONLoader} from '@loaders.gl/tables/json/bundled';
 import {Table, tableFromIPC, tableFromJSON} from 'apache-arrow';
 import {GeoJSONSchema} from '@deck.gl-community/playground';
 

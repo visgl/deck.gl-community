@@ -4,10 +4,10 @@
 import type {Effect, EffectContext, PostRenderOptions, PreRenderOptions} from '@deck.gl/core';
 import type {Framebuffer} from '@luma.gl/core';
 import {
-  createBloomCompositeShaderPass,
-  createOutlineCompositeShaderPass,
-  selectionOutline,
-  toneMapping
+  hdrBloom,
+  outlines,
+  selectionOutlineEffect,
+  toneMappingEffect
 } from '@luma.gl/engine/effects';
 import {ShaderPassEffect, type SceneBufferEffect} from '@deck.gl-community/layers/effects';
 import type {ShaderPass} from '@luma.gl/shaders';
@@ -31,24 +31,32 @@ export class BufferPreviewEffect implements Effect {
       id: this.id,
       colorFormat: 'rgba16float',
       flipY: true,
-      shaderPasses: [
-        createBloomCompositeShaderPass({
-          quality: 'medium',
-          radius: 6,
-          threshold: 1.1,
-          intensity: 0.5,
-          downsample: 'render'
-        }),
-        createOutlineCompositeShaderPass({normalSource: 'normal-texture'}),
-        selectionOutline,
-        toneMapping
+      effects: [
+        {
+          effect: hdrBloom,
+          options: {
+            quality: 'medium',
+            radius: 6,
+            threshold: 1.1,
+            intensity: 0.5,
+            downsample: 'render'
+          }
+        },
+        {effect: outlines, options: {normalSource: 'normal-texture'}},
+        selectionOutlineEffect,
+        toneMappingEffect
       ]
     });
     this.debugRenderer = new ShaderPassEffect({
       id: this.id,
       colorFormat: 'rgba16float',
       flipY: true,
-      shaderPasses: [bufferPreview]
+      effects: [
+        {
+          name: bufferPreview.name,
+          passes: [{kind: 'sample', module: bufferPreview, output: 'previous'}]
+        }
+      ]
     });
     this.renderer.setup(context);
     this.debugRenderer.setup(context);

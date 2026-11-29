@@ -11,8 +11,8 @@ import type {
   LoaderWithParser,
   ReadableFile
 } from '@loaders.gl/core/loader-utils';
-import type {TilesetSourceResolver} from '@loaders.gl/tiles-3d';
-import {IndexedArchive, type ZipArchiveOptions} from '@loaders.gl/archives/zip';
+import type {TilesetSourceResolver} from '@loaders.gl/tiles-3d/tileset';
+import {IndexedArchive, type ZipArchiveOptions} from '@loaders.gl/archives/api';
 
 type ArchiveSourceData = string | Blob;
 type ArchiveFileMode = 'http' | 'raw';

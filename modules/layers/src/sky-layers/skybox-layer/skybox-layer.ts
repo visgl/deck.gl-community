@@ -3,11 +3,8 @@
 // Copyright (c) vis.gl contributors
 
 import {load} from '@loaders.gl/core';
-import {
-  TextureCubeLoader,
-  type TextureCubeLoaderOptions,
-  type TextureCubeManifest
-} from '@loaders.gl/images';
+import {TextureCubeLoader} from '@loaders.gl/images/texture';
+import type {TextureCubeLoaderOptions, TextureCubeManifest} from '@loaders.gl/images/api';
 import {Layer} from '@deck.gl/core';
 import type {DefaultProps, LayerContext, LayerProps, UpdateParameters} from '@deck.gl/core';
 import type {Device, RenderPipelineParameters} from '@luma.gl/core';
