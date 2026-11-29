@@ -497,10 +497,10 @@ __metadata:
     "@deck.gl-community/layers": "workspace:*"
     "@deck.gl/core": "npm:10.0.0-alpha.3"
     "@deck.gl/layers": "npm:10.0.0-alpha.3"
-    "@loaders.gl/core": "npm:5.0.3"
-    "@luma.gl/core": "npm:10.0.0"
-    "@luma.gl/engine": "npm:10.0.0"
-    "@math.gl/core": "npm:5.0.5"
+    "@loaders.gl/core": "npm:^5.0.3"
+    "@luma.gl/core": "npm:^10.0.0"
+    "@luma.gl/engine": "npm:^10.0.0"
+    "@math.gl/core": "npm:^5.0.5"
     "@types/react": "npm:^19.2.18"
     "@types/react-dom": "npm:^19.2.5"
     react: "npm:^19.2.8"
@@ -514,8 +514,8 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@deck.gl-community/editable-layers@workspace:modules/editable-layers"
   dependencies:
-    "@math.gl/core": "npm:5.0.5"
-    "@math.gl/geospatial": "npm:5.0.5"
+    "@math.gl/core": "npm:^5.0.5"
+    "@math.gl/geospatial": "npm:^5.0.5"
     "@turf/along": "npm:^7.2.0"
     "@turf/area": "npm:^7.2.0"
     "@turf/bbox": "npm:^7.2.0"
@@ -559,8 +559,8 @@ __metadata:
     "@deck.gl/geo-layers": 10.0.0-alpha.3
     "@deck.gl/layers": 10.0.0-alpha.3
     "@deck.gl/mesh-layers": 10.0.0-alpha.3
-    "@luma.gl/core": 10.0.0
-    "@luma.gl/engine": 10.0.0
+    "@luma.gl/core": ^10.0.0
+    "@luma.gl/engine": ^10.0.0
     h3-js: ^4.2.1
   languageName: unknown
   linkType: soft
@@ -577,9 +577,9 @@ __metadata:
     "@deck.gl/geo-layers": "npm:10.0.0-alpha.3"
     "@deck.gl/layers": "npm:10.0.0-alpha.3"
     "@deck.gl/mesh-layers": "npm:10.0.0-alpha.3"
-    "@luma.gl/core": "npm:10.0.0"
-    "@luma.gl/engine": "npm:10.0.0"
-    "@luma.gl/shaders": "npm:10.0.0"
+    "@luma.gl/core": "npm:^10.0.0"
+    "@luma.gl/engine": "npm:^10.0.0"
+    "@luma.gl/shaders": "npm:^10.0.0"
     vite: "npm:^7.3.1"
   languageName: unknown
   linkType: soft
@@ -590,12 +590,12 @@ __metadata:
   dependencies:
     "@deck.gl-community/layers": "workspace:*"
     "@deck.gl/core": "npm:10.0.0-alpha.3"
-    "@luma.gl/anari": "npm:10.0.0"
-    "@luma.gl/core": "npm:10.0.0"
-    "@luma.gl/engine": "npm:10.0.0"
-    "@luma.gl/shaders": "npm:10.0.0"
-    "@math.gl/core": "npm:5.0.5"
-    "@math.gl/earth": "npm:5.0.5"
+    "@luma.gl/anari": "npm:^10.0.0"
+    "@luma.gl/core": "npm:^10.0.0"
+    "@luma.gl/engine": "npm:^10.0.0"
+    "@luma.gl/shaders": "npm:^10.0.0"
+    "@math.gl/core": "npm:^5.0.5"
+    "@math.gl/earth": "npm:^5.0.5"
     vite: "npm:^7.3.1"
   languageName: unknown
   linkType: soft
@@ -606,12 +606,12 @@ __metadata:
   dependencies:
     "@deck.gl-community/layers": "workspace:*"
     "@deck.gl/core": "npm:10.0.0-alpha.3"
-    "@luma.gl/anari": "npm:10.0.0"
-    "@luma.gl/core": "npm:10.0.0"
-    "@luma.gl/engine": "npm:10.0.0"
-    "@luma.gl/shaders": "npm:10.0.0"
-    "@math.gl/core": "npm:5.0.5"
-    "@math.gl/earth": "npm:5.0.5"
+    "@luma.gl/anari": "npm:^10.0.0"
+    "@luma.gl/core": "npm:^10.0.0"
+    "@luma.gl/engine": "npm:^10.0.0"
+    "@luma.gl/shaders": "npm:^10.0.0"
+    "@math.gl/core": "npm:^5.0.5"
+    "@math.gl/earth": "npm:^5.0.5"
     vite: "npm:^7.3.1"
   languageName: unknown
   linkType: soft
@@ -626,9 +626,9 @@ __metadata:
     "@deck.gl/core": "npm:10.0.0-alpha.3"
     "@deck.gl/layers": "npm:10.0.0-alpha.3"
     "@deck.gl/widgets": "npm:10.0.0-alpha.3"
-    "@luma.gl/core": "npm:10.0.0"
-    "@luma.gl/engine": "npm:10.0.0"
-    "@luma.gl/shaders": "npm:10.0.0"
+    "@luma.gl/core": "npm:^10.0.0"
+    "@luma.gl/engine": "npm:^10.0.0"
+    "@luma.gl/shaders": "npm:^10.0.0"
     vite: "npm:^7.3.1"
   languageName: unknown
   linkType: soft
@@ -639,12 +639,12 @@ __metadata:
   dependencies:
     "@deck.gl-community/layers": "workspace:*"
     "@deck.gl/core": "npm:10.0.0-alpha.3"
-    "@luma.gl/anari": "npm:10.0.0"
-    "@luma.gl/core": "npm:10.0.0"
-    "@luma.gl/engine": "npm:10.0.0"
-    "@luma.gl/shaders": "npm:10.0.0"
-    "@math.gl/core": "npm:5.0.5"
-    "@math.gl/earth": "npm:5.0.5"
+    "@luma.gl/anari": "npm:^10.0.0"
+    "@luma.gl/core": "npm:^10.0.0"
+    "@luma.gl/engine": "npm:^10.0.0"
+    "@luma.gl/shaders": "npm:^10.0.0"
+    "@math.gl/core": "npm:^5.0.5"
+    "@math.gl/earth": "npm:^5.0.5"
     vite: "npm:^7.3.1"
   languageName: unknown
   linkType: soft
@@ -662,10 +662,10 @@ __metadata:
     "@deck.gl/layers": "npm:10.0.0-alpha.3"
     "@deck.gl/mesh-layers": "npm:10.0.0-alpha.3"
     "@deck.gl/widgets": "npm:10.0.0-alpha.3"
-    "@loaders.gl/core": "npm:5.0.3"
-    "@luma.gl/core": "npm:10.0.0"
-    "@luma.gl/engine": "npm:10.0.0"
-    "@luma.gl/shaders": "npm:10.0.0"
+    "@loaders.gl/core": "npm:^5.0.3"
+    "@luma.gl/core": "npm:^10.0.0"
+    "@luma.gl/engine": "npm:^10.0.0"
+    "@luma.gl/shaders": "npm:^10.0.0"
     vite: "npm:^7.3.1"
   languageName: unknown
   linkType: soft
@@ -676,13 +676,13 @@ __metadata:
   dependencies:
     "@deck.gl-community/layers": "workspace:*"
     "@deck.gl/core": "npm:10.0.0-alpha.3"
-    "@luma.gl/anari": "npm:10.0.0"
-    "@luma.gl/core": "npm:10.0.0"
-    "@luma.gl/engine": "npm:10.0.0"
-    "@luma.gl/graph": "npm:10.0.0"
-    "@luma.gl/shaders": "npm:10.0.0"
-    "@math.gl/core": "npm:5.0.5"
-    "@math.gl/earth": "npm:5.0.5"
+    "@luma.gl/anari": "npm:^10.0.0"
+    "@luma.gl/core": "npm:^10.0.0"
+    "@luma.gl/engine": "npm:^10.0.0"
+    "@luma.gl/graph": "npm:^10.0.0"
+    "@luma.gl/shaders": "npm:^10.0.0"
+    "@math.gl/core": "npm:^5.0.5"
+    "@math.gl/earth": "npm:^5.0.5"
     vite: "npm:^7.3.1"
   languageName: unknown
   linkType: soft
@@ -693,12 +693,12 @@ __metadata:
   dependencies:
     "@deck.gl-community/layers": "workspace:*"
     "@deck.gl/core": "npm:10.0.0-alpha.3"
-    "@luma.gl/anari": "npm:10.0.0"
-    "@luma.gl/core": "npm:10.0.0"
-    "@luma.gl/engine": "npm:10.0.0"
-    "@luma.gl/shaders": "npm:10.0.0"
-    "@math.gl/core": "npm:5.0.5"
-    "@math.gl/earth": "npm:5.0.5"
+    "@luma.gl/anari": "npm:^10.0.0"
+    "@luma.gl/core": "npm:^10.0.0"
+    "@luma.gl/engine": "npm:^10.0.0"
+    "@luma.gl/shaders": "npm:^10.0.0"
+    "@math.gl/core": "npm:^5.0.5"
+    "@math.gl/earth": "npm:^5.0.5"
     vite: "npm:^7.3.1"
   languageName: unknown
   linkType: soft
@@ -710,10 +710,10 @@ __metadata:
     "@deck.gl-community/layers": "workspace:*"
     "@deck.gl/core": "npm:10.0.0-alpha.3"
     "@deck.gl/layers": "npm:10.0.0-alpha.3"
-    "@loaders.gl/core": "npm:5.0.3"
-    "@luma.gl/core": "npm:10.0.0"
-    "@luma.gl/engine": "npm:10.0.0"
-    "@luma.gl/shaders": "npm:10.0.0"
+    "@loaders.gl/core": "npm:^5.0.3"
+    "@luma.gl/core": "npm:^10.0.0"
+    "@luma.gl/engine": "npm:^10.0.0"
+    "@luma.gl/shaders": "npm:^10.0.0"
     vite: "npm:^7.3.1"
   languageName: unknown
   linkType: soft
@@ -724,12 +724,12 @@ __metadata:
   dependencies:
     "@deck.gl-community/layers": "workspace:*"
     "@deck.gl/core": "npm:10.0.0-alpha.3"
-    "@luma.gl/anari": "npm:10.0.0"
-    "@luma.gl/core": "npm:10.0.0"
-    "@luma.gl/engine": "npm:10.0.0"
-    "@luma.gl/shaders": "npm:10.0.0"
-    "@math.gl/core": "npm:5.0.5"
-    "@math.gl/earth": "npm:5.0.5"
+    "@luma.gl/anari": "npm:^10.0.0"
+    "@luma.gl/core": "npm:^10.0.0"
+    "@luma.gl/engine": "npm:^10.0.0"
+    "@luma.gl/shaders": "npm:^10.0.0"
+    "@math.gl/core": "npm:^5.0.5"
+    "@math.gl/earth": "npm:^5.0.5"
     vite: "npm:^7.3.1"
   languageName: unknown
   linkType: soft
@@ -740,12 +740,12 @@ __metadata:
   dependencies:
     "@deck.gl-community/layers": "workspace:*"
     "@deck.gl/core": "npm:10.0.0-alpha.3"
-    "@luma.gl/anari": "npm:10.0.0"
-    "@luma.gl/core": "npm:10.0.0"
-    "@luma.gl/engine": "npm:10.0.0"
-    "@luma.gl/shaders": "npm:10.0.0"
-    "@math.gl/core": "npm:5.0.5"
-    "@math.gl/earth": "npm:5.0.5"
+    "@luma.gl/anari": "npm:^10.0.0"
+    "@luma.gl/core": "npm:^10.0.0"
+    "@luma.gl/engine": "npm:^10.0.0"
+    "@luma.gl/shaders": "npm:^10.0.0"
+    "@math.gl/core": "npm:^5.0.5"
+    "@math.gl/earth": "npm:^5.0.5"
     vite: "npm:^7.3.1"
   languageName: unknown
   linkType: soft
@@ -756,12 +756,12 @@ __metadata:
   dependencies:
     "@deck.gl-community/layers": "workspace:*"
     "@deck.gl/core": "npm:10.0.0-alpha.3"
-    "@luma.gl/anari": "npm:10.0.0"
-    "@luma.gl/core": "npm:10.0.0"
-    "@luma.gl/engine": "npm:10.0.0"
-    "@luma.gl/shaders": "npm:10.0.0"
-    "@math.gl/core": "npm:5.0.5"
-    "@math.gl/earth": "npm:5.0.5"
+    "@luma.gl/anari": "npm:^10.0.0"
+    "@luma.gl/core": "npm:^10.0.0"
+    "@luma.gl/engine": "npm:^10.0.0"
+    "@luma.gl/shaders": "npm:^10.0.0"
+    "@math.gl/core": "npm:^5.0.5"
+    "@math.gl/earth": "npm:^5.0.5"
     vite: "npm:^7.3.1"
   languageName: unknown
   linkType: soft
@@ -772,12 +772,12 @@ __metadata:
   dependencies:
     "@deck.gl-community/layers": "workspace:*"
     "@deck.gl/core": "npm:10.0.0-alpha.3"
-    "@luma.gl/anari": "npm:10.0.0"
-    "@luma.gl/core": "npm:10.0.0"
-    "@luma.gl/engine": "npm:10.0.0"
-    "@luma.gl/shaders": "npm:10.0.0"
-    "@math.gl/core": "npm:5.0.5"
-    "@math.gl/earth": "npm:5.0.5"
+    "@luma.gl/anari": "npm:^10.0.0"
+    "@luma.gl/core": "npm:^10.0.0"
+    "@luma.gl/engine": "npm:^10.0.0"
+    "@luma.gl/shaders": "npm:^10.0.0"
+    "@math.gl/core": "npm:^5.0.5"
+    "@math.gl/earth": "npm:^5.0.5"
     vite: "npm:^7.3.1"
   languageName: unknown
   linkType: soft
@@ -788,12 +788,12 @@ __metadata:
   dependencies:
     "@deck.gl-community/layers": "workspace:*"
     "@deck.gl/core": "npm:10.0.0-alpha.3"
-    "@luma.gl/anari": "npm:10.0.0"
-    "@luma.gl/core": "npm:10.0.0"
-    "@luma.gl/engine": "npm:10.0.0"
-    "@luma.gl/shaders": "npm:10.0.0"
-    "@math.gl/core": "npm:5.0.5"
-    "@math.gl/earth": "npm:5.0.5"
+    "@luma.gl/anari": "npm:^10.0.0"
+    "@luma.gl/core": "npm:^10.0.0"
+    "@luma.gl/engine": "npm:^10.0.0"
+    "@luma.gl/shaders": "npm:^10.0.0"
+    "@math.gl/core": "npm:^5.0.5"
+    "@math.gl/earth": "npm:^5.0.5"
     vite: "npm:^7.3.1"
   languageName: unknown
   linkType: soft
@@ -804,12 +804,12 @@ __metadata:
   dependencies:
     "@deck.gl-community/layers": "workspace:*"
     "@deck.gl/core": "npm:10.0.0-alpha.3"
-    "@luma.gl/anari": "npm:10.0.0"
-    "@luma.gl/core": "npm:10.0.0"
-    "@luma.gl/engine": "npm:10.0.0"
-    "@luma.gl/shaders": "npm:10.0.0"
-    "@math.gl/core": "npm:5.0.5"
-    "@math.gl/earth": "npm:5.0.5"
+    "@luma.gl/anari": "npm:^10.0.0"
+    "@luma.gl/core": "npm:^10.0.0"
+    "@luma.gl/engine": "npm:^10.0.0"
+    "@luma.gl/shaders": "npm:^10.0.0"
+    "@math.gl/core": "npm:^5.0.5"
+    "@math.gl/earth": "npm:^5.0.5"
     vite: "npm:^7.3.1"
   languageName: unknown
   linkType: soft
@@ -820,7 +820,7 @@ __metadata:
   dependencies:
     "@deck.gl-community/layers": "workspace:*"
     "@deck.gl/core": "npm:10.0.0-alpha.3"
-    "@loaders.gl/tiles": "npm:5.0.3"
+    "@loaders.gl/tiles": "npm:^5.0.3"
     vite: "npm:^7.3.1"
   languageName: unknown
   linkType: soft
@@ -831,12 +831,12 @@ __metadata:
   dependencies:
     "@deck.gl-community/layers": "workspace:*"
     "@deck.gl/core": "npm:10.0.0-alpha.3"
-    "@luma.gl/anari": "npm:10.0.0"
-    "@luma.gl/core": "npm:10.0.0"
-    "@luma.gl/engine": "npm:10.0.0"
-    "@luma.gl/shaders": "npm:10.0.0"
-    "@math.gl/core": "npm:5.0.5"
-    "@math.gl/earth": "npm:5.0.5"
+    "@luma.gl/anari": "npm:^10.0.0"
+    "@luma.gl/core": "npm:^10.0.0"
+    "@luma.gl/engine": "npm:^10.0.0"
+    "@luma.gl/shaders": "npm:^10.0.0"
+    "@math.gl/core": "npm:^5.0.5"
+    "@math.gl/earth": "npm:^5.0.5"
     vite: "npm:^7.3.1"
   languageName: unknown
   linkType: soft
@@ -852,10 +852,10 @@ __metadata:
     "@deck.gl/layers": "npm:10.0.0-alpha.3"
     "@deck.gl/mesh-layers": "npm:10.0.0-alpha.3"
     "@deck.gl/widgets": "npm:10.0.0-alpha.3"
-    "@loaders.gl/core": "npm:5.0.3"
-    "@luma.gl/core": "npm:10.0.0"
-    "@luma.gl/engine": "npm:10.0.0"
-    "@luma.gl/shaders": "npm:10.0.0"
+    "@loaders.gl/core": "npm:^5.0.3"
+    "@luma.gl/core": "npm:^10.0.0"
+    "@luma.gl/engine": "npm:^10.0.0"
+    "@luma.gl/shaders": "npm:^10.0.0"
     vite: "npm:^7.3.1"
   languageName: unknown
   linkType: soft
@@ -866,12 +866,12 @@ __metadata:
   dependencies:
     "@deck.gl-community/layers": "workspace:*"
     "@deck.gl/core": "npm:10.0.0-alpha.3"
-    "@luma.gl/anari": "npm:10.0.0"
-    "@luma.gl/core": "npm:10.0.0"
-    "@luma.gl/engine": "npm:10.0.0"
-    "@luma.gl/shaders": "npm:10.0.0"
-    "@math.gl/core": "npm:5.0.5"
-    "@math.gl/earth": "npm:5.0.5"
+    "@luma.gl/anari": "npm:^10.0.0"
+    "@luma.gl/core": "npm:^10.0.0"
+    "@luma.gl/engine": "npm:^10.0.0"
+    "@luma.gl/shaders": "npm:^10.0.0"
+    "@math.gl/core": "npm:^5.0.5"
+    "@math.gl/earth": "npm:^5.0.5"
     vite: "npm:^7.3.1"
   languageName: unknown
   linkType: soft
@@ -880,19 +880,19 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@deck.gl-community/experimental@workspace:modules/experimental"
   dependencies:
-    "@loaders.gl/core": "npm:5.0.3"
-    "@loaders.gl/tiles": "npm:5.0.3"
-    "@loaders.gl/tiles-3d": "npm:5.0.3"
-    "@luma.gl/core": "npm:10.0.0"
-    "@luma.gl/shaders": "npm:10.0.0"
+    "@loaders.gl/core": "npm:^5.0.3"
+    "@loaders.gl/tiles": "npm:^5.0.3"
+    "@loaders.gl/tiles-3d": "npm:^5.0.3"
+    "@luma.gl/core": "npm:^10.0.0"
+    "@luma.gl/shaders": "npm:^10.0.0"
   peerDependencies:
     "@deck.gl/core": 10.0.0-alpha.3
     "@deck.gl/geo-layers": 10.0.0-alpha.3
     "@deck.gl/layers": 10.0.0-alpha.3
     "@deck.gl/mesh-layers": 10.0.0-alpha.3
-    "@loaders.gl/core": 5.0.3
-    "@luma.gl/core": 10.0.0
-    "@luma.gl/engine": 10.0.0
+    "@loaders.gl/core": ^5.0.3
+    "@luma.gl/core": ^10.0.0
+    "@luma.gl/engine": ^10.0.0
   languageName: unknown
   linkType: soft
 
@@ -900,9 +900,9 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@deck.gl-community/graph-layers@workspace:modules/graph-layers"
   dependencies:
-    "@luma.gl/core": "npm:10.0.0"
-    "@luma.gl/shaders": "npm:10.0.0"
-    "@math.gl/core": "npm:5.0.5"
+    "@luma.gl/core": "npm:^10.0.0"
+    "@luma.gl/shaders": "npm:^10.0.0"
+    "@math.gl/core": "npm:^5.0.5"
     apache-arrow: "npm:^21.2.0"
     cardinal-spline-js: "npm:^2.3.10"
     color: "npm:^4.2.3"
@@ -921,9 +921,9 @@ __metadata:
     "@deck.gl/core": 10.0.0-alpha.3
     "@deck.gl/layers": 10.0.0-alpha.3
     "@deck.gl/widgets": 10.0.0-alpha.3
-    "@loaders.gl/core": 5.0.3
-    "@luma.gl/core": 10.0.0
-    "@luma.gl/engine": 10.0.0
+    "@loaders.gl/core": ^5.0.3
+    "@luma.gl/core": ^10.0.0
+    "@luma.gl/engine": ^10.0.0
     zod: ^4.0.0
   languageName: unknown
   linkType: soft
@@ -938,24 +938,24 @@ __metadata:
     "@deck.gl/layers": "npm:10.0.0-alpha.3"
     "@deck.gl/mesh-layers": "npm:10.0.0-alpha.3"
     "@deck.gl/test-utils": "npm:10.0.0-alpha.3"
-    "@loaders.gl/archives": "npm:5.0.3"
-    "@loaders.gl/compression": "npm:5.0.3"
-    "@loaders.gl/core": "npm:5.0.3"
-    "@loaders.gl/images": "npm:5.0.3"
-    "@loaders.gl/raster": "npm:5.0.3"
-    "@loaders.gl/scientific": "npm:5.0.1"
-    "@loaders.gl/splats": "npm:5.0.3"
-    "@loaders.gl/tiles": "npm:5.0.3"
-    "@loaders.gl/tiles-3d": "npm:5.0.3"
-    "@luma.gl/anari": "npm:10.0.0"
-    "@luma.gl/core": "npm:10.0.0"
-    "@luma.gl/engine": "npm:10.0.0"
-    "@luma.gl/graph": "npm:10.0.0"
-    "@luma.gl/shaders": "npm:10.0.0"
-    "@math.gl/core": "npm:5.0.5"
-    "@math.gl/earth": "npm:5.0.5"
-    "@math.gl/geometry": "npm:5.0.5"
-    "@math.gl/geospatial": "npm:5.0.5"
+    "@loaders.gl/archives": "npm:^5.0.3"
+    "@loaders.gl/compression": "npm:^5.0.3"
+    "@loaders.gl/core": "npm:^5.0.3"
+    "@loaders.gl/images": "npm:^5.0.3"
+    "@loaders.gl/raster": "npm:^5.0.3"
+    "@loaders.gl/scientific": "npm:^5.0.3"
+    "@loaders.gl/splats": "npm:^5.0.3"
+    "@loaders.gl/tiles": "npm:^5.0.3"
+    "@loaders.gl/tiles-3d": "npm:^5.0.3"
+    "@luma.gl/anari": "npm:^10.0.0"
+    "@luma.gl/core": "npm:^10.0.0"
+    "@luma.gl/engine": "npm:^10.0.0"
+    "@luma.gl/graph": "npm:^10.0.0"
+    "@luma.gl/shaders": "npm:^10.0.0"
+    "@math.gl/core": "npm:^5.0.5"
+    "@math.gl/earth": "npm:^5.0.5"
+    "@math.gl/geometry": "npm:^5.0.5"
+    "@math.gl/geospatial": "npm:^5.0.5"
     a5-js: "npm:^0.5.0"
     apache-arrow: "npm:^21.2.0"
     delaunator: "npm:^5.1.0"
@@ -970,13 +970,13 @@ __metadata:
     "@deck.gl/geo-layers": 10.0.0-alpha.3
     "@deck.gl/layers": 10.0.0-alpha.3
     "@deck.gl/mesh-layers": 10.0.0-alpha.3
-    "@loaders.gl/core": 5.0.3
-    "@loaders.gl/scientific": 5.0.1
-    "@luma.gl/anari": 10.0.0
-    "@luma.gl/core": 10.0.0
-    "@luma.gl/engine": 10.0.0
-    "@luma.gl/graph": 10.0.0
-    "@math.gl/earth": 5.0.5
+    "@loaders.gl/core": ^5.0.3
+    "@loaders.gl/scientific": ^5.0.3
+    "@luma.gl/anari": ^10.0.0
+    "@luma.gl/core": ^10.0.0
+    "@luma.gl/engine": ^10.0.0
+    "@luma.gl/graph": ^10.0.0
+    "@math.gl/earth": ^5.0.5
     a5-js: ^0.5.0
     apache-arrow: ">=17"
     delaunator: ^5.1.0
@@ -1038,11 +1038,11 @@ __metadata:
     "@deck.gl/core": "npm:10.0.0-alpha.3"
     "@deck.gl/json": "npm:10.0.0-alpha.3"
     "@deck.gl/layers": "npm:10.0.0-alpha.3"
-    "@loaders.gl/core": "npm:5.0.3"
-    "@luma.gl/core": "npm:10.0.0"
-    "@luma.gl/engine": "npm:10.0.0"
-    "@luma.gl/shaders": "npm:10.0.0"
-    "@math.gl/sql": "npm:5.0.5"
+    "@loaders.gl/core": "npm:^5.0.3"
+    "@luma.gl/core": "npm:^10.0.0"
+    "@luma.gl/engine": "npm:^10.0.0"
+    "@luma.gl/shaders": "npm:^10.0.0"
+    "@math.gl/sql": "npm:^5.0.5"
     "@types/d3-color": "npm:^3.1.3"
     "@types/d3-ease": "npm:^3.0.2"
     "@types/react": "npm:^18.3.3"
@@ -1059,10 +1059,10 @@ __metadata:
     "@deck.gl/core": 10.0.0-alpha.3
     "@deck.gl/json": 10.0.0-alpha.3
     "@deck.gl/layers": 10.0.0-alpha.3
-    "@loaders.gl/core": 5.0.3
-    "@luma.gl/core": 10.0.0
-    "@luma.gl/engine": 10.0.0
-    "@luma.gl/shaders": 10.0.0
+    "@loaders.gl/core": ^5.0.3
+    "@luma.gl/core": ^10.0.0
+    "@luma.gl/engine": ^10.0.0
+    "@luma.gl/shaders": ^10.0.0
     vega: ^6.2.0
   peerDependenciesMeta:
     "@deck.gl/layers":
@@ -1117,7 +1117,7 @@ __metadata:
   peerDependencies:
     "@deck.gl-community/panels": 10.0.0-alpha.3
     "@deck.gl/core": 10.0.0-alpha.3
-    "@luma.gl/core": 10.0.0
+    "@luma.gl/core": ^10.0.0
   languageName: unknown
   linkType: soft
 
@@ -2349,19 +2349,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@loaders.gl/archives@npm:5.0.1":
-  version: 5.0.1
-  resolution: "@loaders.gl/archives@npm:5.0.1"
-  dependencies:
-    "@loaders.gl/compression": "npm:5.0.1"
-    "@loaders.gl/crypto": "npm:5.0.1"
-  peerDependencies:
-    "@loaders.gl/core": ~5.0.0-alpha.0
-  checksum: 10c0/b68d9e061b7e28bdf6b25bee5c9ce83dbfae0bc81d902444528d2451cb6aef244cd1b27c9a3e7f89bba576996145e9ec98862d71f4d8f5c1bbf81ab207c7dad6
-  languageName: node
-  linkType: hard
-
-"@loaders.gl/archives@npm:5.0.3":
+"@loaders.gl/archives@npm:5.0.3, @loaders.gl/archives@npm:^5.0.3":
   version: 5.0.3
   resolution: "@loaders.gl/archives@npm:5.0.3"
   dependencies:
@@ -2373,7 +2361,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@loaders.gl/compression@npm:5.0.3":
+"@loaders.gl/compression@npm:^5.0.3":
   version: 5.0.3
   resolution: "@loaders.gl/compression@npm:5.0.3"
   dependencies:
@@ -2406,7 +2394,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@loaders.gl/core@npm:5.0.3":
+"@loaders.gl/core@npm:^5.0.3":
   version: 5.0.3
   resolution: "@loaders.gl/core@npm:5.0.3"
   dependencies:
@@ -2428,21 +2416,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@loaders.gl/crypto@npm:5.0.3":
+"@loaders.gl/crypto@npm:^5.0.3":
   version: 5.0.3
   resolution: "@loaders.gl/crypto@npm:5.0.3"
   peerDependencies:
     "@loaders.gl/core": ~5.0.0-alpha.0
   checksum: 10c0/4aaa6f2f4c9b2f156856594d1982f77d021aa6d20721bc7be0743942a3b71b8eec3610bbfceca2b89bbcfc07779c35f62aa2c0c1842a19a0c6a2dc14c09762c7
-  languageName: node
-  linkType: hard
-
-"@loaders.gl/documents@npm:5.0.1":
-  version: 5.0.1
-  resolution: "@loaders.gl/documents@npm:5.0.1"
-  peerDependencies:
-    "@loaders.gl/core": ~5.0.0-alpha.0
-  checksum: 10c0/d0a1e5a4a2636c674f285d45c18c8b2920d8fda32b3c5fd5a226ec8e65d9d769ce904aeccfa764adb284de113f398105c34c2912a0bce7cbf09d2a8e2337ae31
   languageName: node
   linkType: hard
 
@@ -2455,7 +2434,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@loaders.gl/geospatial@npm:5.0.3":
+"@loaders.gl/geospatial@npm:^5.0.3":
   version: 5.0.3
   resolution: "@loaders.gl/geospatial@npm:5.0.3"
   dependencies:
@@ -2475,7 +2454,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@loaders.gl/graphs@npm:5.0.3":
+"@loaders.gl/graphs@npm:^5.0.3":
   version: 5.0.3
   resolution: "@loaders.gl/graphs@npm:5.0.3"
   dependencies:
@@ -2487,7 +2466,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@loaders.gl/images@npm:5.0.3":
+"@loaders.gl/images@npm:^5.0.3":
   version: 5.0.3
   resolution: "@loaders.gl/images@npm:5.0.3"
   dependencies:
@@ -2503,7 +2482,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@loaders.gl/ogc@npm:5.0.3":
+"@loaders.gl/ogc@npm:^5.0.3":
   version: 5.0.3
   resolution: "@loaders.gl/ogc@npm:5.0.3"
   dependencies:
@@ -2519,7 +2498,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@loaders.gl/pointclouds@npm:5.0.3":
+"@loaders.gl/pointclouds@npm:^5.0.3":
   version: 5.0.3
   resolution: "@loaders.gl/pointclouds@npm:5.0.3"
   dependencies:
@@ -2531,7 +2510,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@loaders.gl/raster@npm:5.0.3":
+"@loaders.gl/raster@npm:^5.0.3":
   version: 5.0.3
   resolution: "@loaders.gl/raster@npm:5.0.3"
   dependencies:
@@ -2552,7 +2531,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@loaders.gl/scene@npm:5.0.3":
+"@loaders.gl/scene@npm:^5.0.3":
   version: 5.0.3
   resolution: "@loaders.gl/scene@npm:5.0.3"
   dependencies:
@@ -2572,25 +2551,25 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@loaders.gl/scientific@npm:5.0.1":
-  version: 5.0.1
-  resolution: "@loaders.gl/scientific@npm:5.0.1"
+"@loaders.gl/scientific@npm:^5.0.3":
+  version: 5.0.3
+  resolution: "@loaders.gl/scientific@npm:5.0.3"
   dependencies:
-    "@loaders.gl/archives": "npm:5.0.1"
-    "@loaders.gl/documents": "npm:5.0.1"
-    "@math.gl/core": "npm:^5.0.4"
-    "@math.gl/geospatial": "npm:^5.0.4"
+    "@loaders.gl/archives": "npm:5.0.3"
+    "@loaders.gl/documents": "npm:5.0.3"
+    "@math.gl/core": "npm:^5.0.5"
+    "@math.gl/geospatial": "npm:^5.0.5"
     h5wasm: "npm:^0.10.3"
     zarr: "npm:^0.5.0"
     zarrita: "npm:~0.7.1"
   peerDependencies:
     "@loaders.gl/core": ~5.0.0-alpha.0
     apache-arrow: ">= 17.0.0"
-  checksum: 10c0/7dbf40c39cf545fa444651b528efa462ec04cbed13ac85a94e647cd219ea96c1d51b6806e67d788c8fd2e789306a96a42006f4635dcbc6032b00f15465ff4a76
+  checksum: 10c0/6397bfe8e5e2da740d3af06f6338dd9a0dfcd814c1babaebd397e994b0d8b9d231dac6e530cda0e80a344da86fb964b69a528e6587943dba28cb69fda4b84bde
   languageName: node
   linkType: hard
 
-"@loaders.gl/splats@npm:5.0.3":
+"@loaders.gl/splats@npm:^5.0.3":
   version: 5.0.3
   resolution: "@loaders.gl/splats@npm:5.0.3"
   dependencies:
@@ -2603,7 +2582,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@loaders.gl/tables@npm:5.0.3":
+"@loaders.gl/tables@npm:^5.0.3":
   version: 5.0.3
   resolution: "@loaders.gl/tables@npm:5.0.3"
   dependencies:
@@ -2619,7 +2598,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@loaders.gl/tiles-3d@npm:5.0.3":
+"@loaders.gl/tiles-3d@npm:^5.0.3":
   version: 5.0.3
   resolution: "@loaders.gl/tiles-3d@npm:5.0.3"
   dependencies:
@@ -2642,7 +2621,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@loaders.gl/tiles@npm:5.0.3":
+"@loaders.gl/tiles@npm:^5.0.3":
   version: 5.0.3
   resolution: "@loaders.gl/tiles@npm:5.0.3"
   dependencies:
@@ -2665,7 +2644,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@luma.gl/anari@npm:10.0.0":
+"@luma.gl/anari@npm:^10.0.0":
   version: 10.0.0
   resolution: "@luma.gl/anari@npm:10.0.0"
   dependencies:
@@ -2688,7 +2667,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@luma.gl/core@npm:10.0.0":
+"@luma.gl/core@npm:^10.0.0":
   version: 10.0.0
   resolution: "@luma.gl/core@npm:10.0.0"
   dependencies:
@@ -2701,7 +2680,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@luma.gl/engine@npm:10.0.0":
+"@luma.gl/engine@npm:^10.0.0":
   version: 10.0.0
   resolution: "@luma.gl/engine@npm:10.0.0"
   dependencies:
@@ -2741,7 +2720,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@luma.gl/shaders@npm:10.0.0":
+"@luma.gl/shaders@npm:^10.0.0":
   version: 10.0.0
   resolution: "@luma.gl/shaders@npm:10.0.0"
   dependencies:
@@ -2867,20 +2846,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@math.gl/core@npm:5.0.4, @math.gl/core@npm:^5.0.4":
-  version: 5.0.4
-  resolution: "@math.gl/core@npm:5.0.4"
-  dependencies:
-    "@math.gl/tasks": "npm:5.0.4"
-  peerDependencies:
-    apache-arrow: ">=17.0.0"
-  peerDependenciesMeta:
-    apache-arrow:
-      optional: true
-  checksum: 10c0/a492a91068a490d1fb9f525bfec75ac582a3e220955c9cfea9e48b153b14dd4b12b9371fa5f24c5be365beb138763d21bc7f9d4a8a392691f33582cafdbea97c
-  languageName: node
-  linkType: hard
-
 "@math.gl/core@npm:5.0.5, @math.gl/core@npm:^5.0.5":
   version: 5.0.5
   resolution: "@math.gl/core@npm:5.0.5"
@@ -2907,30 +2872,13 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@math.gl/earth@npm:5.0.5, @math.gl/earth@npm:^5.0.5":
+"@math.gl/earth@npm:^5.0.5":
   version: 5.0.5
   resolution: "@math.gl/earth@npm:5.0.5"
   dependencies:
     "@math.gl/core": "npm:5.0.5"
     astronomy-engine: "npm:2.1.19"
   checksum: 10c0/c857c44f03630afd4ae25c8428fefe534224fcb4212697e59762ffe2ed116dc310505aa3e9c2f21d9bbb996bf733b209193108a8e95142ebdf9a3b4327a5fd2a
-  languageName: node
-  linkType: hard
-
-"@math.gl/geometry@npm:5.0.4":
-  version: 5.0.4
-  resolution: "@math.gl/geometry@npm:5.0.4"
-  dependencies:
-    "@math.gl/core": "npm:5.0.4"
-    cdt2d: "npm:1.0.0"
-    robust-predicates: "npm:^3.0.2"
-    splaytree: "npm:^3.1.0"
-  peerDependencies:
-    apache-arrow: ">=17.0.0"
-  peerDependenciesMeta:
-    apache-arrow:
-      optional: true
-  checksum: 10c0/94862905c0865bc4eb1f3b5a1387f728bf9ed9af9e9f6f569e8ab3f4fd6568688413f4dc07bbb76a004b524be64d08c7ec69f7cf7862244eab91eeb295325aab
   languageName: node
   linkType: hard
 
@@ -2951,7 +2899,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@math.gl/geospatial@npm:5.0.5, @math.gl/geospatial@npm:^5.0.5":
+"@math.gl/geospatial@npm:^5.0.5":
   version: 5.0.5
   resolution: "@math.gl/geospatial@npm:5.0.5"
   dependencies:
@@ -2971,42 +2919,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@math.gl/geospatial@npm:^5.0.4":
-  version: 5.0.4
-  resolution: "@math.gl/geospatial@npm:5.0.4"
-  dependencies:
-    "@mapbox/martini": "npm:0.2.0"
-    "@math.gl/core": "npm:5.0.4"
-    "@math.gl/geometry": "npm:5.0.4"
-    "@math.gl/sql": "npm:5.0.4"
-    "@math.gl/tasks": "npm:5.0.4"
-    cdt2d: "npm:1.0.0"
-    robust-predicates: "npm:^3.0.2"
-  peerDependencies:
-    apache-arrow: ">=17.0.0"
-  peerDependenciesMeta:
-    apache-arrow:
-      optional: true
-  checksum: 10c0/933103f6a21a430b23caf45468b0c2591dff7ba8c5092f270ed38d4b27b173e117a145c38280885549c72f7d9fe67b5b3293be2e956a38b994c5af342ff72753
-  languageName: node
-  linkType: hard
-
-"@math.gl/sql@npm:5.0.4":
-  version: 5.0.4
-  resolution: "@math.gl/sql@npm:5.0.4"
-  dependencies:
-    "@math.gl/core": "npm:5.0.4"
-    "@math.gl/geometry": "npm:5.0.4"
-    "@math.gl/tasks": "npm:5.0.4"
-  peerDependencies:
-    apache-arrow: ">=17.0.0"
-  peerDependenciesMeta:
-    apache-arrow:
-      optional: true
-  checksum: 10c0/d9e8ec14ca6044feb5cd7b84bfe089bdfca83fb88225c8fd9b30b5c9d1435319fb0566f2b2f9820e1f330235cefda4bbace98bedb33d7d8baaa0f6f16a8533d2
-  languageName: node
-  linkType: hard
-
 "@math.gl/sql@npm:5.0.5, @math.gl/sql@npm:^5.0.5":
   version: 5.0.5
   resolution: "@math.gl/sql@npm:5.0.5"
@@ -3020,13 +2932,6 @@ __metadata:
     apache-arrow:
       optional: true
   checksum: 10c0/d55bca082b167182809f50294ac0fc6f7943256d9e0c5c1abc78c6b7bc9b9383e26ef77c10bf9c6ea907b4eaadea5c8583f2c48c7d5a306c1bfde5a4a3d1680c
-  languageName: node
-  linkType: hard
-
-"@math.gl/tasks@npm:5.0.4":
-  version: 5.0.4
-  resolution: "@math.gl/tasks@npm:5.0.4"
-  checksum: 10c0/fb71f3564e838b4a575fb0dfde55ad3a1113724ef9bd27c662083ebaab3e9031e51dbb85a2cdab873358b7b4a68b00e5f2c6cefadbcabfe0679b0cb277a45696
   languageName: node
   linkType: hard
 
@@ -5377,10 +5282,10 @@ __metadata:
     "@deck.gl-community/widgets": "workspace:*"
     "@deck.gl/core": "npm:10.0.0-alpha.3"
     "@deck.gl/layers": "npm:10.0.0-alpha.3"
-    "@loaders.gl/core": "npm:5.0.3"
-    "@luma.gl/core": "npm:10.0.0"
-    "@luma.gl/engine": "npm:10.0.0"
-    "@luma.gl/shaders": "npm:10.0.0"
+    "@loaders.gl/core": "npm:^5.0.3"
+    "@luma.gl/core": "npm:^10.0.0"
+    "@luma.gl/engine": "npm:^10.0.0"
+    "@luma.gl/shaders": "npm:^10.0.0"
     vite: "npm:^7.3.1"
   languageName: unknown
   linkType: soft
@@ -6435,11 +6340,11 @@ __metadata:
     "@deck.gl/maplibre": "npm:10.0.0-alpha.3"
     "@deck.gl/mesh-layers": "npm:10.0.0-alpha.3"
     "@floating-ui/dom": "npm:^1.7.5"
-    "@loaders.gl/core": "npm:5.0.3"
-    "@loaders.gl/images": "npm:5.0.3"
-    "@luma.gl/core": "npm:10.0.0"
-    "@luma.gl/engine": "npm:10.0.0"
-    "@luma.gl/shaders": "npm:10.0.0"
+    "@loaders.gl/core": "npm:^5.0.3"
+    "@loaders.gl/images": "npm:^5.0.3"
+    "@luma.gl/core": "npm:^10.0.0"
+    "@luma.gl/engine": "npm:^10.0.0"
+    "@luma.gl/shaders": "npm:^10.0.0"
     "@testing-library/dom": "npm:^10.0.0"
     "@testing-library/react": "npm:^16.3.2"
     "@types/bin-pack": "npm:^1.0.3"
@@ -6670,11 +6575,11 @@ __metadata:
     "@deck.gl/mapbox": "npm:10.0.0-alpha.3"
     "@deck.gl/mesh-layers": "npm:10.0.0-alpha.3"
     "@deck.gl/widgets": "npm:10.0.0-alpha.3"
-    "@loaders.gl/core": "npm:5.0.3"
-    "@luma.gl/core": "npm:10.0.0"
-    "@luma.gl/engine": "npm:10.0.0"
-    "@luma.gl/shaders": "npm:10.0.0"
-    "@math.gl/core": "npm:5.0.5"
+    "@loaders.gl/core": "npm:^5.0.3"
+    "@luma.gl/core": "npm:^10.0.0"
+    "@luma.gl/engine": "npm:^10.0.0"
+    "@luma.gl/shaders": "npm:^10.0.0"
+    "@math.gl/core": "npm:^5.0.5"
     h3-js: "npm:^4.2.1"
     maplibre-gl: "npm:^4.1.3"
     typescript: "npm:6.0.3"
@@ -6696,10 +6601,10 @@ __metadata:
     "@deck.gl/layers": "npm:10.0.0-alpha.3"
     "@deck.gl/mesh-layers": "npm:10.0.0-alpha.3"
     "@deck.gl/widgets": "npm:10.0.0-alpha.3"
-    "@loaders.gl/core": "npm:5.0.3"
-    "@luma.gl/core": "npm:10.0.0"
-    "@luma.gl/engine": "npm:10.0.0"
-    "@luma.gl/shaders": "npm:10.0.0"
+    "@loaders.gl/core": "npm:^5.0.3"
+    "@luma.gl/core": "npm:^10.0.0"
+    "@luma.gl/engine": "npm:^10.0.0"
+    "@luma.gl/shaders": "npm:^10.0.0"
     h3-js: "npm:^4.2.1"
     typescript: "npm:6.0.3"
     vite: "npm:^7.3.1"
@@ -6720,11 +6625,11 @@ __metadata:
     "@deck.gl/layers": "npm:10.0.0-alpha.3"
     "@deck.gl/mesh-layers": "npm:10.0.0-alpha.3"
     "@deck.gl/widgets": "npm:10.0.0-alpha.3"
-    "@loaders.gl/core": "npm:5.0.3"
-    "@luma.gl/core": "npm:10.0.0"
-    "@luma.gl/engine": "npm:10.0.0"
-    "@luma.gl/shaders": "npm:10.0.0"
-    "@math.gl/core": "npm:5.0.5"
+    "@loaders.gl/core": "npm:^5.0.3"
+    "@luma.gl/core": "npm:^10.0.0"
+    "@luma.gl/engine": "npm:^10.0.0"
+    "@luma.gl/shaders": "npm:^10.0.0"
+    "@math.gl/core": "npm:^5.0.5"
     "@types/react": "npm:^19.2.14"
     "@types/react-dom": "npm:^19.2.3"
     h3-js: "npm:^4.2.1"
@@ -6750,10 +6655,10 @@ __metadata:
     "@deck.gl/layers": "npm:10.0.0-alpha.3"
     "@deck.gl/mesh-layers": "npm:10.0.0-alpha.3"
     "@deck.gl/widgets": "npm:10.0.0-alpha.3"
-    "@loaders.gl/core": "npm:5.0.3"
-    "@luma.gl/core": "npm:10.0.0"
-    "@luma.gl/engine": "npm:10.0.0"
-    "@luma.gl/shaders": "npm:10.0.0"
+    "@loaders.gl/core": "npm:^5.0.3"
+    "@luma.gl/core": "npm:^10.0.0"
+    "@luma.gl/engine": "npm:^10.0.0"
+    "@luma.gl/shaders": "npm:^10.0.0"
     h3-js: "npm:^4.2.1"
     maplibre-gl: "npm:^4.1.3"
     typescript: "npm:6.0.3"
@@ -6776,13 +6681,13 @@ __metadata:
     "@deck.gl/mapbox": "npm:10.0.0-alpha.3"
     "@deck.gl/mesh-layers": "npm:10.0.0-alpha.3"
     "@deck.gl/widgets": "npm:10.0.0-alpha.3"
-    "@loaders.gl/core": "npm:5.0.3"
-    "@loaders.gl/geospatial": "npm:5.0.3"
-    "@luma.gl/core": "npm:10.0.0"
-    "@luma.gl/engine": "npm:10.0.0"
-    "@luma.gl/shaders": "npm:10.0.0"
+    "@loaders.gl/core": "npm:^5.0.3"
+    "@loaders.gl/geospatial": "npm:^5.0.3"
+    "@luma.gl/core": "npm:^10.0.0"
+    "@luma.gl/engine": "npm:^10.0.0"
+    "@luma.gl/shaders": "npm:^10.0.0"
     "@maphubs/tokml": "npm:^0.6.1"
-    "@math.gl/core": "npm:5.0.5"
+    "@math.gl/core": "npm:^5.0.5"
     "@tmcw/togeojson": "npm:^3.2.0"
     "@turf/helpers": "npm:^6.5.0"
     "@types/downloadjs": "npm:1.4.3"
@@ -7252,11 +7157,11 @@ __metadata:
   dependencies:
     "@deck.gl-community/layers": "workspace:*"
     "@deck.gl/core": "npm:10.0.0-alpha.3"
-    "@luma.gl/core": "npm:10.0.0"
-    "@luma.gl/engine": "npm:10.0.0"
-    "@luma.gl/shaders": "npm:10.0.0"
-    "@math.gl/core": "npm:5.0.5"
-    "@math.gl/earth": "npm:5.0.5"
+    "@luma.gl/core": "npm:^10.0.0"
+    "@luma.gl/engine": "npm:^10.0.0"
+    "@luma.gl/shaders": "npm:^10.0.0"
+    "@math.gl/core": "npm:^5.0.5"
+    "@math.gl/earth": "npm:^5.0.5"
     playwright: "npm:^1.58.0"
     pngjs: "npm:^7.0.0"
     vite: "npm:^7.3.1"
@@ -7273,10 +7178,10 @@ __metadata:
     "@deck.gl/core": "npm:10.0.0-alpha.3"
     "@deck.gl/layers": "npm:10.0.0-alpha.3"
     "@deck.gl/widgets": "npm:10.0.0-alpha.3"
-    "@loaders.gl/core": "npm:5.0.3"
-    "@luma.gl/core": "npm:10.0.0"
-    "@luma.gl/engine": "npm:10.0.0"
-    "@luma.gl/shaders": "npm:10.0.0"
+    "@loaders.gl/core": "npm:^5.0.3"
+    "@luma.gl/core": "npm:^10.0.0"
+    "@luma.gl/engine": "npm:^10.0.0"
+    "@luma.gl/shaders": "npm:^10.0.0"
     vite: "npm:^7.3.1"
   languageName: unknown
   linkType: soft
@@ -7295,10 +7200,10 @@ __metadata:
     "@deck.gl/mesh-layers": "npm:10.0.0-alpha.3"
     "@deck.gl/react": "npm:10.0.0-alpha.3"
     "@deck.gl/widgets": "npm:10.0.0-alpha.3"
-    "@loaders.gl/core": "npm:5.0.3"
-    "@luma.gl/core": "npm:10.0.0"
-    "@luma.gl/engine": "npm:10.0.0"
-    "@luma.gl/shaders": "npm:10.0.0"
+    "@loaders.gl/core": "npm:^5.0.3"
+    "@luma.gl/core": "npm:^10.0.0"
+    "@luma.gl/engine": "npm:^10.0.0"
+    "@luma.gl/shaders": "npm:^10.0.0"
     "@types/react": "npm:^19.2.18"
     "@types/react-dom": "npm:^19.2.5"
     "@vitejs/plugin-react": "npm:^5.1.4"
@@ -7314,9 +7219,9 @@ __metadata:
   dependencies:
     "@deck.gl-community/layers": "workspace:*"
     "@deck.gl/core": "npm:10.0.0-alpha.3"
-    "@luma.gl/core": "npm:10.0.0"
-    "@luma.gl/engine": "npm:10.0.0"
-    "@luma.gl/shaders": "npm:10.0.0"
+    "@luma.gl/core": "npm:^10.0.0"
+    "@luma.gl/engine": "npm:^10.0.0"
+    "@luma.gl/shaders": "npm:^10.0.0"
     playwright: "npm:^1.58.0"
     pngjs: "npm:^7.0.0"
     vite: "npm:^7.3.1"
@@ -7334,10 +7239,10 @@ __metadata:
     "@deck.gl/geo-layers": "npm:10.0.0-alpha.3"
     "@deck.gl/layers": "npm:10.0.0-alpha.3"
     "@deck.gl/mesh-layers": "npm:10.0.0-alpha.3"
-    "@loaders.gl/core": "npm:5.0.3"
-    "@luma.gl/core": "npm:10.0.0"
-    "@luma.gl/engine": "npm:10.0.0"
-    "@math.gl/earth": "npm:5.0.5"
+    "@loaders.gl/core": "npm:^5.0.3"
+    "@luma.gl/core": "npm:^10.0.0"
+    "@luma.gl/engine": "npm:^10.0.0"
+    "@math.gl/earth": "npm:^5.0.5"
     vite: "npm:^7.3.1"
   languageName: unknown
   linkType: soft
@@ -7349,7 +7254,7 @@ __metadata:
     "@deck.gl-community/layers": "workspace:*"
     "@deck.gl/core": "npm:10.0.0-alpha.3"
     "@deck.gl/widgets": "npm:10.0.0-alpha.3"
-    "@luma.gl/core": "npm:10.0.0"
+    "@luma.gl/core": "npm:^10.0.0"
     react: "npm:^19.2.5"
     react-dom: "npm:^19.2.5"
     vite: "npm:7.3.7"
@@ -7732,10 +7637,10 @@ __metadata:
     "@deck.gl/mapbox": "npm:10.0.0-alpha.3"
     "@deck.gl/mesh-layers": "npm:10.0.0-alpha.3"
     "@deck.gl/widgets": "npm:10.0.0-alpha.3"
-    "@loaders.gl/core": "npm:5.0.3"
-    "@luma.gl/core": "npm:10.0.0"
-    "@luma.gl/engine": "npm:10.0.0"
-    "@luma.gl/shaders": "npm:10.0.0"
+    "@loaders.gl/core": "npm:^5.0.3"
+    "@luma.gl/core": "npm:^10.0.0"
+    "@luma.gl/engine": "npm:^10.0.0"
+    "@luma.gl/shaders": "npm:^10.0.0"
     "@types/geojson": "npm:^7946.0.16"
     h3-js: "npm:^4.2.1"
     maplibre-gl: "npm:^4.1.3"
@@ -7821,10 +7726,10 @@ __metadata:
     "@deck.gl/geo-layers": "npm:10.0.0-alpha.3"
     "@deck.gl/layers": "npm:10.0.0-alpha.3"
     "@deck.gl/mesh-layers": "npm:10.0.0-alpha.3"
-    "@loaders.gl/core": "npm:5.0.3"
-    "@luma.gl/core": "npm:10.0.0"
-    "@luma.gl/engine": "npm:10.0.0"
-    "@luma.gl/shaders": "npm:10.0.0"
+    "@loaders.gl/core": "npm:^5.0.3"
+    "@luma.gl/core": "npm:^10.0.0"
+    "@luma.gl/engine": "npm:^10.0.0"
+    "@luma.gl/shaders": "npm:^10.0.0"
     a5-js: "npm:^0.5.0"
     h3-js: "npm:^4.2.1"
     vite: "npm:^7.3.1"
@@ -7866,11 +7771,11 @@ __metadata:
     "@deck.gl/core": "npm:10.0.0-alpha.3"
     "@deck.gl/layers": "npm:10.0.0-alpha.3"
     "@deck.gl/widgets": "npm:10.0.0-alpha.3"
-    "@loaders.gl/core": "npm:5.0.3"
-    "@loaders.gl/graphs": "npm:5.0.3"
-    "@luma.gl/core": "npm:10.0.0"
-    "@luma.gl/engine": "npm:10.0.0"
-    "@luma.gl/shaders": "npm:10.0.0"
+    "@loaders.gl/core": "npm:^5.0.3"
+    "@loaders.gl/graphs": "npm:^5.0.3"
+    "@luma.gl/core": "npm:^10.0.0"
+    "@luma.gl/engine": "npm:^10.0.0"
+    "@luma.gl/shaders": "npm:^10.0.0"
     monaco-editor: "npm:^0.53.0"
     vite: "npm:^7.3.1"
   languageName: unknown
@@ -7884,10 +7789,10 @@ __metadata:
     "@deck.gl/core": "npm:10.0.0-alpha.3"
     "@deck.gl/layers": "npm:10.0.0-alpha.3"
     "@deck.gl/widgets": "npm:10.0.0-alpha.3"
-    "@loaders.gl/core": "npm:5.0.3"
-    "@luma.gl/core": "npm:10.0.0"
-    "@luma.gl/engine": "npm:10.0.0"
-    "@luma.gl/shaders": "npm:10.0.0"
+    "@loaders.gl/core": "npm:^5.0.3"
+    "@luma.gl/core": "npm:^10.0.0"
+    "@luma.gl/engine": "npm:^10.0.0"
+    "@luma.gl/shaders": "npm:^10.0.0"
     maplibre-gl: "npm:^4.1.3"
     vite: "npm:7.3.7"
     zod: "npm:^4.0.0"
@@ -8599,10 +8504,10 @@ __metadata:
     "@deck.gl/core": "npm:10.0.0-alpha.3"
     "@deck.gl/layers": "npm:10.0.0-alpha.3"
     "@deck.gl/widgets": "npm:10.0.0-alpha.3"
-    "@loaders.gl/core": "npm:5.0.3"
-    "@luma.gl/core": "npm:10.0.0"
-    "@luma.gl/engine": "npm:10.0.0"
-    "@luma.gl/shaders": "npm:10.0.0"
+    "@loaders.gl/core": "npm:^5.0.3"
+    "@luma.gl/core": "npm:^10.0.0"
+    "@luma.gl/engine": "npm:^10.0.0"
+    "@luma.gl/shaders": "npm:^10.0.0"
     "@types/leaflet": "npm:^1.9.12"
     leaflet: "npm:^1.9.4"
     typescript: "npm:6.0.3"
@@ -9420,10 +9325,10 @@ __metadata:
     "@deck.gl/layers": "npm:10.0.0-alpha.3"
     "@deck.gl/mesh-layers": "npm:10.0.0-alpha.3"
     "@deck.gl/widgets": "npm:10.0.0-alpha.3"
-    "@loaders.gl/core": "npm:5.0.3"
-    "@luma.gl/core": "npm:10.0.0"
-    "@luma.gl/engine": "npm:10.0.0"
-    "@luma.gl/shaders": "npm:10.0.0"
+    "@loaders.gl/core": "npm:^5.0.3"
+    "@luma.gl/core": "npm:^10.0.0"
+    "@luma.gl/engine": "npm:^10.0.0"
+    "@luma.gl/shaders": "npm:^10.0.0"
     h3-js: "npm:^4.2.1"
     typescript: "npm:6.0.3"
     vite: "npm:^7.3.1"
@@ -9948,10 +9853,10 @@ __metadata:
     "@deck.gl/mapbox": "npm:10.0.0-alpha.3"
     "@deck.gl/mesh-layers": "npm:10.0.0-alpha.3"
     "@deck.gl/widgets": "npm:10.0.0-alpha.3"
-    "@loaders.gl/core": "npm:5.0.3"
-    "@luma.gl/core": "npm:10.0.0"
-    "@luma.gl/engine": "npm:10.0.0"
-    "@luma.gl/shaders": "npm:10.0.0"
+    "@loaders.gl/core": "npm:^5.0.3"
+    "@luma.gl/core": "npm:^10.0.0"
+    "@luma.gl/engine": "npm:^10.0.0"
+    "@luma.gl/shaders": "npm:^10.0.0"
     maplibre-gl: "npm:^4.1.3"
     preact: "npm:^10.17.0"
     typescript: "npm:6.0.3"
@@ -10201,10 +10106,10 @@ __metadata:
     "@deck.gl/layers": "npm:10.0.0-alpha.3"
     "@deck.gl/mesh-layers": "npm:10.0.0-alpha.3"
     "@deck.gl/widgets": "npm:10.0.0-alpha.3"
-    "@loaders.gl/core": "npm:5.0.3"
-    "@luma.gl/core": "npm:10.0.0"
-    "@luma.gl/engine": "npm:10.0.0"
-    "@luma.gl/shaders": "npm:10.0.0"
+    "@loaders.gl/core": "npm:^5.0.3"
+    "@luma.gl/core": "npm:^10.0.0"
+    "@luma.gl/engine": "npm:^10.0.0"
+    "@luma.gl/shaders": "npm:^10.0.0"
     vite: "npm:^7.3.1"
   languageName: unknown
   linkType: soft
@@ -10309,12 +10214,12 @@ __metadata:
     "@deck.gl/layers": "npm:10.0.0-alpha.3"
     "@deck.gl/mesh-layers": "npm:10.0.0-alpha.3"
     "@deck.gl/widgets": "npm:10.0.0-alpha.3"
-    "@loaders.gl/core": "npm:5.0.3"
-    "@loaders.gl/graphs": "npm:5.0.3"
-    "@loaders.gl/tables": "npm:5.0.3"
-    "@luma.gl/core": "npm:10.0.0"
-    "@luma.gl/engine": "npm:10.0.0"
-    "@luma.gl/shaders": "npm:10.0.0"
+    "@loaders.gl/core": "npm:^5.0.3"
+    "@loaders.gl/graphs": "npm:^5.0.3"
+    "@loaders.gl/tables": "npm:^5.0.3"
+    "@luma.gl/core": "npm:^10.0.0"
+    "@luma.gl/engine": "npm:^10.0.0"
+    "@luma.gl/shaders": "npm:^10.0.0"
     a5-js: "npm:^0.5.0"
     apache-arrow: "npm:^21.2.0"
     delaunator: "npm:^5.1.0"
@@ -11125,8 +11030,8 @@ __metadata:
     "@deck.gl-community/layers": "workspace:*"
     "@deck.gl/core": "npm:10.0.0-alpha.3"
     "@deck.gl/layers": "npm:10.0.0-alpha.3"
-    "@loaders.gl/core": "npm:5.0.3"
-    "@loaders.gl/scientific": "npm:5.0.1"
+    "@loaders.gl/core": "npm:^5.0.3"
+    "@loaders.gl/scientific": "npm:^5.0.3"
     satellite.js: "npm:^7.2.0"
     vite: "npm:^7.3.1"
   languageName: unknown
@@ -11157,11 +11062,11 @@ __metadata:
     "@deck.gl/layers": "npm:10.0.0-alpha.3"
     "@deck.gl/mesh-layers": "npm:10.0.0-alpha.3"
     "@deck.gl/widgets": "npm:10.0.0-alpha.3"
-    "@loaders.gl/core": "npm:5.0.3"
-    "@luma.gl/core": "npm:10.0.0"
-    "@luma.gl/engine": "npm:10.0.0"
-    "@luma.gl/shaders": "npm:10.0.0"
-    "@math.gl/geospatial": "npm:5.0.5"
+    "@loaders.gl/core": "npm:^5.0.3"
+    "@luma.gl/core": "npm:^10.0.0"
+    "@luma.gl/engine": "npm:^10.0.0"
+    "@luma.gl/shaders": "npm:^10.0.0"
+    "@math.gl/geospatial": "npm:^5.0.5"
     vite: "npm:^7.3.1"
   languageName: unknown
   linkType: soft
@@ -11226,10 +11131,10 @@ __metadata:
     "@deck.gl/mapbox": "npm:10.0.0-alpha.3"
     "@deck.gl/mesh-layers": "npm:10.0.0-alpha.3"
     "@deck.gl/widgets": "npm:10.0.0-alpha.3"
-    "@loaders.gl/core": "npm:5.0.3"
-    "@luma.gl/core": "npm:10.0.0"
-    "@luma.gl/engine": "npm:10.0.0"
-    "@luma.gl/shaders": "npm:10.0.0"
+    "@loaders.gl/core": "npm:^5.0.3"
+    "@luma.gl/core": "npm:^10.0.0"
+    "@luma.gl/engine": "npm:^10.0.0"
+    "@luma.gl/shaders": "npm:^10.0.0"
     h3-js: "npm:^4.2.1"
     maplibre-gl: "npm:^4.1.3"
     typescript: "npm:6.0.3"
@@ -11248,11 +11153,11 @@ __metadata:
     "@deck.gl/layers": "npm:10.0.0-alpha.3"
     "@deck.gl/mesh-layers": "npm:10.0.0-alpha.3"
     "@deck.gl/widgets": "npm:10.0.0-alpha.3"
-    "@loaders.gl/core": "npm:5.0.3"
-    "@loaders.gl/tiles": "npm:5.0.3"
-    "@luma.gl/core": "npm:10.0.0"
-    "@luma.gl/engine": "npm:10.0.0"
-    "@luma.gl/shaders": "npm:10.0.0"
+    "@loaders.gl/core": "npm:^5.0.3"
+    "@loaders.gl/tiles": "npm:^5.0.3"
+    "@luma.gl/core": "npm:^10.0.0"
+    "@luma.gl/engine": "npm:^10.0.0"
+    "@luma.gl/shaders": "npm:^10.0.0"
     vite: "npm:^7.3.1"
   languageName: unknown
   linkType: soft
@@ -11373,10 +11278,10 @@ __metadata:
     "@deck.gl/core": "npm:10.0.0-alpha.3"
     "@deck.gl/layers": "npm:10.0.0-alpha.3"
     "@deck.gl/mesh-layers": "npm:10.0.0-alpha.3"
-    "@loaders.gl/core": "npm:5.0.3"
-    "@luma.gl/core": "npm:10.0.0"
-    "@luma.gl/engine": "npm:10.0.0"
-    "@luma.gl/shaders": "npm:10.0.0"
+    "@loaders.gl/core": "npm:^5.0.3"
+    "@luma.gl/core": "npm:^10.0.0"
+    "@luma.gl/engine": "npm:^10.0.0"
+    "@luma.gl/shaders": "npm:^10.0.0"
     vite: "npm:^7.3.1"
   languageName: unknown
   linkType: soft
@@ -11394,10 +11299,10 @@ __metadata:
     "@deck.gl/layers": "npm:10.0.0-alpha.3"
     "@deck.gl/mesh-layers": "npm:10.0.0-alpha.3"
     "@deck.gl/widgets": "npm:10.0.0-alpha.3"
-    "@loaders.gl/core": "npm:5.0.3"
-    "@luma.gl/core": "npm:10.0.0"
-    "@luma.gl/engine": "npm:10.0.0"
-    "@luma.gl/shaders": "npm:10.0.0"
+    "@loaders.gl/core": "npm:^5.0.3"
+    "@luma.gl/core": "npm:^10.0.0"
+    "@luma.gl/engine": "npm:^10.0.0"
+    "@luma.gl/shaders": "npm:^10.0.0"
     vite: "npm:^7.3.1"
   languageName: unknown
   linkType: soft
@@ -11412,10 +11317,10 @@ __metadata:
     "@deck.gl/geo-layers": "npm:10.0.0-alpha.3"
     "@deck.gl/layers": "npm:10.0.0-alpha.3"
     "@deck.gl/mesh-layers": "npm:10.0.0-alpha.3"
-    "@loaders.gl/core": "npm:5.0.3"
-    "@luma.gl/core": "npm:10.0.0"
-    "@luma.gl/engine": "npm:10.0.0"
-    "@luma.gl/shaders": "npm:10.0.0"
+    "@loaders.gl/core": "npm:^5.0.3"
+    "@luma.gl/core": "npm:^10.0.0"
+    "@luma.gl/engine": "npm:^10.0.0"
+    "@luma.gl/shaders": "npm:^10.0.0"
     vite: "npm:^7.3.1"
   languageName: unknown
   linkType: soft
@@ -11761,10 +11666,10 @@ __metadata:
     "@deck.gl-community/widgets": "workspace:*"
     "@deck.gl/core": "npm:10.0.0-alpha.3"
     "@deck.gl/layers": "npm:10.0.0-alpha.3"
-    "@loaders.gl/core": "npm:5.0.3"
-    "@luma.gl/core": "npm:10.0.0"
-    "@luma.gl/engine": "npm:10.0.0"
-    "@luma.gl/shaders": "npm:10.0.0"
+    "@loaders.gl/core": "npm:^5.0.3"
+    "@luma.gl/core": "npm:^10.0.0"
+    "@luma.gl/engine": "npm:^10.0.0"
+    "@luma.gl/shaders": "npm:^10.0.0"
     vite: "npm:^7.3.1"
   languageName: unknown
   linkType: soft
@@ -12892,10 +12797,10 @@ __metadata:
     "@deck.gl-community/widgets": "workspace:*"
     "@deck.gl/core": "npm:10.0.0-alpha.3"
     "@deck.gl/layers": "npm:10.0.0-alpha.3"
-    "@loaders.gl/core": "npm:5.0.3"
-    "@luma.gl/core": "npm:10.0.0"
-    "@luma.gl/engine": "npm:10.0.0"
-    "@luma.gl/shaders": "npm:10.0.0"
+    "@loaders.gl/core": "npm:^5.0.3"
+    "@luma.gl/core": "npm:^10.0.0"
+    "@luma.gl/engine": "npm:^10.0.0"
+    "@luma.gl/shaders": "npm:^10.0.0"
     vite: "npm:^7.3.1"
   languageName: unknown
   linkType: soft
@@ -12910,10 +12815,10 @@ __metadata:
     "@deck.gl/layers": "npm:10.0.0-alpha.3"
     "@deck.gl/mapbox": "npm:10.0.0-alpha.3"
     "@deck.gl/widgets": "npm:10.0.0-alpha.3"
-    "@loaders.gl/core": "npm:5.0.3"
-    "@luma.gl/core": "npm:10.0.0"
-    "@luma.gl/engine": "npm:10.0.0"
-    "@luma.gl/shaders": "npm:10.0.0"
+    "@loaders.gl/core": "npm:^5.0.3"
+    "@luma.gl/core": "npm:^10.0.0"
+    "@luma.gl/engine": "npm:^10.0.0"
+    "@luma.gl/shaders": "npm:^10.0.0"
     maplibre-gl: "npm:^4.1.3"
     preact: "npm:^10.17.0"
     vite: "npm:^7.3.1"
@@ -12929,10 +12834,10 @@ __metadata:
     "@deck.gl/core": "npm:10.0.0-alpha.3"
     "@deck.gl/layers": "npm:10.0.0-alpha.3"
     "@deck.gl/widgets": "npm:10.0.0-alpha.3"
-    "@loaders.gl/core": "npm:5.0.3"
-    "@luma.gl/core": "npm:10.0.0"
-    "@luma.gl/engine": "npm:10.0.0"
-    "@luma.gl/shaders": "npm:10.0.0"
+    "@loaders.gl/core": "npm:^5.0.3"
+    "@luma.gl/core": "npm:^10.0.0"
+    "@luma.gl/engine": "npm:^10.0.0"
+    "@luma.gl/shaders": "npm:^10.0.0"
     vite: "npm:^7.3.1"
   languageName: unknown
   linkType: soft
@@ -12944,7 +12849,7 @@ __metadata:
     "@deck.gl-community/panels": "workspace:*"
     "@deck.gl/core": "npm:10.0.0-alpha.3"
     "@deck.gl/widgets": "npm:10.0.0-alpha.3"
-    "@luma.gl/core": "npm:10.0.0"
+    "@luma.gl/core": "npm:^10.0.0"
     vite: "npm:^7.3.1"
   languageName: unknown
   linkType: soft
@@ -12958,10 +12863,10 @@ __metadata:
     "@deck.gl/core": "npm:10.0.0-alpha.3"
     "@deck.gl/layers": "npm:10.0.0-alpha.3"
     "@deck.gl/widgets": "npm:10.0.0-alpha.3"
-    "@loaders.gl/core": "npm:5.0.3"
-    "@luma.gl/core": "npm:10.0.0"
-    "@luma.gl/engine": "npm:10.0.0"
-    "@luma.gl/shaders": "npm:10.0.0"
+    "@loaders.gl/core": "npm:^5.0.3"
+    "@luma.gl/core": "npm:^10.0.0"
+    "@luma.gl/engine": "npm:^10.0.0"
+    "@luma.gl/shaders": "npm:^10.0.0"
     vite: "npm:^7.3.1"
   languageName: unknown
   linkType: soft
@@ -12979,10 +12884,10 @@ __metadata:
     "@deck.gl/layers": "npm:10.0.0-alpha.3"
     "@deck.gl/mesh-layers": "npm:10.0.0-alpha.3"
     "@deck.gl/widgets": "npm:10.0.0-alpha.3"
-    "@loaders.gl/core": "npm:5.0.3"
-    "@luma.gl/core": "npm:10.0.0"
-    "@luma.gl/engine": "npm:10.0.0"
-    "@luma.gl/shaders": "npm:10.0.0"
+    "@loaders.gl/core": "npm:^5.0.3"
+    "@luma.gl/core": "npm:^10.0.0"
+    "@luma.gl/engine": "npm:^10.0.0"
+    "@luma.gl/shaders": "npm:^10.0.0"
     delaunator: "npm:^5.1.0"
     vite: "npm:^7.3.1"
   languageName: unknown
@@ -13000,10 +12905,10 @@ __metadata:
     "@deck.gl/geo-layers": "npm:10.0.0-alpha.3"
     "@deck.gl/layers": "npm:10.0.0-alpha.3"
     "@deck.gl/mesh-layers": "npm:10.0.0-alpha.3"
-    "@loaders.gl/core": "npm:5.0.3"
-    "@luma.gl/core": "npm:10.0.0"
-    "@luma.gl/engine": "npm:10.0.0"
-    "@luma.gl/shaders": "npm:10.0.0"
+    "@loaders.gl/core": "npm:^5.0.3"
+    "@luma.gl/core": "npm:^10.0.0"
+    "@luma.gl/engine": "npm:^10.0.0"
+    "@luma.gl/shaders": "npm:^10.0.0"
     delaunator: "npm:^5.1.0"
     vite: "npm:^7.3.1"
   languageName: unknown

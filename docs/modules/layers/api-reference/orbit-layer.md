@@ -24,10 +24,10 @@ new OrbitLayer({
 
 ## Requirements
 
-`satellite.js` (^7.2.0) and `@loaders.gl/scientific` (5.0.1) are optional peer dependencies. Install them to use the `space-layers` subpath.
+`satellite.js` (^7.2.0) and `@loaders.gl/scientific` (^5.0.3) are optional peer dependencies. Install them to use the `space-layers` subpath.
 
 ```bash
-npm install satellite.js@^7.2.0 @loaders.gl/scientific@5.0.1
+npm install satellite.js@^7.2.0 @loaders.gl/scientific@^5.0.3
 ```
 
 `satellite.js` 7 uses top-level await. Set the bundler output target to ES2022 or newer.

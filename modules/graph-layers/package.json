@@ -45,8 +45,8 @@
     "test-watch": "vitest"
   },
   "dependencies": {
-    "@luma.gl/shaders": "10.0.0",
-    "@math.gl/core": "5.0.5",
+    "@luma.gl/shaders": "^10.0.0",
+    "@math.gl/core": "^5.0.5",
     "apache-arrow": "^21.2.0",
     "cardinal-spline-js": "^2.3.10",
     "color": "^4.2.3",
@@ -60,7 +60,7 @@
     "probe.gl": "^5.0.0"
   },
   "devDependencies": {
-    "@luma.gl/core": "10.0.0",
+    "@luma.gl/core": "^10.0.0",
     "ngraph.generators": "^20.1.0",
     "zod": "^4.0.0",
     "zod-to-json-schema": "patch:zod-to-json-schema@npm%3A3.24.6#~/.yarn/patches/zod-to-json-schema-npm-3.24.6-1ea8d4e085.patch"
@@ -69,9 +69,9 @@
     "@deck.gl/core": "10.0.0-alpha.3",
     "@deck.gl/layers": "10.0.0-alpha.3",
     "@deck.gl/widgets": "10.0.0-alpha.3",
-    "@loaders.gl/core": "5.0.3",
-    "@luma.gl/core": "10.0.0",
-    "@luma.gl/engine": "10.0.0",
+    "@loaders.gl/core": "^5.0.3",
+    "@luma.gl/core": "^10.0.0",
+    "@luma.gl/engine": "^10.0.0",
     "zod": "^4.0.0"
   }
 }
