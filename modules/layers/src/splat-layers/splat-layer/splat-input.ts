@@ -80,7 +80,10 @@ type AssetCache = {
   hierarchies: WeakMap<SplatHierarchy, ResolvedSplatAsset>;
 };
 const ASSETS = new WeakMap<SplatSource, AssetCache>();
-const INSTANCES = new WeakMap<SplatSource | PreparedSplatData | GaussianSplatsTable, SplatInstance[]>();
+const INSTANCES = new WeakMap<
+  SplatSource | PreparedSplatData | GaussianSplatsTable,
+  SplatInstance[]
+>();
 let nextAssetId = 0;
 
 /** The conventional row accessor, used when getSource is not supplied. */
@@ -160,7 +163,9 @@ export function resolveSplatInput<DataT>(props: {
   if (direct) {
     if (props.getSource !== DEFAULT_GET_SOURCE)
       throw new Error('SplatLayer getSource applies to instance rows, not direct asset data.');
-    let instances = INSTANCES.get(props.data as SplatSource | PreparedSplatData | GaussianSplatsTable);
+    let instances = INSTANCES.get(
+      props.data as SplatSource | PreparedSplatData | GaussianSplatsTable
+    );
     if (!instances) {
       instances = [{splats: props.data as SplatDataInput, position: [0, 0, 0]}];
       INSTANCES.set(props.data as SplatSource | PreparedSplatData | GaussianSplatsTable, instances);
