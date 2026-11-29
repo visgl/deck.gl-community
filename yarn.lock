@@ -943,7 +943,7 @@ __metadata:
     "@loaders.gl/core": "npm:^5.0.3"
     "@loaders.gl/images": "npm:^5.0.3"
     "@loaders.gl/raster": "npm:^5.0.3"
-    "@loaders.gl/scientific": "npm:^5.0.1"
+    "@loaders.gl/scientific": "npm:^5.0.3"
     "@loaders.gl/splats": "npm:^5.0.3"
     "@loaders.gl/tiles": "npm:^5.0.3"
     "@loaders.gl/tiles-3d": "npm:^5.0.3"
@@ -971,7 +971,7 @@ __metadata:
     "@deck.gl/layers": 10.0.0-alpha.3
     "@deck.gl/mesh-layers": 10.0.0-alpha.3
     "@loaders.gl/core": ^5.0.3
-    "@loaders.gl/scientific": ^5.0.1
+    "@loaders.gl/scientific": ^5.0.3
     "@luma.gl/anari": ^10.0.0
     "@luma.gl/core": ^10.0.0
     "@luma.gl/engine": ^10.0.0
@@ -2349,18 +2349,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@loaders.gl/archives@npm:5.0.1":
-  version: 5.0.1
-  resolution: "@loaders.gl/archives@npm:5.0.1"
-  dependencies:
-    "@loaders.gl/compression": "npm:5.0.1"
-    "@loaders.gl/crypto": "npm:5.0.1"
-  peerDependencies:
-    "@loaders.gl/core": ~5.0.0-alpha.0
-  checksum: 10c0/b68d9e061b7e28bdf6b25bee5c9ce83dbfae0bc81d902444528d2451cb6aef244cd1b27c9a3e7f89bba576996145e9ec98862d71f4d8f5c1bbf81ab207c7dad6
-  languageName: node
-  linkType: hard
-
 "@loaders.gl/archives@npm:5.0.3, @loaders.gl/archives@npm:^5.0.3":
   version: 5.0.3
   resolution: "@loaders.gl/archives@npm:5.0.3"
@@ -2434,15 +2422,6 @@ __metadata:
   peerDependencies:
     "@loaders.gl/core": ~5.0.0-alpha.0
   checksum: 10c0/4aaa6f2f4c9b2f156856594d1982f77d021aa6d20721bc7be0743942a3b71b8eec3610bbfceca2b89bbcfc07779c35f62aa2c0c1842a19a0c6a2dc14c09762c7
-  languageName: node
-  linkType: hard
-
-"@loaders.gl/documents@npm:5.0.1":
-  version: 5.0.1
-  resolution: "@loaders.gl/documents@npm:5.0.1"
-  peerDependencies:
-    "@loaders.gl/core": ~5.0.0-alpha.0
-  checksum: 10c0/d0a1e5a4a2636c674f285d45c18c8b2920d8fda32b3c5fd5a226ec8e65d9d769ce904aeccfa764adb284de113f398105c34c2912a0bce7cbf09d2a8e2337ae31
   languageName: node
   linkType: hard
 
@@ -2572,21 +2551,21 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@loaders.gl/scientific@npm:^5.0.1":
-  version: 5.0.1
-  resolution: "@loaders.gl/scientific@npm:5.0.1"
+"@loaders.gl/scientific@npm:^5.0.3":
+  version: 5.0.3
+  resolution: "@loaders.gl/scientific@npm:5.0.3"
   dependencies:
-    "@loaders.gl/archives": "npm:5.0.1"
-    "@loaders.gl/documents": "npm:5.0.1"
-    "@math.gl/core": "npm:^5.0.4"
-    "@math.gl/geospatial": "npm:^5.0.4"
+    "@loaders.gl/archives": "npm:5.0.3"
+    "@loaders.gl/documents": "npm:5.0.3"
+    "@math.gl/core": "npm:^5.0.5"
+    "@math.gl/geospatial": "npm:^5.0.5"
     h5wasm: "npm:^0.10.3"
     zarr: "npm:^0.5.0"
     zarrita: "npm:~0.7.1"
   peerDependencies:
     "@loaders.gl/core": ~5.0.0-alpha.0
     apache-arrow: ">= 17.0.0"
-  checksum: 10c0/7dbf40c39cf545fa444651b528efa462ec04cbed13ac85a94e647cd219ea96c1d51b6806e67d788c8fd2e789306a96a42006f4635dcbc6032b00f15465ff4a76
+  checksum: 10c0/6397bfe8e5e2da740d3af06f6338dd9a0dfcd814c1babaebd397e994b0d8b9d231dac6e530cda0e80a344da86fb964b69a528e6587943dba28cb69fda4b84bde
   languageName: node
   linkType: hard
 
@@ -2867,20 +2846,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@math.gl/core@npm:5.0.4, @math.gl/core@npm:^5.0.4":
-  version: 5.0.4
-  resolution: "@math.gl/core@npm:5.0.4"
-  dependencies:
-    "@math.gl/tasks": "npm:5.0.4"
-  peerDependencies:
-    apache-arrow: ">=17.0.0"
-  peerDependenciesMeta:
-    apache-arrow:
-      optional: true
-  checksum: 10c0/a492a91068a490d1fb9f525bfec75ac582a3e220955c9cfea9e48b153b14dd4b12b9371fa5f24c5be365beb138763d21bc7f9d4a8a392691f33582cafdbea97c
-  languageName: node
-  linkType: hard
-
 "@math.gl/core@npm:5.0.5, @math.gl/core@npm:^5.0.5":
   version: 5.0.5
   resolution: "@math.gl/core@npm:5.0.5"
@@ -2917,23 +2882,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@math.gl/geometry@npm:5.0.4":
-  version: 5.0.4
-  resolution: "@math.gl/geometry@npm:5.0.4"
-  dependencies:
-    "@math.gl/core": "npm:5.0.4"
-    cdt2d: "npm:1.0.0"
-    robust-predicates: "npm:^3.0.2"
-    splaytree: "npm:^3.1.0"
-  peerDependencies:
-    apache-arrow: ">=17.0.0"
-  peerDependenciesMeta:
-    apache-arrow:
-      optional: true
-  checksum: 10c0/94862905c0865bc4eb1f3b5a1387f728bf9ed9af9e9f6f569e8ab3f4fd6568688413f4dc07bbb76a004b524be64d08c7ec69f7cf7862244eab91eeb295325aab
-  languageName: node
-  linkType: hard
-
 "@math.gl/geometry@npm:5.0.5, @math.gl/geometry@npm:^5.0.5":
   version: 5.0.5
   resolution: "@math.gl/geometry@npm:5.0.5"
@@ -2948,26 +2896,6 @@ __metadata:
     apache-arrow:
       optional: true
   checksum: 10c0/d8622f691e4e71854e42076206455fa9d6737ab7a20c163db2d7a416af42b52f5e42aff5a5349385c4ef8afa45ec8f3845ba02497cc50154d138b2935be98ac6
-  languageName: node
-  linkType: hard
-
-"@math.gl/geospatial@npm:^5.0.4":
-  version: 5.0.4
-  resolution: "@math.gl/geospatial@npm:5.0.4"
-  dependencies:
-    "@mapbox/martini": "npm:0.2.0"
-    "@math.gl/core": "npm:5.0.4"
-    "@math.gl/geometry": "npm:5.0.4"
-    "@math.gl/sql": "npm:5.0.4"
-    "@math.gl/tasks": "npm:5.0.4"
-    cdt2d: "npm:1.0.0"
-    robust-predicates: "npm:^3.0.2"
-  peerDependencies:
-    apache-arrow: ">=17.0.0"
-  peerDependenciesMeta:
-    apache-arrow:
-      optional: true
-  checksum: 10c0/933103f6a21a430b23caf45468b0c2591dff7ba8c5092f270ed38d4b27b173e117a145c38280885549c72f7d9fe67b5b3293be2e956a38b994c5af342ff72753
   languageName: node
   linkType: hard
 
@@ -2991,22 +2919,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@math.gl/sql@npm:5.0.4":
-  version: 5.0.4
-  resolution: "@math.gl/sql@npm:5.0.4"
-  dependencies:
-    "@math.gl/core": "npm:5.0.4"
-    "@math.gl/geometry": "npm:5.0.4"
-    "@math.gl/tasks": "npm:5.0.4"
-  peerDependencies:
-    apache-arrow: ">=17.0.0"
-  peerDependenciesMeta:
-    apache-arrow:
-      optional: true
-  checksum: 10c0/d9e8ec14ca6044feb5cd7b84bfe089bdfca83fb88225c8fd9b30b5c9d1435319fb0566f2b2f9820e1f330235cefda4bbace98bedb33d7d8baaa0f6f16a8533d2
-  languageName: node
-  linkType: hard
-
 "@math.gl/sql@npm:5.0.5, @math.gl/sql@npm:^5.0.5":
   version: 5.0.5
   resolution: "@math.gl/sql@npm:5.0.5"
@@ -3020,13 +2932,6 @@ __metadata:
     apache-arrow:
       optional: true
   checksum: 10c0/d55bca082b167182809f50294ac0fc6f7943256d9e0c5c1abc78c6b7bc9b9383e26ef77c10bf9c6ea907b4eaadea5c8583f2c48c7d5a306c1bfde5a4a3d1680c
-  languageName: node
-  linkType: hard
-
-"@math.gl/tasks@npm:5.0.4":
-  version: 5.0.4
-  resolution: "@math.gl/tasks@npm:5.0.4"
-  checksum: 10c0/fb71f3564e838b4a575fb0dfde55ad3a1113724ef9bd27c662083ebaab3e9031e51dbb85a2cdab873358b7b4a68b00e5f2c6cefadbcabfe0679b0cb277a45696
   languageName: node
   linkType: hard
 
@@ -11126,7 +11031,7 @@ __metadata:
     "@deck.gl/core": "npm:10.0.0-alpha.3"
     "@deck.gl/layers": "npm:10.0.0-alpha.3"
     "@loaders.gl/core": "npm:^5.0.3"
-    "@loaders.gl/scientific": "npm:^5.0.1"
+    "@loaders.gl/scientific": "npm:^5.0.3"
     satellite.js: "npm:^7.2.0"
     vite: "npm:^7.3.1"
   languageName: unknown
