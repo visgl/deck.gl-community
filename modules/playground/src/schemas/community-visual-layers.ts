@@ -113,6 +113,22 @@ export const PathMarkerLayerPropsSchema = PathOutlineLayerPropsSchema.extend({
 /** JSON configuration for PathMarkerLayer. */
 export const PathMarkerLayerSchema = defineLayer('PathMarkerLayer', PathMarkerLayerPropsSchema);
 
+/** JSON props for geographic pushpins. */
+export const PinLayerPropsSchema = CompositeLayerPropsSchema.extend({
+  data: z.union([
+    z.array(JsonValueSchema),
+    DataBindingSchema,
+    ConstantSchema,
+    z
+      .string()
+      .startsWith('datasource://')
+      .min('datasource://'.length + 1)
+  ]),
+  getPosition: FunctionSchema
+});
+/** JSON configuration for PinLayer. */
+export const PinLayerSchema = defineLayer('PinLayer', PinLayerPropsSchema);
+
 /** JSON props for markers that dock to the viewport edge. */
 export const EdgeMarkerLayerPropsSchema = CompositeLayerPropsSchema.extend({
   getPosition: PositionAccessorSchema.optional(),
@@ -729,6 +745,7 @@ export const CommunityVisualLayerSchemas = {
   VolumetricVideoLayer: VolumetricVideoLayerSchema,
   PathOutlineLayer: PathOutlineLayerSchema,
   PathMarkerLayer: PathMarkerLayerSchema,
+  PinLayer: PinLayerSchema,
   EdgeMarkerLayer: EdgeMarkerLayerSchema,
   DependencyArrowLayer: DependencyArrowLayerSchema,
   SkyboxLayer: SkyboxLayerSchema,

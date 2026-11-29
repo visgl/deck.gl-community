@@ -123,6 +123,8 @@ async function mountLayerDocsExample(container, highlight, mountProps = {}) {
       );
       return mountSkyboxMapViewExample(container, {showInfoOverlay: false, ...mountProps});
     }
+    case 'pin-layer':
+      return mountPinLayerExample(container, mountProps);
     case 'dependency-arrow-layer':
     case 'path-marker-layer':
     case 'path-outline-layer': {
@@ -218,6 +220,40 @@ async function mountLayerDocsExample(container, highlight, mountProps = {}) {
       if (INFO_COPY[highlight]) return mountInfoDeck(container, INFO_COPY[highlight], mountProps);
       throw new Error(`Unknown layer example: ${highlight}`);
   }
+}
+
+async function mountPinLayerExample(container, mountProps) {
+  const {Deck} = await import('@deck.gl/core');
+  const {PinLayer} = await import('@deck.gl-community/layers/common-layers');
+  const rootElement = createRoot(container);
+  const data = [
+    {name: 'Golden Gate Bridge', position: [-122.4783, 37.8199]},
+    {name: 'Palace of Fine Arts', position: [-122.4484, 37.8029]},
+    {name: 'Coit Tower', position: [-122.4058, 37.8024]},
+    {name: 'Ferry Building', position: [-122.3933, 37.7955]}
+  ];
+  const deck = new Deck({
+    device: mountProps.device,
+    parent: rootElement,
+    initialViewState: mountProps.initialViewState ?? {
+      longitude: -122.435,
+      latitude: 37.806,
+      zoom: 11.5,
+      pitch: 25
+    },
+    controller: true,
+    parameters: {clearColor: [0.94, 0.97, 1, 1]},
+    widgets: mountProps.widgets,
+    onViewStateChange: mountProps.onViewStateChange,
+    layers: [new PinLayer({id: 'landmark-pins', data, getPosition: (pin) => pin.position, pickable: true})],
+    getTooltip: ({object}) => object?.name
+  });
+  mountProps.onDeckInitialized?.(deck);
+
+  return () => {
+    deck.finalize();
+    rootElement.remove();
+  };
 }
 
 async function mountGlobalGridLayerExample(container, mountProps = {}) {

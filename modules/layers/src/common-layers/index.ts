@@ -8,6 +8,8 @@ export {PathOutlineLayer} from './path-outline-layer/path-outline-layer';
 export type {PathMarkerLayerProps} from './path-marker-layer/path-marker-layer';
 export {PathMarkerLayer} from './path-marker-layer/path-marker-layer';
 
+export {PinLayer, type PinLayerProps} from './pin-layer/pin-layer';
+
 export {
   DependencyArrowLayer,
   PathDirection,
