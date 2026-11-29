@@ -18,6 +18,68 @@ import {describe, expect, inject, it} from 'vitest';
 
 import {SplatLayer} from '../../../src';
 
+import {SplatCaptureLayer} from '../../../src/splat-layers';
+
+it('draws and picks an explicit WebGL2 splat capture', async () => {
+  const parent = document.createElement('div');
+  document.body.append(parent);
+  const device = await luma.createDevice({
+    type: 'webgl',
+    adapters: [webgl2Adapter],
+    createCanvasContext: {container: parent, width: 128, height: 128, useDevicePixels: false}
+  });
+  const texture = device.createTexture({
+    width: 128,
+    height: 128,
+    format: 'rgba8unorm',
+    usage: Texture.RENDER_ATTACHMENT | Texture.COPY_SRC
+  });
+  const framebuffer = device.createFramebuffer({
+    width: 128,
+    height: 128,
+    colorAttachments: [texture],
+    depthStencilAttachment: 'depth24plus'
+  });
+  const owner = {id: 'capture'};
+  const layer = new SplatCaptureLayer({
+    id: owner.id,
+    data: [owner],
+    coordinateSystem: 'cartesian',
+    pickable: true,
+    source: {
+      positions: new Float32Array([0, 0, 0]),
+      scales: new Float32Array([8, 8, 8]),
+      rotations: new Float32Array([1, 0, 0, 0]),
+      colors: new Uint8Array([255, 0, 0, 255]),
+      opacities: new Float32Array([1])
+    }
+  });
+  const deck = new Deck({
+    _framebuffer: framebuffer,
+    _animate: true,
+    device,
+    parent,
+    width: 128,
+    height: 128,
+    useDevicePixels: false,
+    views: new OrthographicView(),
+    initialViewState: {target: [0, 0, 0], zoom: 0},
+    layers: [layer]
+  });
+  try {
+    await expect.poll(() => layer.drawnSplats, {timeout: 15_000}).toBe(1);
+    const pixels = await readFrame(device, texture, framebuffer);
+    expect(pixels[(64 * 128 + 64) * 4]).toBeGreaterThan(100);
+    expect((await deck.pickObjectAsync({x: 64, y: 64}))?.object).toBe(owner);
+  } finally {
+    deck.finalize();
+    framebuffer.destroy();
+    texture.destroy();
+    device.destroy();
+    parent.remove();
+  }
+}, 25_000);
+
 class TestDeck extends Deck {
   pause() {
     this.animationLoop?.stop();

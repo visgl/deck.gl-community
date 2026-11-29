@@ -100,6 +100,28 @@ const table = await load('/captures/site.splat', SPLATLoader);
 const layer = new SplatLayer({id: 'site-splats', data: table});
 ```
 
+### WebGL2 static captures
+
+`SplatCaptureLayer` is an explicit, WebGL2-only layer for one decoded capture.
+Pass prepared columns as `source`, an optional geographic or Cartesian `anchor`, and
+an optional `maxSplats` budget. Set `data` to a one-element array containing the
+capture owner if the layer should return that object when picked.
+
+```ts
+import {SplatCaptureLayer} from '@deck.gl-community/layers/splat-layers';
+
+const capture = new SplatCaptureLayer({
+  id: 'building-capture',
+  source,
+  coordinateSystem: 'cartesian',
+  maxSplats: 250_000
+});
+```
+
+The layer packs splats into GPU textures, sorts visible footprints off the main thread
+when workers are available, and applies view-dependent color when higher spherical
+harmonic coefficients are supplied. It draws in the first viewport that renders it.
+
 ## Properties
 
 Inherits all [`CompositeLayer`](https://deck.gl/docs/api-reference/core/composite-layer)
