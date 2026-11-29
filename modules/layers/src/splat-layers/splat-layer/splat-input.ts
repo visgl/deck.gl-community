@@ -5,6 +5,11 @@ import type {Accessor, AccessorContext, Position} from '@deck.gl/core';
 import type {SplatSource} from './splat-source';
 import {validateSplatSource} from './splat-source';
 import type {SplatHierarchy} from './splat-hierarchy';
+import {
+  getSplatSourceFromGaussianSplatsTable,
+  isGaussianSplatsTable,
+  type GaussianSplatsTable
+} from './splat-gaussian-table';
 
 /** Prepared Gaussian asset with its optional, source-local template hierarchy. */
 export type PreparedSplatData = {
@@ -33,6 +38,7 @@ export type StaticSplatData = {
 export type SplatDataInput =
   | SplatSource
   | PreparedSplatData
+  | GaussianSplatsTable
   | RADSplatData
   | StaticSplatData
   | string
@@ -74,7 +80,7 @@ type AssetCache = {
   hierarchies: WeakMap<SplatHierarchy, ResolvedSplatAsset>;
 };
 const ASSETS = new WeakMap<SplatSource, AssetCache>();
-const INSTANCES = new WeakMap<SplatSource | PreparedSplatData, SplatInstance[]>();
+const INSTANCES = new WeakMap<SplatSource | PreparedSplatData | GaussianSplatsTable, SplatInstance[]>();
 let nextAssetId = 0;
 
 /** The conventional row accessor, used when getSource is not supplied. */
@@ -89,6 +95,7 @@ export function isSplatDataInput(input: unknown): input is SplatDataInput {
   return (
     isSplatSceneData(input) ||
     isPreparedSource(input) ||
+    isGaussianSplatsTable(input) ||
     Boolean(
       input && typeof input === 'object' && 'type' in input && input.type === 'prepared-splats'
     )
@@ -97,9 +104,12 @@ export function isSplatDataInput(input: unknown): input is SplatDataInput {
 
 /** Validate one source/hierarchy pair once without allocating a GPU resource. */
 export function resolveSplatAsset(input: SplatDataInput): ResolvedSplatAsset {
+  if (isGaussianSplatsTable(input)) {
+    return resolveSplatAsset(getSplatSourceFromGaussianSplatsTable(input));
+  }
   if (!isSplatDataInput(input) || isSplatSceneData(input))
     throw new Error(
-      'SplatLayer requires a prepared Gaussian asset. RAD and sorted scene rendering require the upstream paged-instance backend.'
+      'SplatLayer requires a prepared Gaussian asset or a decoded @loaders.gl/splats table for this rendering path.'
     );
   const descriptor =
     typeof input === 'object' && 'type' in input && input.type === 'prepared-splats'
@@ -150,10 +160,10 @@ export function resolveSplatInput<DataT>(props: {
   if (direct) {
     if (props.getSource !== DEFAULT_GET_SOURCE)
       throw new Error('SplatLayer getSource applies to instance rows, not direct asset data.');
-    let instances = INSTANCES.get(props.data as SplatSource | PreparedSplatData);
+    let instances = INSTANCES.get(props.data as SplatSource | PreparedSplatData | GaussianSplatsTable);
     if (!instances) {
       instances = [{splats: props.data as SplatDataInput, position: [0, 0, 0]}];
-      INSTANCES.set(props.data as SplatSource | PreparedSplatData, instances);
+      INSTANCES.set(props.data as SplatSource | PreparedSplatData | GaussianSplatsTable, instances);
     }
     data = instances as DataT[];
   } else {
