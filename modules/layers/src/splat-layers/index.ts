@@ -9,3 +9,4 @@ export {createSplatHierarchy} from './splat-layer/splat-hierarchy';
 export type {SplatHierarchy, SplatHierarchyLevel} from './splat-layer/splat-hierarchy';
 export type {SplatDataInput, PreparedSplatData, SplatInstance} from './splat-layer/splat-input';
 export type {SplatLayerStatus} from './splat-layer/scene/rad-scene';
+export type {GaussianSplatsTable} from './splat-layer/splat-gaussian-table';
