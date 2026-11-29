@@ -48,7 +48,7 @@ describe('satellite orbits example', () => {
     const slowLive = new Promise<Response>(resolve => {
       resolveLive = resolve;
     });
-    const liveBody = JSON.stringify(fixture.slice(0, 1));
+    const liveBody = JSON.stringify(fixture.slice(1, 2));
     const fetchGroup = vi
       .fn<typeof fetch>()
       .mockResolvedValueOnce(new Response(liveBody))
@@ -96,6 +96,7 @@ describe('satellite orbits example', () => {
     try {
       cleanup = mountSatelliteOrbitsExample(container, {
         group: 'gps-ops',
+        selectNoradId: fixture[1].NORAD_CAT_ID,
         onReady: value => {
           handle = value;
         }
@@ -103,6 +104,10 @@ describe('satellite orbits example', () => {
       await vi.advanceTimersByTimeAsync(0);
       const staleLayer = getOrbitLayer();
       expect(staleLayer.props.data).toBe(liveBody);
+      const iss = getControl('iss');
+      expect(iss.disabled).toBe(true);
+      iss.onclick!();
+      expect(getOrbitLayer().props.selectedNoradId).toBe(fixture[1].NORAD_CAT_ID);
 
       // While a load runs, each frame passes the same `data`: a new array would reload the layer.
       const group = getControl('group');
@@ -134,8 +139,8 @@ describe('satellite orbits example', () => {
       expect(getOrbitLayer().props.data).toBe(fixture);
       expect(getControl('status').textContent).toBe(`${fixture.length} satellites`);
       expect(handle!.stats.count).toBe(fixture.length);
+      expect(iss.disabled).toBe(false);
       handle!.setPlaying(false);
-      const iss = getControl('iss');
       iss.onclick!();
       const selected = getOrbitLayer();
       expect(selected.props.selectedNoradId).toBe(25544);

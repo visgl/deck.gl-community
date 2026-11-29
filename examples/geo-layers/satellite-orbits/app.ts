@@ -96,12 +96,14 @@ for (let lng = -180; lng < 180; lng += 5) {
   }
 }
 
+type ViewTargets = Record<'iss' | 'geo', number | null>;
+
 type Dataset = {
   generation: number;
   /** A URL, OMM JSON text, TLE text or OMM rows. The same value on each frame. */
   data: OrbitLayerData;
-  /** NORAD id of the first GEO satellite; `null` when the data has none. */
-  geoNoradId: number | null;
+  /** Available camera targets from this dataset. */
+  viewTargets: ViewTargets;
 };
 
 /** The `data` of the layer before a load ends. The same array on each frame: no reload. */
@@ -173,15 +175,16 @@ export function mountSatelliteOrbitsExample(
     stats.count = stats.rejected = 0;
     selectedNoradId = props.selectNoradId ?? null;
     selectedPosition = null;
+    panel.setViewTargets({iss: null, geo: null});
     panel.setStatus(`Loading ${group}...`);
     try {
       const data = await loadData(group, format, isCurrent);
       if (!isCurrent() || !data) return;
-      const geoNoradId = await findGeoNoradId(data);
+      const viewTargets = await getViewTargets(data);
       if (!isCurrent()) return;
       clock.setOrigin(group === 'fixture' ? getMedianEpochMs(fixture) : Date.now());
-      dataset = {generation: loadGeneration, data, geoNoradId};
-      panel.setGeoAvailable(geoNoradId !== null);
+      dataset = {generation: loadGeneration, data, viewTargets};
+      panel.setViewTargets(viewTargets);
     } catch (error) {
       if (isCurrent()) {
         panel.setStatus(`Could not load ${group}: ${(error as Error).message}`);
@@ -269,7 +272,7 @@ export function mountSatelliteOrbitsExample(
       viewState = {...INITIAL_VIEW_STATE};
       return;
     }
-    const noradId = target === 'iss' ? ISS_NORAD_ID : dataset?.geoNoradId;
+    const noradId = dataset?.viewTargets[target];
     if (noradId == null) return;
     if (selectedNoradId !== noradId) {
       // The layer reports the new position on its next update.
@@ -287,8 +290,8 @@ export function mountSatelliteOrbitsExample(
   };
 }
 
-/** Finds the first GEO satellite, once per data load, for the GEO button. */
-async function findGeoNoradId(data: OrbitLayerData): Promise<number | null> {
+/** Finds the ISS and the first usable GEO satellite for the view buttons. */
+async function getViewTargets(data: OrbitLayerData): Promise<ViewTargets> {
   const records =
     typeof data === 'string'
       ? await parseGpRecords(data, /^\s*[[{]/.test(data) ? 'json' : 'tle')
@@ -297,7 +300,8 @@ async function findGeoNoradId(data: OrbitLayerData): Promise<number | null> {
     const satrec = createSatRec(record);
     return satrec !== null && classifyOrbit(satrec) === 'GEO';
   });
-  return geo?.noradId ?? null;
+  const hasIss = records.some(record => record.noradId === ISS_NORAD_ID && createSatRec(record));
+  return {iss: hasIss ? ISS_NORAD_ID : null, geo: geo?.noradId ?? null};
 }
 
 /** The median element set epoch of the fixture, so that it stays accurate offline. */
@@ -439,7 +443,6 @@ function createPanel(
     get<HTMLButtonElement>(target).onclick = () => callbacks.onFlyTo(target);
   }
 
-  const geoButton = get<HTMLButtonElement>('geo');
   const status = get<HTMLSpanElement>('status');
   const time = get<HTMLDivElement>('time');
   return {
@@ -447,9 +450,12 @@ function createPanel(
     setStatus: (text: string) => {
       status.textContent = text;
     },
-    setGeoAvailable: (available: boolean) => {
-      geoButton.disabled = !available;
-      geoButton.title = available ? '' : 'No GEO satellite in this data';
+    setViewTargets: (targets: ViewTargets) => {
+      for (const target of ['iss', 'geo'] as const) {
+        const button = get<HTMLButtonElement>(target);
+        button.disabled = targets[target] === null;
+        button.title = button.disabled ? `No ${target.toUpperCase()} satellite in this data` : '';
+      }
     },
     setFollow: (value: boolean) => {
       follow.checked = value;
