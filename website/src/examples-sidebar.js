@@ -33,6 +33,7 @@ const sidebars = {
       items: [
         'layers/animated-blocks',
         'layers/path-outline-and-markers',
+        'layers/coit',
         'layers/flame-trail',
         'layers/edge-markers',
         'layers/source-layers',

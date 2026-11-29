@@ -23,6 +23,7 @@ This page lists module additions and major changes in each release. For detailed
 - **layers:** Import [SelectionPulseExtension](./modules/layers/api-reference/selection-pulse-extension.md)
   from `@deck.gl-community/layers/extensions`. The existing imports remain available.
 - **layers:** [SplatLayer](./modules/layers/api-reference/splat-layer.md#scene-assets-and-installation) supports worker-backed RAD and static scenes. Existing prepared layers can opt into shared scene sorting with a sort domain.
+- **layers:** The [Coit RAD scene example](/examples/layers/coit) streams a Gaussian-splat capture on WebGPU.
 - **layers:** [RasterSourceLayer](./modules/layers/api-reference/source-layer.md#projected-rasters)
   accepts `resolveCRSDefinition` for source identifiers that need a projected or geographic CRS
   definition. Both CPU and GPU bitmap placement use the resolved definition.
