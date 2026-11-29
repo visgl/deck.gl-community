@@ -18,6 +18,13 @@ const REQUIRED_PROPS: Partial<Record<LayerName, Record<string, unknown>>> = {
 };
 
 describe('community visual layer schemas', () => {
+  it('accepts playground references to PinLayer row arrays', () => {
+    for (const data of [{'@@data': 'landmarks'}, '@@#landmarks', 'datasource://landmarks']) {
+      expect(parseLayer('PinLayer', {data, getPosition: '@@=position'}).success).toBe(true);
+    }
+    expect(parseLayer('PinLayer', {data: {}, getPosition: '@@=position'}).success).toBe(false);
+  });
+
   it('validates grass patches with meter dimensions, density, seed and wind', () => {
     expect(
       parseLayer('GrassLayer', {

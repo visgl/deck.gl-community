@@ -115,7 +115,15 @@ export const PathMarkerLayerSchema = defineLayer('PathMarkerLayer', PathMarkerLa
 
 /** JSON props for geographic pushpins. */
 export const PinLayerPropsSchema = CompositeLayerPropsSchema.extend({
-  data: z.array(JsonValueSchema),
+  data: z.union([
+    z.array(JsonValueSchema),
+    DataBindingSchema,
+    ConstantSchema,
+    z
+      .string()
+      .startsWith('datasource://')
+      .min('datasource://'.length + 1)
+  ]),
   getPosition: FunctionSchema
 });
 /** JSON configuration for PinLayer. */
