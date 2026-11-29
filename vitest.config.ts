@@ -68,6 +68,7 @@ const BROWSER_RESOLVE_CONFIG = {
 };
 
 const BROWSER_OPTIMIZE_DEPS_CONFIG = {
+  exclude: ['@loaders.gl/splats', '@loaders.gl/compression', 'compress-utils'],
   include: [
     // The workspace uses MapLibre 4, whose UMD entry needs browser interop.
     'maplibre-gl',
@@ -79,6 +80,7 @@ const BROWSER_OPTIMIZE_DEPS_CONFIG = {
     'supercluster',
     '@loaders.gl/tables/csv/bundled',
     '@loaders.gl/tables/json/bundled',
+    '@loaders.gl/core',
     '@loaders.gl/core/query',
     '@math.gl/sql/parser',
     '@math.gl/sql/query',

@@ -17,11 +17,16 @@
     "deck.gl"
   ],
   "type": "module",
-  "sideEffects": false,
+  "sideEffects": [
+    "./src/splat-layers/splat-layer/scene/*-worker.*",
+    "./dist/splat-layers/splat-layer/scene/*-worker.js"
+  ],
   "types": "./dist/index.d.ts",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
   "exports": {
+    "./workers/rad": "./dist/splat-layers/splat-layer/scene/rad-source-worker.js",
+    "./workers/static": "./dist/splat-layers/splat-layer/scene/static-source-worker.js",
     ".": {
       "types": "./dist/index.d.ts",
       "require": "./dist/index.cjs",
@@ -133,7 +138,7 @@
     "src"
   ],
   "scripts": {
-    "build": "node scripts/write-cjs-entry.mjs",
+    "build": "node scripts/write-cjs-entry.mjs && node ../../scripts/build-splat-worker.mjs",
     "test": "vitest run",
     "test-watch": "vitest"
   },
@@ -142,6 +147,7 @@
     "@loaders.gl/compression": "5.0.3",
     "@loaders.gl/images": "5.0.3",
     "@loaders.gl/raster": "5.0.3",
+    "@loaders.gl/splats": "5.0.3",
     "@loaders.gl/tiles": "5.0.3",
     "@loaders.gl/tiles-3d": "5.0.3",
     "@luma.gl/shaders": "10.0.0",
