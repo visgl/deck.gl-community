@@ -4,6 +4,9 @@ import {defineConfig} from 'vite';
 // propagation worker need ES2022 modules.
 export default defineConfig({
   build: {target: 'es2022'},
-  optimizeDeps: {esbuildOptions: {target: 'es2022'}},
+  optimizeDeps: {
+    exclude: ['@deck.gl-community/layers'],
+    esbuildOptions: {target: 'es2022'}
+  },
   worker: {format: 'es'}
 });

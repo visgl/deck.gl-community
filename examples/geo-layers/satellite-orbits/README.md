@@ -20,6 +20,7 @@ This example shows satellites from CelesTrak general perturbations (GP) data on 
 
 ```sh
 yarn
+yarn build
 yarn workspace satellite-orbits-example start
 ```
 
