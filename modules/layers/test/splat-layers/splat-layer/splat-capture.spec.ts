@@ -3,6 +3,7 @@
 // Copyright (c) vis.gl contributors
 import {afterEach, expect, it, vi} from 'vitest';
 import {
+  getSplatCapture,
   getSplatImportanceOrder,
   packSplatCapture,
   toHalfFloat
@@ -114,6 +115,16 @@ it('keeps the antialiased flag and refuses captures larger than the device textu
   expect(packSplatCapture({...makeSource(1), antialiased: true}).antialiased).toBe(true);
   // 64 x 64 texels hold 2048 Gaussians
   expect(() => packSplatCapture(makeSource(2049), 64)).toThrow('at most 2048');
+});
+
+it('repacks a cached capture when the next device has a smaller texture limit', () => {
+  const source = makeSource(64);
+  const large = getSplatCapture(source, 256);
+  const small = getSplatCapture(source, 64);
+  expect(large.width).toBe(256);
+  expect(small.width).toBe(64);
+  expect(small.height).toBe(2);
+  expect(getSplatCapture(source, 64)).toBe(small);
 });
 
 it('orders Gaussians by opacity times projected area, most important first', () => {

@@ -97,11 +97,12 @@ export class SplatCaptureLayer extends Layer<Required<SplatCaptureLayerProps>> {
     matrix?: Float64Array;
     budget: number;
     viewportId?: string;
+    orderWidth: number;
     support?: number;
   };
 
   initializeState() {
-    this.state = {count: 0, budget: 0};
+    this.state = {count: 0, budget: 0, orderWidth: ORDER_WIDTH};
   }
 
   getShaders() {
@@ -137,7 +138,12 @@ export class SplatCaptureLayer extends Layer<Required<SplatCaptureLayerProps>> {
     if (!model || !capture) return;
     const pickingActive = shaderModuleProps.picking?.isActive;
     const viewport: Viewport = shaderModuleProps.project.viewport;
-    if (!this.state.viewportId && !pickingActive) this.state.viewportId = viewport.id;
+    if (
+      !pickingActive &&
+      !this.context.deck.getViewports().some(view => view.id === this.state.viewportId)
+    ) {
+      this.state.viewportId = viewport.id;
+    }
     if (viewport.id !== this.state.viewportId) return;
     const {clipMatrix, cameraPosition} = this.getProjection(viewport);
     if (!pickingActive) this.requestSort(clipMatrix);
@@ -196,11 +202,12 @@ export class SplatCaptureLayer extends Layer<Required<SplatCaptureLayerProps>> {
       indexType: 'uint16',
       data: QUAD_INDICES
     });
+    const orderWidth = Math.min(ORDER_WIDTH, device.limits.maxTextureDimension2D);
     const order = device.createTexture({
       id: `${this.id}-order`,
       format: 'r32uint',
-      width: ORDER_WIDTH,
-      height: Math.max(1, Math.ceil(capture.count / ORDER_WIDTH)),
+      width: orderWidth,
+      height: Math.max(1, Math.ceil(capture.count / orderWidth)),
       mipLevels: 1,
       usage: Texture.SAMPLE | Texture.COPY_DST,
       sampler: {minFilter: 'nearest', magFilter: 'nearest'}
@@ -220,7 +227,7 @@ export class SplatCaptureLayer extends Layer<Required<SplatCaptureLayerProps>> {
     const sorter = new SplatCaptureSorter(
       capture.bounds,
       (sorted, count) => (this.getCurrentLayer() as this | null)?.receiveOrder(sorted, count),
-      ORDER_WIDTH
+      orderWidth
     );
     this.setState({
       capture,
@@ -228,6 +235,7 @@ export class SplatCaptureLayer extends Layer<Required<SplatCaptureLayerProps>> {
       harmonics,
       indices,
       order,
+      orderWidth,
       model,
       sorter,
       count: 0,
@@ -249,12 +257,12 @@ export class SplatCaptureLayer extends Layer<Required<SplatCaptureLayerProps>> {
   }
 
   private receiveOrder(sorted: Uint32Array, count: number) {
-    const {order, sorter} = this.state;
+    const {order, orderWidth, sorter} = this.state;
     if (!order) return;
     // whole rows: the sorter pads each order to the texture width
-    const rows = Math.ceil(count / ORDER_WIDTH);
+    const rows = Math.ceil(count / orderWidth);
     if (rows)
-      order.writeData(sorted.subarray(0, rows * ORDER_WIDTH), {width: ORDER_WIDTH, height: rows});
+      order.writeData(sorted.subarray(0, rows * orderWidth), {width: orderWidth, height: rows});
     this.state.count = count;
     sorter?.recycle(sorted);
     this.setNeedsRedraw();
@@ -264,7 +272,8 @@ export class SplatCaptureLayer extends Layer<Required<SplatCaptureLayerProps>> {
   private requestSort(matrix: Float64Array) {
     const {capture, sorter} = this.state;
     if (!capture || !sorter) return;
-    const budget = Math.min(capture.count, this.props.maxSplats);
+    const maxSplats = Math.floor(this.props.maxSplats);
+    const budget = maxSplats > 0 ? Math.min(capture.count, maxSplats) : 0;
     const {support} = this.props;
     const previous = this.state.matrix;
     if (

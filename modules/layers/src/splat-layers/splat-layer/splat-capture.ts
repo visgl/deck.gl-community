@@ -57,7 +57,7 @@ const CAPTURES = new WeakMap<SplatCaptureSource, SplatCapture>();
 /** The packed capture of a source, built once per source. */
 export function getSplatCapture(source: SplatCaptureSource, maxTextureSize = 8192): SplatCapture {
   let capture = CAPTURES.get(source);
-  if (!capture) {
+  if (!capture || Math.max(capture.width, capture.height, capture.shHeight) > maxTextureSize) {
     capture = packSplatCapture(source, maxTextureSize);
     CAPTURES.set(source, capture);
   }
@@ -71,7 +71,7 @@ export function packSplatCapture(source: SplatCaptureSource, maxTextureSize = 81
   const height = Math.max(1, Math.ceil((count * SPLAT_CAPTURE_TEXELS) / width));
   if (height > maxTextureSize)
     throw new Error(
-      `SplatLayer cannot draw ${count} Gaussians as one capture: the device holds at most ${Math.floor((width * maxTextureSize) / SPLAT_CAPTURE_TEXELS)}.`
+      `SplatCaptureLayer cannot draw ${count} Gaussians as one capture: the device holds at most ${Math.floor((width * maxTextureSize) / SPLAT_CAPTURE_TEXELS)}.`
     );
   const coefficients = source.sphericalHarmonics ? source.sphericalHarmonics.length / count / 3 : 0;
   const shDegree = {0: 0, 3: 1, 8: 2, 15: 3}[coefficients];
@@ -81,7 +81,7 @@ export function packSplatCapture(source: SplatCaptureSource, maxTextureSize = 81
   const shHeight = shTexels ? Math.ceil((count * shTexels) / width) : 0;
   if (shHeight > maxTextureSize)
     throw new Error(
-      `SplatLayer cannot hold the spherical harmonics of ${count} Gaussians on this device.`
+      `SplatCaptureLayer cannot hold the spherical harmonics of ${count} Gaussians on this device.`
     );
   const order = getSplatImportanceOrder(source);
   const data = new Uint32Array(width * height * 4);
