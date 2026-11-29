@@ -586,6 +586,7 @@ export class OrbitLayer<ExtraPropsT extends {} = {}> extends CompositeLayer<
       state.sampleB = sample;
       this.updateVisibleRadii();
       this.interpolate();
+      this.updatePaths(this.getCurrentTime(), true);
       this.setNeedsUpdate();
     }
     if (queuedJumpMs !== null) {
@@ -655,16 +656,23 @@ export class OrbitLayer<ExtraPropsT extends {} = {}> extends CompositeLayer<
     this.updatePaths(this.getCurrentTime());
   }
 
-  /** Computes the paths on selection change and once per simulated orbit period. */
-  private updatePaths(currentTimeMs: number): void {
+  /** Keeps the Earth-fixed orbit aligned with the samples and updates the ground track once per period. */
+  private updatePaths(currentTimeMs: number, refreshOrbit = false): void {
     const {selection} = this.state;
-    if (!selection || Math.abs(currentTimeMs - selection.pathTimeMs) < selection.periodMs) {
+    if (!selection) {
       return;
     }
-    const date = new Date(currentTimeMs);
-    selection.pathTimeMs = currentTimeMs;
-    selection.orbit = [getOrbitPath(selection.satrec, date)];
-    selection.groundTrack = [getGroundTrack(selection.satrec, date)];
+    const refreshGroundTrack =
+      !Number.isFinite(selection.pathTimeMs) ||
+      Math.abs(currentTimeMs - selection.pathTimeMs) >= selection.periodMs;
+    if (refreshOrbit || refreshGroundTrack) {
+      const date = new Date(currentTimeMs);
+      selection.orbit = [getOrbitPath(selection.satrec, date)];
+      if (refreshGroundTrack) {
+        selection.pathTimeMs = currentTimeMs;
+        selection.groundTrack = [getGroundTrack(selection.satrec, date)];
+      }
+    }
   }
 
   // Errors

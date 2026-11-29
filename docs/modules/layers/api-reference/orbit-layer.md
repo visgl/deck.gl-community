@@ -123,7 +123,7 @@ For the selected satellite, the layer draws:
 - The orbit, for one period.
 - The ground track, for one period back and forward.
 
-The layer cuts paths at the antimeridian. Thus it works on `GlobeView` and `MapView`. On `MapView`, paths near the poles are clipped to the Web Mercator latitude range. The layer computes the paths again once per simulated orbit period.
+The layer cuts paths at the antimeridian. Thus it works on `GlobeView` and `MapView`. On `MapView`, paths near the poles are clipped to the Web Mercator latitude range. The orbit refreshes with each propagation sample to account for Earth rotation. The ground track refreshes once per simulated orbit period.
 
 ## Picking
 

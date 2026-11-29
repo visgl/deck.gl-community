@@ -125,6 +125,19 @@ describe('OrbitLayer (node)', () => {
     expect(onSelectedPositionChange).toHaveBeenCalledTimes(1);
   });
 
+  it('refreshes the Earth-fixed orbit before a full orbital period elapses', async () => {
+    const {getLayer, setLayer} = mount({data: JSON.stringify(fixture), selectedNoradId: ISS});
+    await waitFor(() => hasSatellites(getLayer()), 'the first orbit sample');
+    const {orbit, groundTrack, periodMs} = getLayer().state.selection!;
+    const nextTime = TIME_MS + Math.floor(periodMs / 4);
+
+    setLayer({currentTime: nextTime});
+    await waitFor(() => getLayer().state.sampleB?.timeMs === nextTime, 'the next orbit sample');
+
+    expect(getLayer().state.selection!.orbit).not.toEqual(orbit);
+    expect(getLayer().state.selection!.groundTrack).toBe(groundTrack);
+  });
+
   it('ignores an init error after the data changes', async () => {
     const postMessage = vi.fn();
     let worker: {onmessage?: (event: {data: unknown}) => void} | undefined;
