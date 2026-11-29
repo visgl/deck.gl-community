@@ -1055,7 +1055,7 @@ __metadata:
     vega: "npm:^6.2.0"
     zod: "npm:^4.0.0"
   peerDependencies:
-    "@deck.gl-community/panels": 10.0.0-alpha.3
+    "@deck.gl-community/panels": 10.0.0-alpha.4
     "@deck.gl/core": 10.0.0-alpha.3
     "@deck.gl/json": 10.0.0-alpha.3
     "@deck.gl/layers": 10.0.0-alpha.3
@@ -1089,8 +1089,8 @@ __metadata:
     react: "npm:^18.3.1 || ^19.0.0"
     react-dom: "npm:^18.3.1 || ^19.0.0"
   peerDependencies:
-    "@deck.gl-community/panels": 10.0.0-alpha.3
-    "@deck.gl-community/widgets": 10.0.0-alpha.3
+    "@deck.gl-community/panels": 10.0.0-alpha.4
+    "@deck.gl-community/widgets": 10.0.0-alpha.4
     "@deck.gl/react": 10.0.0-alpha.3
   peerDependenciesMeta:
     "@deck.gl-community/widgets":
@@ -1115,7 +1115,7 @@ __metadata:
     probe.gl: "npm:^5.0.0"
     supercluster: "npm:^8.0.1"
   peerDependencies:
-    "@deck.gl-community/panels": 10.0.0-alpha.3
+    "@deck.gl-community/panels": 10.0.0-alpha.4
     "@deck.gl/core": 10.0.0-alpha.3
     "@luma.gl/core": ^10.0.0
   languageName: unknown

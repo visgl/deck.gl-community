@@ -1,11 +1,16 @@
 # deck.gl-community CHANGELOG
 
-## Unreleased
+## v10.0.0-alpha.4
 
-- Remove the `@deck.gl-community/arrow-layers` workspace and its playground layer registrations.
-
-- Upgrade to deck.gl `10.0.0-alpha.2`, luma.gl `10.0.0-beta.3`, loaders.gl
-  `5.0.0-rc.2`, math.gl `5.0.2`, and Probe.gl `5.0.0`.
+- Upgrade to deck.gl `10.0.0-alpha.3`, luma.gl `^10.0.0`, loaders.gl
+  `^5.0.3`, and math.gl `^5.0.5`. Fullscreen effects use luma.gl's effect definitions.
+- Remove the standalone Arrow, Bing Maps, Geo, Infovis, and Timeline workspaces.
+  Find the supported layer entry points in the [upgrade guide](docs/upgrade-guide.md#v1000-alpha4).
+- Add PinLayer, EdgeMarkerLayer, OrbitLayer, and ZoomOpacityExtension.
+- Stream RAD and static Gaussian splat scenes with SplatLayer, and supply scene wind with WindEffect.
+- Resolve source CRS definitions in RasterSourceLayer and expose the drawn selection polygon in SelectionLayer.
+- Move the React Fiber renderer to deck.gl and expose the community panel bridge from
+  `@deck.gl-community/react`. See [What's New](docs/whats-new.md#v1000-alpha4) for the full list.
 
 ## v10.0.0-alpha.3
 
