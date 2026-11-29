@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 import {SPLATLoader} from '@loaders.gl/splats/splat/bundled';
+import type {Deck} from '@deck.gl/core';
+import {NullDevice} from '@luma.gl/core/test-utils';
 import {expect, it} from 'vitest';
 import {
   getSplatSourceFromGaussianSplatsTable,
@@ -12,6 +14,8 @@ import {
   isSplatDataInput,
   resolveSplatInput
 } from '../../../src/splat-layers/splat-layer/splat-input';
+import {SplatSceneLayer} from '../../../src/splat-layers/splat-layer/scene/splat-scene-layer';
+import {SplatSceneRuntime} from '../../../src/splat-layers/splat-layer/scene/splat-scene-runtime';
 import {validateSplatSource} from '../../../src/splat-layers/splat-layer/splat-source';
 
 /** Two splats in the uncompressed antimatter15 `.splat` layout (32 bytes each). */
@@ -110,4 +114,30 @@ it('rejects Arrow tables that do not carry Gaussian splats', async () => {
   expect(() => resolveSplatInput({data: [{splats: plain}], getSource: DEFAULT_GET_SOURCE})).toThrow(
     '@loaders.gl/splats'
   );
+});
+
+it('normalizes table owners in a scene without losing picking identity', async () => {
+  const table = await loadTable();
+  const source = getSplatSourceFromGaussianSplatsTable(table);
+  const tableOwner = {position: [0, 0, 0], splats: table};
+  const fileOwner = {position: [1, 0, 0], splats: '/capture.rad'};
+  const device = new NullDevice({});
+  const runtime = new SplatSceneRuntime({} as Deck, device);
+  try {
+    const mixed = new SplatSceneLayer({id: 'mixed', data: [tableOwner, fileOwner]});
+    runtime.register(mixed);
+    expect(runtime['owners'].get(mixed.id)?.map(owner => owner.asset)).toEqual([
+      source,
+      fileOwner.splats
+    ]);
+    expect(runtime.getPickingOwner(mixed.id, 0)).toBe(tableOwner);
+    const direct = new SplatSceneLayer({id: 'direct', data: table});
+    runtime.register(direct);
+    const directOwner = runtime.getPickingOwner(direct.id, 0);
+    runtime.register(direct);
+    expect(runtime.getPickingOwner(direct.id, 0)).toBe(directOwner);
+  } finally {
+    runtime.cleanup();
+    device.destroy();
+  }
 });
