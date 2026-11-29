@@ -11,6 +11,7 @@ const parseLayer = (name: LayerName, props: Record<string, unknown>) =>
 
 const REQUIRED_PROPS: Partial<Record<LayerName, Record<string, unknown>>> = {
   AnimationLayer: {layer: '@@#animatedLayer', frames: {type: 'sequence', frames: []}},
+  PinLayer: {data: [{position: [-122.4058, 37.8024]}], getPosition: '@@=position'},
   VerticalGridLayer: {xMin: 0, xMax: 100},
   TimelineLayer: {data: [], timelineStart: 0, timelineEnd: 100},
   EdgeLayer: {stylesheet: '@@#edgeStyles'}
