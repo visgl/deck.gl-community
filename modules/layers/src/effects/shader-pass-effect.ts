@@ -6,19 +6,19 @@ import type {Effect, EffectContext, PostRenderOptions, PreRenderOptions} from '@
 import type {Device, Framebuffer, Texture} from '@luma.gl/core';
 import {
   BackgroundTextureModel,
-  ShaderPassRenderer,
-  type ShaderPassRendererProps,
-  type ShaderPassRendererRenderOptions
+  EffectRenderer,
+  type EffectRendererProps,
+  type EffectRenderOptions
 } from '@luma.gl/engine';
 
 export type ShaderPassEffectRenderOptions = Omit<
-  ShaderPassRendererRenderOptions,
-  'sourceTexture'
+  EffectRenderOptions,
+  'sourceTexture' | 'target' | 'commandEncoder'
 > & {
   /** Borrowed, ready GPU texture; the effect never destroys its inputs. */
   sourceTexture: Texture;
 };
-export type ShaderPassEffectProps = ShaderPassRendererProps & {
+export type ShaderPassEffectProps = EffectRendererProps<readonly Record<string, unknown>[]> & {
   id?: string;
   /** Defaults to Deck's color input. Return null to leave that frame unchanged. */
   getRenderOptions?: (options: PostRenderOptions) => ShaderPassEffectRenderOptions | null;
@@ -30,7 +30,7 @@ export class ShaderPassEffect implements Effect {
   readonly props: ShaderPassEffectProps;
   readonly useInPicking = false;
   private device?: Device;
-  private renderer?: ShaderPassRenderer;
+  private renderer?: EffectRenderer<readonly Record<string, unknown>[]>;
   private presenter?: BackgroundTextureModel;
   private width = 0;
   private height = 0;
@@ -42,7 +42,7 @@ export class ShaderPassEffect implements Effect {
 
   setup({device}: Pick<EffectContext, 'device'>): void {
     this.device = device;
-    this.renderer = new ShaderPassRenderer(device, this.props);
+    this.renderer = new EffectRenderer(device, this.props);
   }
 
   preRender(_options: PreRenderOptions): void {}
@@ -94,13 +94,13 @@ export class ShaderPassEffect implements Effect {
     return target;
   }
 
-  setShaderPasses(shaderPasses: ShaderPassRendererProps['shaderPasses']): void {
-    this.props.shaderPasses = shaderPasses;
+  setEffects(effects: ShaderPassEffectProps['effects']): void {
+    this.props.effects = effects;
     this.renderer?.destroy();
     this.presenter?.destroy();
     this.presenter = undefined;
     this.width = this.height = 0;
-    this.renderer = this.device ? new ShaderPassRenderer(this.device, this.props) : undefined;
+    this.renderer = this.device ? new EffectRenderer(this.device, this.props) : undefined;
   }
 
   resetHistory(): void {

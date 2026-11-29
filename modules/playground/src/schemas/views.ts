@@ -160,6 +160,7 @@ export const MapViewPropsSchema = BaseViewPropsSchema.extend({
   repeat: z.boolean().optional(),
   nearZMultiplier: z.number().optional(),
   farZMultiplier: z.number().optional(),
+  minimumElevation: z.number().optional(),
   projectionMatrix: MatrixSchema.optional(),
   fovy: z.number().optional(),
   altitude: z.number().optional(),
@@ -171,6 +172,7 @@ export const GlobeViewPropsSchema = BaseViewPropsSchema.extend({
   resolution: z.number().nonnegative().optional(),
   nearZMultiplier: z.number().optional(),
   farZMultiplier: z.number().optional(),
+  minimumElevation: z.number().optional(),
   altitude: z.number().optional()
 });
 /** JSON-safe props for OrbitView; compose or extend with Zod. */

@@ -34,7 +34,7 @@ import type {
 } from '@loaders.gl/core/loader-utils';
 import {isRasterSampleValid, sampleRaster} from '@loaders.gl/core/loader-utils';
 // Switch to '@loaders.gl/tiles/raster-set' after the next loaders.gl release.
-import {RasterSet, type RasterSetRequest} from '@loaders.gl/tiles';
+import {RasterSet, type RasterSetRequest} from '@loaders.gl/tiles/raster-set';
 import {projectionEngine, type CRSConverter} from '@math.gl/geospatial/projection';
 import {
   projectWGS84ToPseudoMercator,

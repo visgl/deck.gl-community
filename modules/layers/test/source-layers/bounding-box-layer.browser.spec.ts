@@ -10,7 +10,7 @@ import {
   createBoundingBoxLayerEdges
 } from '../../src/source-layers/bounding-box-layer';
 import {TileBoundingBoxLayer} from '../../src/source-layers/tile-bounding-box-layer';
-import {PointCloudTile} from '@loaders.gl/tiles-3d';
+import {PointCloudTile} from '@loaders.gl/tiles-3d/api';
 /** Normalizes a layer render result to an array. */
 function asLayerArray(layerResult: Layer | Layer[] | null): Layer[] {
   if (!layerResult) {

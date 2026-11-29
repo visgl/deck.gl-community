@@ -73,7 +73,7 @@ const BROWSER_OPTIMIZE_DEPS_CONFIG = {
     'maplibre-gl',
     '@deck.gl/mesh-layers',
     '@deck.gl/widgets',
-    '@loaders.gl/raster',
+    '@loaders.gl/raster/terrain/bundled',
     '@turf/helpers',
     'delaunator',
     'supercluster',

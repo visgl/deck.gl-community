@@ -17,11 +17,11 @@ import {
   type SceneShaderPassContext
 } from '@deck.gl-community/layers/effects';
 import {
-  createBloomCompositeShaderPass,
-  createHDRAutoExposureCompositeShaderPass,
-  createSSGICompositeShaderPass,
-  createClusteredVolumetricLightingCompositeShaderPass,
-  toneMapping
+  hdrBloom,
+  hdrAutoExposure,
+  ssgi,
+  clusteredVolumetricLighting,
+  toneMappingEffect
 } from '@luma.gl/engine/effects';
 import type {ShaderPass, LightingProps, PointLight} from '@luma.gl/shaders';
 import {Matrix4} from '@math.gl/core/matrix';
@@ -174,31 +174,35 @@ export function createRiverfrontLightingScene(
     id: `${kind}-passes`,
     capture,
     coordinateOrigin: CITY_ORIGIN,
-    shaderPasses: [
-      ...(kind === 'global-illumination'
-        ? [createSSGICompositeShaderPass({resolutionScale: 0.5})]
-        : []),
+    effects: [
+      ...(kind === 'global-illumination' ? [{effect: ssgi, options: {resolutionScale: 0.5}}] : []),
       ...(kind === 'light-shafts'
-        ? [createClusteredVolumetricLightingCompositeShaderPass({resolutionScale: 0.5})]
+        ? [{effect: clusteredVolumetricLighting, options: {resolutionScale: 0.5}}]
         : []),
       ...(kind === 'fireflies' || kind === 'hdr-night-lighting'
         ? [
-            createBloomCompositeShaderPass({
-              quality: 'medium',
-              radius: 8,
-              threshold: kind === 'fireflies' ? 0.55 : 1,
-              intensity: settings.bloomStrength,
-              downsample: 'render',
-              temporalStability: 0.65,
-              temporalReprojection: true
-            })
+            {
+              effect: hdrBloom,
+              options: {
+                quality: 'medium',
+                radius: 8,
+                threshold: kind === 'fireflies' ? 0.55 : 1,
+                intensity: settings.bloomStrength,
+                downsample: 'render',
+                temporalStability: 0.65,
+                temporalReprojection: true
+              }
+            }
           ]
         : []),
       ...(kind === 'hdr-night-lighting'
-        ? [createHDRAutoExposureCompositeShaderPass({initialExposure: 1})]
+        ? [{effect: hdrAutoExposure, options: {initialExposure: 1}}]
         : []),
-      toneMapping,
-      bufferInspection
+      toneMappingEffect,
+      {
+        name: bufferInspection.name,
+        passes: [{kind: 'sample', module: bufferInspection, output: 'previous'}]
+      }
     ],
     getSceneOptions: makeSceneOptions
   });

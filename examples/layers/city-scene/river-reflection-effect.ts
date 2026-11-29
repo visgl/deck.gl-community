@@ -10,21 +10,16 @@ import type {
   Viewport
 } from '@deck.gl/core';
 import type {Device, Framebuffer, Texture} from '@luma.gl/core';
-import {BackgroundTextureModel, ShaderPassRenderer} from '@luma.gl/engine';
-import type {CompositeShaderPass} from '@luma.gl/shaders';
-import {
-  createSSRCompositeShaderPass,
-  SSR_QUALITY_PRESETS,
-  type SSRQuality
-} from '@luma.gl/engine/effects';
+import {BackgroundTextureModel, EffectRenderer, type EffectDefinition} from '@luma.gl/engine';
+import {ssr, SSR_QUALITY_PRESETS, type SSRQuality} from '@luma.gl/engine/effects';
 import {Matrix4} from '@math.gl/core/matrix';
 import type {SceneBufferEffect} from '@deck.gl-community/layers/effects';
 
 export type RiverReflectionPassUniforms = Record<string, Record<string, unknown>>;
 
 export type RiverReflectionPassOptions = {
-  beforeReflection?: CompositeShaderPass[];
-  afterReflection?: CompositeShaderPass[];
+  beforeReflection?: EffectDefinition[];
+  afterReflection?: EffectDefinition[];
   getUniforms?: (viewport: Viewport) => RiverReflectionPassUniforms;
 };
 
@@ -42,7 +37,7 @@ export class RiverReflectionEffect implements Effect {
   private previousView: Matrix4 | null = null;
   private previousInverseProjection: Matrix4 | null = null;
   private device: Device | null = null;
-  private renderer: ShaderPassRenderer | null = null;
+  private renderer: EffectRenderer<readonly Record<string, unknown>[]> | null = null;
   private capturedColor: Texture | null = null;
   private presenter: BackgroundTextureModel | null = null;
 
@@ -91,11 +86,11 @@ export class RiverReflectionEffect implements Effect {
     this.resetHistory();
   }
 
-  private createRenderer(device: Device): ShaderPassRenderer {
-    return new ShaderPassRenderer(device, {
-      shaderPasses: [
+  private createRenderer(device: Device): EffectRenderer<readonly Record<string, unknown>[]> {
+    return new EffectRenderer<readonly Record<string, unknown>[]>(device, {
+      effects: [
         ...(this.passOptions.beforeReflection ?? []),
-        createSSRCompositeShaderPass({reprojection: 'camera', quality: this.quality}),
+        {effect: ssr, options: {reprojection: 'camera', quality: this.quality}},
         ...(this.passOptions.afterReflection ?? [])
       ],
       colorFormat: 'rgba16float',

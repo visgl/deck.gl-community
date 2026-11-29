@@ -9,7 +9,7 @@ import type {ShaderPass} from '@luma.gl/shaders';
 import {getTestDevice} from '@luma.gl/core/test-utils';
 import {expect, test} from 'vitest';
 
-const invert: ShaderPass = {
+const invertModule: ShaderPass = {
   name: 'invertEffectTest',
   source: /* wgsl */ `
 fn invertEffectTest_filterColor_ext(color: vec4f, size: vec2f, coordinate: vec2f) -> vec4f {
@@ -20,6 +20,11 @@ vec4 invertEffectTest_filterColor_ext(vec4 color, vec2 size, vec2 coordinate) {
   return vec4(vec3(1.0) - color.rgb, color.a);
 }`,
   passes: [{filter: true}]
+};
+
+const invert = {
+  name: invertModule.name,
+  passes: [{kind: 'filter' as const, module: invertModule, output: 'previous'}]
 };
 
 test.for([
@@ -68,14 +73,14 @@ test.for([
   let override: Texture | undefined;
   const first = new ShaderPassEffect({
     id: 'first',
-    shaderPasses: [invert],
+    effects: [invert],
     colorFormat: 'rgba8unorm',
     getRenderOptions: options =>
       enabled ? {sourceTexture: override ?? options.inputBuffer.colorAttachments[0].texture} : null
   });
   const second = new ShaderPassEffect({
     id: 'second',
-    shaderPasses: [invert],
+    effects: [invert],
     colorFormat: 'rgba8unorm'
   });
   const options: PostRenderOptions = {
@@ -118,7 +123,7 @@ test.for([
     expect(Array.from(await readPixel(swapBuffer.colorAttachments[0].texture))).toEqual([
       255, 255, 0, 255
     ]);
-    first.setShaderPasses([]);
+    first.setEffects([]);
     first.postRender(options);
     expect(Array.from(await readPixel(swapBuffer.colorAttachments[0].texture))).toEqual([
       0, 0, 255, 255
