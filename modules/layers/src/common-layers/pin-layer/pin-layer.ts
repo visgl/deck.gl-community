@@ -126,12 +126,13 @@ export class PinLayer<DataT = unknown> extends CompositeLayer<PinLayerProps<Data
     const isGlobe = viewport instanceof GlobeViewport;
     // The overlaid canvas has no depth buffer shared with the basemap.
     const visibleData = isGlobe
-      ? data.filter(object => {
+      ? data.flatMap((object, index) => {
           const [longitude, latitude, altitude = 0] = getPosition(object);
           const [x, y, z] = viewport.projectPosition([longitude, latitude, altitude]);
           const [cameraX, cameraY, cameraZ] = viewport.cameraPosition;
           // A point faces the camera when its outward normal points toward the camera.
-          return x * (cameraX - x) + y * (cameraY - y) + z * (cameraZ - z) > 0;
+          const facesCamera = x * (cameraX - x) + y * (cameraY - y) + z * (cameraZ - z) > 0;
+          return facesCamera ? [this.getSubLayerRow({}, object, index)] : [];
         })
       : data;
 
@@ -140,10 +141,10 @@ export class PinLayer<DataT = unknown> extends CompositeLayer<PinLayerProps<Data
       updateTriggers: {getPosition: updateTriggers?.getPosition}
     });
 
-    return new SimpleMeshLayer<DataT>(subLayerProps, {
+    return new SimpleMeshLayer(subLayerProps, {
       data: visibleData,
       coordinateSystem: 'lnglat',
-      getPosition,
+      getPosition: this.getSubLayerAccessor(getPosition),
       mesh: PIN_MESH,
       // The mesh is one unit wide and SimpleMeshLayer sizes it in meters.
       sizeScale: 24 * viewport.metersPerPixel,
