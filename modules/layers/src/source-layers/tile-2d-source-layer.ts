@@ -12,6 +12,7 @@ import {
   type GetPickingInfoParams,
   _flatten as flatten
 } from '@deck.gl/core';
+import {ClipExtension} from '@deck.gl/extensions';
 import {MVTLayer, TileLayer, type TileLayerProps} from '@deck.gl/geo-layers';
 import {BitmapLayer, GeoJsonLayer, PathLayer} from '@deck.gl/layers';
 import {createDataSourceSync} from '@loaders.gl/core';
@@ -77,6 +78,11 @@ export type Tile2DSourceLayerProps<DataT = unknown> = Omit<
         _offset: number;
         tile: Tile2DHeader<DataT>;
         tileSource: TileSourceRuntime;
+        /**
+         * Bounds of the source as `[west, south, east, north]`: `extent`, else
+         * `metadata.boundingBox`, else the bounds in the TileSource metadata. Null when unbounded.
+         */
+        sourceBounds: [number, number, number, number] | null;
       }
     ) => Layer | null | LayersList;
     /** Maximum tile count kept in cache. */
@@ -127,6 +133,8 @@ type Tile2DSourceLayerState<DataT> = {
   isLoaded: boolean;
   frameNumbers: Map<string, number>;
   tileLayers: Map<string, any[]>;
+  /** Source bounds that the cached tile layers were built with, as a cache key. */
+  sourceBoundsKey?: string;
   unsubscribeTilesetEvents: (() => void) | null;
 };
 
@@ -412,6 +420,16 @@ export class Tile2DSourceLayer<DataT = any> extends CompositeLayer<Tile2DSourceL
       return null;
     }
 
+    // The TileSource metadata can arrive after the first tiles render. Rebuild the cached tile
+    // layers when the bounds change, so that the raster clip uses them.
+    const sourceBounds = this._getSourceBounds(tileset);
+    const sourceBoundsKey = sourceBounds ? sourceBounds.join(',') : '';
+    // The key is in `state`, because deck.gl replaces the layer instance on each props update.
+    if (sourceBoundsKey !== (this.state.sourceBoundsKey ?? '')) {
+      this.state.sourceBoundsKey = sourceBoundsKey;
+      tileLayers.clear();
+    }
+
     return tileset.tiles.map(tile => {
       let layers = tileLayers.get(tile.id);
       if (!tile.isLoaded && !tile.content) {
@@ -428,7 +446,8 @@ export class Tile2DSourceLayer<DataT = any> extends CompositeLayer<Tile2DSourceL
               data: tile.content as DataT,
               _offset: 0,
               tile,
-              tileSource: resolvedData
+              tileSource: resolvedData,
+              sourceBounds
             } as any)
           : null;
         layers = this._flattenTileLayers(rendered);
@@ -473,6 +492,20 @@ export class Tile2DSourceLayer<DataT = any> extends CompositeLayer<Tile2DSourceL
         showTileBorders
       } as any)
     ];
+  }
+
+  /**
+   * Returns the source bounds in the same order of precedence as the tileset extent:
+   * `extent`, then `metadata.boundingBox`, then the bounds in the TileSource metadata.
+   */
+  private _getSourceBounds(tileset: {
+    sourceMetadata?: TileSourceMetadata | null;
+  }): [number, number, number, number] | null {
+    const bounds =
+      this.props.extent ??
+      flattenTileBounds(this.props.metadata?.boundingBox) ??
+      flattenTileBounds(tileset.sourceMetadata?.boundingBox);
+    return bounds && bounds.length >= 4 ? [bounds[0], bounds[1], bounds[2], bounds[3]] : null;
   }
 
   /** Resolves the shared tileset configuration from current layer props. */
@@ -739,6 +772,29 @@ function flattenTileBounds(
 }
 
 /**
+ * Returns the source bounds when a raster tile image extends past them.
+ *
+ * A tile always holds its full image. Low-zoom tiles are large, so they can show
+ * pixels outside the source bounds, where the high-zoom tiles do not exist. A clip
+ * to the source bounds keeps the visible area the same at all zoom levels.
+ */
+function getRasterTileClipBounds(
+  tileBounds: [number, number, number, number],
+  extent?: number[] | null
+): [number, number, number, number] | null {
+  if (!extent || extent.length < 4 || !extent.every(Number.isFinite)) {
+    return null;
+  }
+  const [west, south, east, north] = extent;
+  const isInside =
+    tileBounds[0] >= west &&
+    tileBounds[1] >= south &&
+    tileBounds[2] <= east &&
+    tileBounds[3] <= north;
+  return isInside ? null : [west, south, east, north];
+}
+
+/**
  * Default sublayer render callback for the shared raster/vector tile path.
  *
  * Renders vector tiles with `GeoJsonLayer`, image tiles with `BitmapLayer`, and
@@ -751,6 +807,7 @@ function defaultRenderSubLayers<DataT>(
     _offset: number;
     tile: Tile2DHeader<DataT>;
     tileSource: TileSourceRuntime;
+    sourceBounds?: [number, number, number, number] | null;
   }
 ) {
   const {tileSource, showTileBorders, minZoom, maxZoom, tile} = props;
@@ -790,14 +847,28 @@ function defaultRenderSubLayers<DataT>(
     case 'image/webp':
     case 'image/avif':
       if ('west' in tile.bbox) {
+        const tileBounds: [number, number, number, number] = [
+          tile.bbox.west,
+          tile.bbox.south,
+          tile.bbox.east,
+          tile.bbox.north
+        ];
+        const clipBounds = getRasterTileClipBounds(
+          tileBounds,
+          props.sourceBounds ?? props.extent ?? flattenTileBounds(props.metadata?.boundingBox)
+        );
         layers.push(
           new BitmapLayer(
             props as any,
             {
               data: null as any,
               image: props.data,
-              bounds: [tile.bbox.west, tile.bbox.south, tile.bbox.east, tile.bbox.north],
-              pickable: true
+              bounds: tileBounds,
+              pickable: true,
+              ...(clipBounds && {
+                extensions: [...(props.extensions || []), new ClipExtension()],
+                clipBounds
+              })
             } as any
           )
         );
