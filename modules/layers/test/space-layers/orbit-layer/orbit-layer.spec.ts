@@ -138,6 +138,22 @@ describe('OrbitLayer (node)', () => {
     expect(getLayer().state.selection!.groundTrack).toBe(groundTrack);
   });
 
+  it('reports and retries a propagation failure for each dataset', async () => {
+    const {errors, getLayer, setLayer} = mount({data: JSON.stringify(fixture)});
+    await waitFor(() => hasSatellites(getLayer()), 'the first sample');
+    const propagate = vi
+      .spyOn(getLayer().state.propagator, 'propagate')
+      .mockRejectedValue(new Error('propagation failed'));
+
+    setLayer({currentTime: TIME_MS + 60_000});
+    await waitFor(() => propagate.mock.calls.length === 2, 'the first dataset retry');
+    expect(errors).toHaveLength(1);
+
+    setLayer({data: JSON.stringify(fixture.slice(0, 1))});
+    await waitFor(() => propagate.mock.calls.length === 4, 'the replacement dataset retry');
+    expect(errors).toHaveLength(2);
+  });
+
   it('ignores an init error after the data changes', async () => {
     const postMessage = vi.fn();
     let worker: {onmessage?: (event: {data: unknown}) => void} | undefined;

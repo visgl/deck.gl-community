@@ -250,6 +250,8 @@ export class OrbitLayer<ExtraPropsT extends {} = {}> extends CompositeLayer<
 
     if (changeFlags.dataChanged) {
       state.generation++;
+      state.recovering = false;
+      state.errorReported = false;
       state.records = null;
       state.dataset = null;
       state.sampleA = state.sampleB = null;
