@@ -1,6 +1,6 @@
 {
   "name": "@deck.gl-community/playground",
-  "version": "10.0.0-alpha.3",
+  "version": "10.0.0-alpha.4",
   "description": "An installable JSON playground for deck.gl built on the panels module",
   "license": "MIT",
   "repository": {
@@ -53,7 +53,7 @@
     "test-watch": "vitest"
   },
   "peerDependencies": {
-    "@deck.gl-community/panels": "10.0.0-alpha.3",
+    "@deck.gl-community/panels": "10.0.0-alpha.4",
     "@deck.gl/core": "10.0.0-alpha.3",
     "@deck.gl/json": "10.0.0-alpha.3",
     "@deck.gl/layers": "10.0.0-alpha.3",

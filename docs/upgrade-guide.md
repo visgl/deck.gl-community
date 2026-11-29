@@ -4,13 +4,13 @@ Modules in `@deck.gl-community` are independently maintained, so this page will 
 
 Please refer the documentation of each module for detailed upgrade guides.
 
-## Unreleased
+## v10.0.0-alpha.4
 
-Update deck.gl to `10.0.0-alpha.2`, luma.gl to `10.0.0-beta.3`, loaders.gl to
-`5.0.0-rc.2`, math.gl to `5.0.2`, and Probe.gl to `5.0.0`. Import Web Mercator
+Update deck.gl to `10.0.0-alpha.3`, luma.gl to `^10.0.0`, loaders.gl to
+`^5.0.3`, math.gl to `^5.0.5`, and Probe.gl to `5.0.0`. Import Web Mercator
 utilities from `@math.gl/geospatial/web-mercator`.
 
-The upcoming release removes the `@deck.gl-community/bing-maps` overlay package.
+This release removes the `@deck.gl-community/bing-maps` overlay package.
 
 ### Infovis and timeline packages
 
