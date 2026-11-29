@@ -149,7 +149,7 @@ export class SplatSceneRuntime implements Effect {
       if (layer.props.getSource !== DEFAULT_GET_SOURCE)
         throw new Error('Direct splat assets cannot be combined with getSource.');
       data =
-        this.owners.get(layer.id)?.[0]?.asset === layer.props.data
+        this.layers.get(layer.id)?.props.data === layer.props.data
           ? this.owners.get(layer.id)![0].data
           : [{splats: layer.props.data, position: [0, 0, 0]}];
     } else {
@@ -167,7 +167,8 @@ export class SplatSceneRuntime implements Effect {
             : accessor));
       if (!isSplatDataInput(asset))
         throw new Error('Each SplatLayer owner requires a Gaussian or RAD asset.');
-      if (!isSplatSceneData(asset) && resolveSplatAsset(asset).source.opticalDepths)
+      const source = isSplatSceneData(asset) ? asset : resolveSplatAsset(asset).source;
+      if (typeof source === 'object' && 'opticalDepths' in source && source.opticalDepths)
         throw new Error(
           'Sorted SplatLayer does not support opticalDepths. Use weighted transparency for optical-density sources.'
         );
@@ -175,13 +176,7 @@ export class SplatSceneRuntime implements Effect {
         object,
         index,
         data,
-        asset:
-          typeof asset === 'object' &&
-          'type' in asset &&
-          asset.type === 'prepared-splats' &&
-          'source' in asset
-            ? asset.source
-            : asset,
+        asset: source,
         key: `${layer.id}/${index}`
       };
     });

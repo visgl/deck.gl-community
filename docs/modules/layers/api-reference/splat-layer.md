@@ -84,6 +84,22 @@ shadows, wind, or selection pulse.
 Scene workers ship with the browser ESM build. A host can also provide a worker factory.
 Scene rendering uses the per-page transforms, tint, and host render-pass support in luma.gl 10.0.0.
 
+### Decoded Gaussian splat tables
+
+Pass a decoded `@loaders.gl/splats` Arrow table as `data`, or return one from `getSource`
+for instance rows. Both a bare Arrow table and a loaders.gl `arrow-table` wrapper are accepted
+when their schema identifies Gaussian splats. The prepared renderer uses the spherical harmonic
+DC terms for color. Reuse the same table object to share its prepared source among owners.
+
+```ts
+import {load} from '@loaders.gl/core';
+import {SPLATLoader} from '@loaders.gl/splats/splat';
+import {SplatLayer} from '@deck.gl-community/layers/splat-layers';
+
+const table = await load('/captures/site.splat', SPLATLoader);
+const layer = new SplatLayer({id: 'site-splats', data: table});
+```
+
 ## Properties
 
 Inherits all [`CompositeLayer`](https://deck.gl/docs/api-reference/core/composite-layer)
