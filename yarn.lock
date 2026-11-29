@@ -494,7 +494,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@deck.gl-community/editable-layers@workspace:modules/editable-layers"
   dependencies:
-    "@math.gl/core": "npm:5.0.2"
+    "@math.gl/core": "npm:5.0.5"
     "@math.gl/geospatial": "npm:5.0.5"
     "@turf/along": "npm:^7.2.0"
     "@turf/area": "npm:^7.2.0"
@@ -574,8 +574,8 @@ __metadata:
     "@luma.gl/core": "npm:10.0.0"
     "@luma.gl/engine": "npm:10.0.0"
     "@luma.gl/shaders": "npm:10.0.0"
-    "@math.gl/core": "npm:5.0.2"
-    "@math.gl/earth": "npm:5.0.2"
+    "@math.gl/core": "npm:5.0.5"
+    "@math.gl/earth": "npm:5.0.5"
     vite: "npm:^7.3.1"
   languageName: unknown
   linkType: soft
@@ -590,8 +590,8 @@ __metadata:
     "@luma.gl/core": "npm:10.0.0"
     "@luma.gl/engine": "npm:10.0.0"
     "@luma.gl/shaders": "npm:10.0.0"
-    "@math.gl/core": "npm:5.0.2"
-    "@math.gl/earth": "npm:5.0.2"
+    "@math.gl/core": "npm:5.0.5"
+    "@math.gl/earth": "npm:5.0.5"
     vite: "npm:^7.3.1"
   languageName: unknown
   linkType: soft
@@ -623,8 +623,8 @@ __metadata:
     "@luma.gl/core": "npm:10.0.0"
     "@luma.gl/engine": "npm:10.0.0"
     "@luma.gl/shaders": "npm:10.0.0"
-    "@math.gl/core": "npm:5.0.2"
-    "@math.gl/earth": "npm:5.0.2"
+    "@math.gl/core": "npm:5.0.5"
+    "@math.gl/earth": "npm:5.0.5"
     vite: "npm:^7.3.1"
   languageName: unknown
   linkType: soft
@@ -661,8 +661,8 @@ __metadata:
     "@luma.gl/engine": "npm:10.0.0"
     "@luma.gl/graph": "npm:10.0.0"
     "@luma.gl/shaders": "npm:10.0.0"
-    "@math.gl/core": "npm:5.0.2"
-    "@math.gl/earth": "npm:5.0.2"
+    "@math.gl/core": "npm:5.0.5"
+    "@math.gl/earth": "npm:5.0.5"
     vite: "npm:^7.3.1"
   languageName: unknown
   linkType: soft
@@ -677,8 +677,8 @@ __metadata:
     "@luma.gl/core": "npm:10.0.0"
     "@luma.gl/engine": "npm:10.0.0"
     "@luma.gl/shaders": "npm:10.0.0"
-    "@math.gl/core": "npm:5.0.2"
-    "@math.gl/earth": "npm:5.0.2"
+    "@math.gl/core": "npm:5.0.5"
+    "@math.gl/earth": "npm:5.0.5"
     vite: "npm:^7.3.1"
   languageName: unknown
   linkType: soft
@@ -708,8 +708,8 @@ __metadata:
     "@luma.gl/core": "npm:10.0.0"
     "@luma.gl/engine": "npm:10.0.0"
     "@luma.gl/shaders": "npm:10.0.0"
-    "@math.gl/core": "npm:5.0.2"
-    "@math.gl/earth": "npm:5.0.2"
+    "@math.gl/core": "npm:5.0.5"
+    "@math.gl/earth": "npm:5.0.5"
     vite: "npm:^7.3.1"
   languageName: unknown
   linkType: soft
@@ -724,8 +724,8 @@ __metadata:
     "@luma.gl/core": "npm:10.0.0"
     "@luma.gl/engine": "npm:10.0.0"
     "@luma.gl/shaders": "npm:10.0.0"
-    "@math.gl/core": "npm:5.0.2"
-    "@math.gl/earth": "npm:5.0.2"
+    "@math.gl/core": "npm:5.0.5"
+    "@math.gl/earth": "npm:5.0.5"
     vite: "npm:^7.3.1"
   languageName: unknown
   linkType: soft
@@ -740,8 +740,8 @@ __metadata:
     "@luma.gl/core": "npm:10.0.0"
     "@luma.gl/engine": "npm:10.0.0"
     "@luma.gl/shaders": "npm:10.0.0"
-    "@math.gl/core": "npm:5.0.2"
-    "@math.gl/earth": "npm:5.0.2"
+    "@math.gl/core": "npm:5.0.5"
+    "@math.gl/earth": "npm:5.0.5"
     vite: "npm:^7.3.1"
   languageName: unknown
   linkType: soft
@@ -756,8 +756,8 @@ __metadata:
     "@luma.gl/core": "npm:10.0.0"
     "@luma.gl/engine": "npm:10.0.0"
     "@luma.gl/shaders": "npm:10.0.0"
-    "@math.gl/core": "npm:5.0.2"
-    "@math.gl/earth": "npm:5.0.2"
+    "@math.gl/core": "npm:5.0.5"
+    "@math.gl/earth": "npm:5.0.5"
     vite: "npm:^7.3.1"
   languageName: unknown
   linkType: soft
@@ -772,8 +772,8 @@ __metadata:
     "@luma.gl/core": "npm:10.0.0"
     "@luma.gl/engine": "npm:10.0.0"
     "@luma.gl/shaders": "npm:10.0.0"
-    "@math.gl/core": "npm:5.0.2"
-    "@math.gl/earth": "npm:5.0.2"
+    "@math.gl/core": "npm:5.0.5"
+    "@math.gl/earth": "npm:5.0.5"
     vite: "npm:^7.3.1"
   languageName: unknown
   linkType: soft
@@ -788,8 +788,8 @@ __metadata:
     "@luma.gl/core": "npm:10.0.0"
     "@luma.gl/engine": "npm:10.0.0"
     "@luma.gl/shaders": "npm:10.0.0"
-    "@math.gl/core": "npm:5.0.2"
-    "@math.gl/earth": "npm:5.0.2"
+    "@math.gl/core": "npm:5.0.5"
+    "@math.gl/earth": "npm:5.0.5"
     vite: "npm:^7.3.1"
   languageName: unknown
   linkType: soft
@@ -815,8 +815,8 @@ __metadata:
     "@luma.gl/core": "npm:10.0.0"
     "@luma.gl/engine": "npm:10.0.0"
     "@luma.gl/shaders": "npm:10.0.0"
-    "@math.gl/core": "npm:5.0.2"
-    "@math.gl/earth": "npm:5.0.2"
+    "@math.gl/core": "npm:5.0.5"
+    "@math.gl/earth": "npm:5.0.5"
     vite: "npm:^7.3.1"
   languageName: unknown
   linkType: soft
@@ -850,8 +850,8 @@ __metadata:
     "@luma.gl/core": "npm:10.0.0"
     "@luma.gl/engine": "npm:10.0.0"
     "@luma.gl/shaders": "npm:10.0.0"
-    "@math.gl/core": "npm:5.0.2"
-    "@math.gl/earth": "npm:5.0.2"
+    "@math.gl/core": "npm:5.0.5"
+    "@math.gl/earth": "npm:5.0.5"
     vite: "npm:^7.3.1"
   languageName: unknown
   linkType: soft
@@ -882,7 +882,7 @@ __metadata:
   dependencies:
     "@luma.gl/core": "npm:10.0.0"
     "@luma.gl/shaders": "npm:10.0.0"
-    "@math.gl/core": "npm:5.0.2"
+    "@math.gl/core": "npm:5.0.5"
     apache-arrow: "npm:^21.2.0"
     cardinal-spline-js: "npm:^2.3.10"
     color: "npm:^4.2.3"
@@ -930,9 +930,9 @@ __metadata:
     "@luma.gl/engine": "npm:10.0.0"
     "@luma.gl/graph": "npm:10.0.0"
     "@luma.gl/shaders": "npm:10.0.0"
-    "@math.gl/core": "npm:5.0.2"
-    "@math.gl/earth": "npm:5.0.2"
-    "@math.gl/geometry": "npm:5.0.2"
+    "@math.gl/core": "npm:5.0.5"
+    "@math.gl/earth": "npm:5.0.5"
+    "@math.gl/geometry": "npm:5.0.5"
     "@math.gl/geospatial": "npm:5.0.5"
     a5-js: "npm:^0.5.0"
     apache-arrow: "npm:^21.2.0"
@@ -951,7 +951,7 @@ __metadata:
     "@luma.gl/core": 10.0.0
     "@luma.gl/engine": 10.0.0
     "@luma.gl/graph": 10.0.0
-    "@math.gl/earth": 5.0.2
+    "@math.gl/earth": 5.0.5
     a5-js: ^0.5.0
     apache-arrow: ">=17"
     delaunator: ^5.1.0
@@ -1012,7 +1012,7 @@ __metadata:
     "@luma.gl/core": "npm:10.0.0"
     "@luma.gl/engine": "npm:10.0.0"
     "@luma.gl/shaders": "npm:10.0.0"
-    "@math.gl/sql": "npm:5.0.3"
+    "@math.gl/sql": "npm:5.0.5"
     "@types/d3-color": "npm:^3.1.3"
     "@types/d3-ease": "npm:^3.0.2"
     "@types/react": "npm:^18.3.3"
@@ -2824,34 +2824,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@math.gl/core@npm:5.0.2":
-  version: 5.0.2
-  resolution: "@math.gl/core@npm:5.0.2"
-  dependencies:
-    "@math.gl/tasks": "npm:5.0.2"
-  peerDependencies:
-    apache-arrow: ">=17.0.0"
-  peerDependenciesMeta:
-    apache-arrow:
-      optional: true
-  checksum: 10c0/f1ac9518c6a98c88719945bc58e0681b036f4d63abd8f12ea601d965b0bb33652e9c415542f51f94c7fddfc7b57a977734795d16f236792c24f11ceee44d1abe
-  languageName: node
-  linkType: hard
-
-"@math.gl/core@npm:5.0.3":
-  version: 5.0.3
-  resolution: "@math.gl/core@npm:5.0.3"
-  dependencies:
-    "@math.gl/tasks": "npm:5.0.3"
-  peerDependencies:
-    apache-arrow: ">=17.0.0"
-  peerDependenciesMeta:
-    apache-arrow:
-      optional: true
-  checksum: 10c0/7c3d058c0c4cf08a56764ceb3ba60acc5e440a26bcaeba8369b1fd59e42446d0b63f6f488e7013c1b55f367d7ac7a93e80864dd20bd9999460d1edd689e7cbb8
-  languageName: node
-  linkType: hard
-
 "@math.gl/core@npm:5.0.4, @math.gl/core@npm:^5.0.4":
   version: 5.0.4
   resolution: "@math.gl/core@npm:5.0.4"
@@ -2892,54 +2864,13 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@math.gl/earth@npm:5.0.2":
-  version: 5.0.2
-  resolution: "@math.gl/earth@npm:5.0.2"
-  dependencies:
-    "@math.gl/core": "npm:5.0.2"
-    astronomy-engine: "npm:2.1.19"
-  checksum: 10c0/7d87e0cd5051358ec7aaad4fec9e84cb10a85c1c48715d3f1636a6f063602f8630deedde0809239b256583df84af22758612674c4eecfb7f1d6c4f96932acf7e
-  languageName: node
-  linkType: hard
-
-"@math.gl/earth@npm:^5.0.5":
+"@math.gl/earth@npm:5.0.5, @math.gl/earth@npm:^5.0.5":
   version: 5.0.5
   resolution: "@math.gl/earth@npm:5.0.5"
   dependencies:
     "@math.gl/core": "npm:5.0.5"
     astronomy-engine: "npm:2.1.19"
   checksum: 10c0/c857c44f03630afd4ae25c8428fefe534224fcb4212697e59762ffe2ed116dc310505aa3e9c2f21d9bbb996bf733b209193108a8e95142ebdf9a3b4327a5fd2a
-  languageName: node
-  linkType: hard
-
-"@math.gl/geometry@npm:5.0.2":
-  version: 5.0.2
-  resolution: "@math.gl/geometry@npm:5.0.2"
-  dependencies:
-    "@math.gl/core": "npm:5.0.2"
-    robust-predicates: "npm:^3.0.2"
-  peerDependencies:
-    apache-arrow: ">=17.0.0"
-  peerDependenciesMeta:
-    apache-arrow:
-      optional: true
-  checksum: 10c0/1f415044e23b8e17e78ecd2c1dc8dd27c86b4789d4c88db06a2915b12d392a5f1c6aa40de56a93182e82d9433ff707128ea2f1b2a960e7c4bf1543941b446a2d
-  languageName: node
-  linkType: hard
-
-"@math.gl/geometry@npm:5.0.3":
-  version: 5.0.3
-  resolution: "@math.gl/geometry@npm:5.0.3"
-  dependencies:
-    "@math.gl/core": "npm:5.0.3"
-    cdt2d: "npm:1.0.0"
-    robust-predicates: "npm:^3.0.2"
-  peerDependencies:
-    apache-arrow: ">=17.0.0"
-  peerDependenciesMeta:
-    apache-arrow:
-      optional: true
-  checksum: 10c0/283804aa68e6c3b50d31eb329e29df2ff5c948d31663a3073b0adcf29a74e813d0756471f5c612c3020442bc1a8d29ba2717c8173c308479ea74dfd6896bb844
   languageName: node
   linkType: hard
 
@@ -3017,22 +2948,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@math.gl/sql@npm:5.0.3":
-  version: 5.0.3
-  resolution: "@math.gl/sql@npm:5.0.3"
-  dependencies:
-    "@math.gl/core": "npm:5.0.3"
-    "@math.gl/geometry": "npm:5.0.3"
-    "@math.gl/tasks": "npm:5.0.3"
-  peerDependencies:
-    apache-arrow: ">=17.0.0"
-  peerDependenciesMeta:
-    apache-arrow:
-      optional: true
-  checksum: 10c0/4aaf34434d29d81c7946c334b9abcd3fbe7798aa81abf7e6f4dbbbba30900f0c42a9c15a22b8981c2e2ee3fab715a35bc43b9896a877010251ed9cd1c8472e00
-  languageName: node
-  linkType: hard
-
 "@math.gl/sql@npm:5.0.4":
   version: 5.0.4
   resolution: "@math.gl/sql@npm:5.0.4"
@@ -3062,20 +2977,6 @@ __metadata:
     apache-arrow:
       optional: true
   checksum: 10c0/d55bca082b167182809f50294ac0fc6f7943256d9e0c5c1abc78c6b7bc9b9383e26ef77c10bf9c6ea907b4eaadea5c8583f2c48c7d5a306c1bfde5a4a3d1680c
-  languageName: node
-  linkType: hard
-
-"@math.gl/tasks@npm:5.0.2":
-  version: 5.0.2
-  resolution: "@math.gl/tasks@npm:5.0.2"
-  checksum: 10c0/81ce3040b8570e0edd4d959aca768570978ac3691e67534d349bb0535d3b6df47702218598c352d1e3bb33cb80960de3779c8658f0deafe0c0784d2e5ab98629
-  languageName: node
-  linkType: hard
-
-"@math.gl/tasks@npm:5.0.3":
-  version: 5.0.3
-  resolution: "@math.gl/tasks@npm:5.0.3"
-  checksum: 10c0/0314286b1f7d40897a048b870dbe262f816a1df04f5339d1047d20a999da422249dcacd81f685343d9bb9ff5fd8045e93d00925a62378d8174db776040b8f2f2
   languageName: node
   linkType: hard
 
@@ -6729,7 +6630,7 @@ __metadata:
     "@luma.gl/core": "npm:10.0.0"
     "@luma.gl/engine": "npm:10.0.0"
     "@luma.gl/shaders": "npm:10.0.0"
-    "@math.gl/core": "npm:5.0.2"
+    "@math.gl/core": "npm:5.0.5"
     h3-js: "npm:^4.2.1"
     maplibre-gl: "npm:^4.1.3"
     typescript: "npm:6.0.3"
@@ -6779,7 +6680,7 @@ __metadata:
     "@luma.gl/core": "npm:10.0.0"
     "@luma.gl/engine": "npm:10.0.0"
     "@luma.gl/shaders": "npm:10.0.0"
-    "@math.gl/core": "npm:5.0.2"
+    "@math.gl/core": "npm:5.0.5"
     "@types/react": "npm:^19.2.14"
     "@types/react-dom": "npm:^19.2.3"
     h3-js: "npm:^4.2.1"
@@ -6837,7 +6738,7 @@ __metadata:
     "@luma.gl/engine": "npm:10.0.0"
     "@luma.gl/shaders": "npm:10.0.0"
     "@maphubs/tokml": "npm:^0.6.1"
-    "@math.gl/core": "npm:5.0.2"
+    "@math.gl/core": "npm:5.0.5"
     "@tmcw/togeojson": "npm:^3.2.0"
     "@turf/helpers": "npm:^6.5.0"
     "@types/downloadjs": "npm:1.4.3"
@@ -7310,8 +7211,8 @@ __metadata:
     "@luma.gl/core": "npm:10.0.0"
     "@luma.gl/engine": "npm:10.0.0"
     "@luma.gl/shaders": "npm:10.0.0"
-    "@math.gl/core": "npm:5.0.2"
-    "@math.gl/earth": "npm:5.0.2"
+    "@math.gl/core": "npm:5.0.5"
+    "@math.gl/earth": "npm:5.0.5"
     playwright: "npm:^1.58.0"
     pngjs: "npm:^7.0.0"
     vite: "npm:^7.3.1"
@@ -7392,7 +7293,7 @@ __metadata:
     "@loaders.gl/core": "npm:5.0.3"
     "@luma.gl/core": "npm:10.0.0"
     "@luma.gl/engine": "npm:10.0.0"
-    "@math.gl/earth": "npm:5.0.2"
+    "@math.gl/earth": "npm:5.0.5"
     vite: "npm:^7.3.1"
   languageName: unknown
   linkType: soft

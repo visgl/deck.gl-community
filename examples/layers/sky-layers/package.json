@@ -18,7 +18,7 @@
     "@loaders.gl/core": "5.0.3",
     "@luma.gl/core": "10.0.0",
     "@luma.gl/engine": "10.0.0",
-    "@math.gl/earth": "5.0.2"
+    "@math.gl/earth": "5.0.5"
   },
   "devDependencies": {
     "vite": "^7.3.1"

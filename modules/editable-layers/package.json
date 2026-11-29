@@ -36,7 +36,7 @@
     "src"
   ],
   "dependencies": {
-    "@math.gl/core": "5.0.2",
+    "@math.gl/core": "5.0.5",
     "@math.gl/geospatial": "5.0.5",
     "@turf/along": "^7.2.0",
     "@turf/area": "^7.2.0",

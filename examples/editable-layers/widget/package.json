@@ -25,7 +25,7 @@
     "@luma.gl/engine": "10.0.0",
     "@luma.gl/shaders": "10.0.0",
     "@maphubs/tokml": "^0.6.1",
-    "@math.gl/core": "5.0.2",
+    "@math.gl/core": "5.0.5",
     "@tmcw/togeojson": "^3.2.0",
     "@turf/helpers": "^6.5.0",
     "@types/downloadjs": "1.4.3",
