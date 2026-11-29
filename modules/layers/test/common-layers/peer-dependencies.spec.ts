@@ -18,17 +18,15 @@ const SINGLETON_PATTERNS = [
 ];
 
 /**
- * Singleton packages should use tilde (~) ranges, not caret (^),
- * because @deck.gl minor versions are often breaking.
+ * Keep community peers scoped to their release series. Framework peers
+ * accept compatible stable releases and pin prereleases.
  */
-const TILDE_REQUIRED_PATTERNS = [/^@deck\.gl\//, /^@deck\.gl-community\//, /^@luma\.gl\//];
+const COMMUNITY_PEER_PATTERN = /^@deck\.gl-community\//;
+const FRAMEWORK_PEER_PATTERN = /^(?:deck\.gl$|@(?:deck|luma|loaders|math)\.gl\/)/;
+const FRAMEWORK_PEER_RANGE = /^(?:\^\d+\.\d+\.\d+|\d+\.\d+\.\d+-[\w.-]+)$/;
 
 function isSingleton(pkg: string): boolean {
   return SINGLETON_PATTERNS.some(p => p.test(pkg));
-}
-
-function requiresTilde(pkg: string): boolean {
-  return TILDE_REQUIRED_PATTERNS.some(p => p.test(pkg));
 }
 
 interface PackageJson {
@@ -73,13 +71,29 @@ describe('peer dependency version ranges', () => {
 
   it.each(
     modules.map(({name, pkg}) => [name, pkg.peerDependencies ?? {}])
-  )('%s should use tilde (~) ranges for @deck.gl and @luma.gl peer deps', (name, peers) => {
+  )('%s should use tilde (~) ranges for community peer deps', (name, peers) => {
     const violations = Object.entries(peers)
-      .filter(([dep]) => requiresTilde(dep))
+      .filter(([dep]) => COMMUNITY_PEER_PATTERN.test(dep))
       .filter(([, range]) => range.startsWith('^'));
     expect(
       violations.map(([dep, range]) => `${dep}: ${range}`),
       `${name} uses caret (^) where tilde (~) is required`
+    ).toEqual([]);
+  });
+});
+
+describe('vis.gl peer dependency compatibility', () => {
+  const modules = getModulePackageJsons();
+
+  it.each(
+    modules.map(({name, pkg}) => [name, pkg.peerDependencies ?? {}])
+  )('%s should use caret ranges for stable framework peers and pin prereleases', (name, peers) => {
+    const violations = Object.entries(peers)
+      .filter(([dep]) => FRAMEWORK_PEER_PATTERN.test(dep))
+      .filter(([, range]) => !FRAMEWORK_PEER_RANGE.test(range));
+    expect(
+      violations.map(([dep, range]) => `${dep}: ${range}`),
+      `${name} has framework peers with invalid ranges`
     ).toEqual([]);
   });
 });

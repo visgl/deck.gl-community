@@ -3459,7 +3459,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@loaders.gl/compression@npm:5.0.3":
+"@loaders.gl/compression@npm:^5.0.3":
   version: 5.0.3
   resolution: "@loaders.gl/compression@npm:5.0.3"
   dependencies:
@@ -3492,7 +3492,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@loaders.gl/core@npm:5.0.3":
+"@loaders.gl/core@npm:^5.0.3":
   version: 5.0.3
   resolution: "@loaders.gl/core@npm:5.0.3"
   dependencies:
@@ -3514,7 +3514,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@loaders.gl/crypto@npm:5.0.3":
+"@loaders.gl/crypto@npm:^5.0.3":
   version: 5.0.3
   resolution: "@loaders.gl/crypto@npm:5.0.3"
   peerDependencies:
@@ -3544,7 +3544,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@loaders.gl/images@npm:5.0.3":
+"@loaders.gl/images@npm:^5.0.3":
   version: 5.0.3
   resolution: "@loaders.gl/images@npm:5.0.3"
   dependencies:
@@ -3560,7 +3560,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@loaders.gl/pointclouds@npm:5.0.3":
+"@loaders.gl/pointclouds@npm:^5.0.3":
   version: 5.0.3
   resolution: "@loaders.gl/pointclouds@npm:5.0.3"
   dependencies:
@@ -3572,7 +3572,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@loaders.gl/scene@npm:5.0.3":
+"@loaders.gl/scene@npm:^5.0.3":
   version: 5.0.3
   resolution: "@loaders.gl/scene@npm:5.0.3"
   dependencies:
@@ -3592,7 +3592,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@loaders.gl/tables@npm:5.0.3":
+"@loaders.gl/tables@npm:^5.0.3":
   version: 5.0.3
   resolution: "@loaders.gl/tables@npm:5.0.3"
   dependencies:
@@ -3608,7 +3608,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@loaders.gl/tiles-3d@npm:5.0.3":
+"@loaders.gl/tiles-3d@npm:^5.0.3":
   version: 5.0.3
   resolution: "@loaders.gl/tiles-3d@npm:5.0.3"
   dependencies:
