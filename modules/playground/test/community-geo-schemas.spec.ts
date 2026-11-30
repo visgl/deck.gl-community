@@ -63,6 +63,10 @@ const cases = {
     },
     {data: '/tileset.json', filtersByAttribute: {attributeName: 'height', value: '100'}}
   ],
+  SplatCaptureLayer: [
+    {source: '@@#capture', anchor: [1, 2, 3], maxSplats: 1000},
+    {source: '@@#capture', transform: [1, 2, 3]}
+  ],
   SplatLayer: [
     {getSource: '@@#leaves', getScale: [2, 2, 3], maxSplats: 2000},
     {getSource: {positions: [0, 0, 0]}}
