@@ -4,11 +4,13 @@
 panels share a device and rendering loop, while each panel contributes its own views,
 layers and widgets.
 
-Import `DeckCanvas` from `@deck.gl-community/react`.
+Import `DeckCanvas` from `@deck.gl-community/react/deck-canvas` to use it
+without `@deck.gl/react` or `@deck.gl-community/widgets`. The package root
+continues to export `DeckCanvas` for apps that already load the Fiber peers.
 
 ```tsx
 import {Deck, MapView} from '@deck.gl/core';
-import {DeckCanvas} from '@deck.gl-community/react';
+import {DeckCanvas} from '@deck.gl-community/react/deck-canvas';
 import {useEffect, useRef, useState} from 'react';
 
 function Panels({londonLayers, tokyoLayers}) {
