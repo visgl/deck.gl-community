@@ -23,7 +23,7 @@
     "@luma.gl/shaders": "^10.0.0",
     "@types/geojson": "^7946.0.16",
     "h3-js": "^4.2.1",
-    "maplibre-gl": "^4.1.3"
+    "maplibre-gl": "^5.24.1"
   },
   "devDependencies": {
     "typescript": "6.0.3",
