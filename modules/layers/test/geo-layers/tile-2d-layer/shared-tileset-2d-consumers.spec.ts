@@ -16,14 +16,14 @@ const VIEW = {width: 512, height: 512, longitude: 10, latitude: 50, zoom: 3};
 /** Lets pending tile loads settle. */
 const settle = () => new Promise(resolve => setTimeout(resolve, 0));
 
-type TileData = {decoded: string};
+type TileData = {decoded: string; source: string};
 
 /** A tile loader that counts the loads (fetch and decode) of each tile id. */
-function createCountingLoader() {
+function createCountingLoader(source = 'old') {
   const loads = new Map<string, number>();
   const getTileData = ({id}: TileLoadProps): TileData => {
     loads.set(id, (loads.get(id) ?? 0) + 1);
-    return {decoded: id};
+    return {decoded: id, source};
   };
   return {loads, getTileData};
 }
@@ -102,32 +102,80 @@ describe('SharedTileset2D with two consumers', () => {
     });
     const ids = (tiles: {id: string}[]) => tiles.map(tile => tile.id).sort();
     try {
-      // The consumers look at different places, so each one holds its own tiles.
+      // The views overlap: some tiles are shared, and each consumer also has tiles of its own.
       await loadAll([first], new WebMercatorViewport(VIEW));
-      await loadAll([second], new WebMercatorViewport({...VIEW, longitude: VIEW.longitude + 120}));
+      await loadAll([second], new WebMercatorViewport({...VIEW, longitude: VIEW.longitude + 30}));
       const firstIds = ids(first.selectedTiles!);
       const secondIds = ids(second.selectedTiles!);
-      expect(firstIds.length).toBeGreaterThan(0);
-      expect(secondIds.length).toBeGreaterThan(0);
-      expect(
-        firstIds.some(id => secondIds.includes(id)),
-        'no common tiles'
-      ).toBe(false);
-      expect(ids(tileset.tiles)).toEqual([...firstIds, ...secondIds].sort());
+      const sharedIds = firstIds.filter(id => secondIds.includes(id));
+      const firstOnlyIds = firstIds.filter(id => !secondIds.includes(id));
+      expect(sharedIds.length, 'shared tiles').toBeGreaterThan(0);
+      expect(firstOnlyIds.length, 'tiles of the first consumer only').toBeGreaterThan(0);
+      expect(secondIds.length, 'tiles of the second consumer only').toBeGreaterThan(
+        sharedIds.length
+      );
+      expect(ids(tileset.tiles)).toEqual([...new Set([...firstIds, ...secondIds])].sort());
       expect([...unloaded]).toEqual([]);
 
-      // Releasing the first consumer frees only its tiles.
+      // Releasing the first consumer frees only the tiles that the second does not select.
       first.finalize();
       expect(ids(tileset.tiles)).toEqual(secondIds);
-      expect([...unloaded].sort()).toEqual(firstIds);
+      expect([...unloaded].sort()).toEqual(firstOnlyIds);
+      expect(
+        second.selectedTiles!.every(tile => tile.isLoaded),
+        'the shared tiles stay loaded'
+      ).toBe(true);
 
       // Releasing the last consumer frees the rest.
       second.finalize();
       expect(tileset.tiles.length).toBe(0);
       expect(tileset.selectedTiles.length).toBe(0);
-      expect([...unloaded].sort()).toEqual([...firstIds, ...secondIds].sort());
+      expect([...unloaded].sort()).toEqual([...new Set([...firstIds, ...secondIds])].sort());
     } finally {
       unsubscribe();
+      tileset.finalize();
+    }
+  });
+
+  it('drops stale tiles after a source change, and loads the selected tiles again from the new source', async () => {
+    const oldSource = createCountingLoader();
+    const newSource = createCountingLoader('new');
+    const tileset = new SharedTileset2D<TileData, Viewport>({getTileData: oldSource.getTileData});
+    const first = new SharedTile2DView(tileset);
+    const second = new SharedTile2DView(tileset);
+    const ids = (tiles: {id: string}[]) => tiles.map(tile => tile.id).sort();
+    try {
+      // The first consumer leaves tiles in the cache that no consumer selects any more.
+      await loadAll([first], new WebMercatorViewport({...VIEW, longitude: VIEW.longitude + 120}));
+      await loadAll([first, second], new WebMercatorViewport(VIEW));
+      const selectedIds = ids(first.selectedTiles!);
+      const staleIds = ids(tileset.tiles).filter(id => !selectedIds.includes(id));
+      expect(staleIds.length, 'unselected tiles in the cache').toBeGreaterThan(0);
+
+      // The owner changes the source, as SharedTile2DLayer does when its data changes.
+      const unloaded = new Set<string>();
+      const unsubscribe = tileset.subscribe({onTileUnload: tile => void unloaded.add(tile.id)});
+      tileset.setOptions({getTileData: newSource.getTileData});
+      tileset.reloadAll();
+      unsubscribe();
+      expect(ids(tileset.tiles), 'the stale tiles leave the tile list').toEqual(selectedIds);
+      expect([...unloaded].sort(), 'the stale tiles are unloaded').toEqual(staleIds);
+
+      await loadAll([first, second], new WebMercatorViewport(VIEW));
+      expect(ids(second.selectedTiles!)).toEqual(selectedIds);
+      expect(ids(tileset.tiles), 'the stale tiles are dropped').toEqual(selectedIds);
+      expect(
+        first.selectedTiles!.every(tile => tile.isLoaded && tile.content?.source === 'new'),
+        'the content comes from the new source'
+      ).toBe(true);
+      expect([...newSource.loads.keys()].sort()).toEqual(selectedIds);
+      expect(
+        [...newSource.loads.values()].every(count => count === 1),
+        JSON.stringify([...newSource.loads])
+      ).toBe(true);
+    } finally {
+      second.finalize();
+      first.finalize();
       tileset.finalize();
     }
   });
