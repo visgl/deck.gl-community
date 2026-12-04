@@ -147,6 +147,45 @@ describe('SharedTile2DLayer onTileUnload', () => {
     expect(unloaded.sort()).toEqual(cached);
   });
 
+  it('calls onTileUnload for a tile of an owned tileset that loads after the layer is finalized', async () => {
+    const unloads: {id: string; content: unknown}[] = [];
+    const resolvers = new Map<string, (data: TileData) => void>();
+    const layer = new SharedTile2DLayer<TileData>({
+      id: 'tiles',
+      data: 'https://tiles.example.com/{z}/{x}/{y}.png',
+      onTileUnload: tile => void unloads.push({id: tile.id, content: tile.content})
+    }) as any;
+    // This loader ignores the abort signal, so its data arrives after the release.
+    const tileset = new SharedTileset2D<TileData, Viewport>({
+      getTileData: ({id}: TileLoadProps) =>
+        new Promise<TileData>(resolve => resolvers.set(id, resolve))
+    });
+    const view = new SharedTile2DView(tileset);
+    layer.state = {
+      tileset,
+      ownsTileset: true,
+      tilesetViews: new Map([['view', view]]),
+      tileLayers: new Map(),
+      unsubscribeTilesetEvents: tileset.subscribe({onTileUnload: layer._onTileUnload.bind(layer)})
+    };
+    view.update(new WebMercatorViewport(VIEW));
+    // The request scheduler starts the requests on a later tick.
+    await settle();
+    const requested = [...resolvers.keys()];
+    expect(requested.length, 'pending requests').toBeGreaterThan(0);
+
+    layer.finalizeState();
+    for (const [id, resolve] of resolvers) resolve({id});
+    await new Promise(resolve => setTimeout(resolve, 50));
+
+    for (const id of requested) {
+      expect(
+        unloads.some(unload => unload.id === id && unload.content !== null),
+        `${id} is unloaded with its late content`
+      ).toBe(true);
+    }
+  });
+
   it('keeps the tiles of a shared tileset that it does not own', async () => {
     const {layer, tileset, unloaded} = await createLayer(false);
     const cached = ids(tileset.tiles);

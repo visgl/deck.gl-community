@@ -328,6 +328,12 @@ export class SharedTile2DLayer<DataT = any, ExtraPropsT extends {} = {}> extends
       tileset?.finalize();
     }
     this.state.unsubscribeTilesetEvents?.();
+    // A `getTileData` that ignores its abort signal can still return data after the release.
+    // The tileset then unloads that tile. Forward only these unloads to the prop, and do not change
+    // the layer state, which can belong to a new tileset now.
+    if (ownsTileset) {
+      tileset?.subscribe({onTileUnload: tile => this.props.onTileUnload(tile)});
+    }
   }
 
   /** Applies prop updates to an existing tileset without replacing it. */
