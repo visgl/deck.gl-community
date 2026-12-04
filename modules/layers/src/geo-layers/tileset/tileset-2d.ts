@@ -344,6 +344,8 @@ export class SharedTileset2D<DataT = any, ViewStateT = unknown> {
       const tile = this._cache.get(id);
       if (tile && !selectedTiles.has(tile)) {
         this._cache.delete(id);
+        this._dirty = true;
+        this._handleTileUnload(tile);
       } else if (tile) {
         tile.setNeedsReload();
       }
