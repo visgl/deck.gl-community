@@ -322,14 +322,20 @@ export class SharedTileset2D<DataT = any, ViewStateT = unknown> {
     this._applyResolvedOptions();
   }
 
-  /** Aborts in-flight requests and clears the shared cache. */
+  /** Aborts in-flight requests, unloads every cached tile and clears the shared cache. */
   finalize(): void {
-    for (const tile of this._cache.values()) {
+    const tiles = [...this._cache.values()];
+    for (const tile of tiles) {
       if (tile.isLoading) {
         tile.abort();
       }
     }
     this._cache.clear();
+    // Unload after the cache is empty, so that a listener sees the final state. Resources that
+    // `getTileData` created can be released in `onTileUnload`.
+    for (const tile of tiles) {
+      this._notifyTileUnload(tile);
+    }
     this._tiles = [];
     this._consumers.clear();
     this._cacheByteSize = 0;
@@ -563,6 +569,12 @@ export class SharedTileset2D<DataT = any, ViewStateT = unknown> {
 
   /** Handles successful tile loads. */
   private _handleTileLoad(tile: SharedTile2DHeader<DataT>): void {
+    // A tile can finish loading after it has left the cache. Unload it instead of reporting it
+    // loaded.
+    if (this._cache.get(tile.id) !== tile) {
+      this._notifyTileUnload(tile);
+      return;
+    }
     this.opts.onTileLoad?.(tile);
     this._cacheByteSize = this._getCacheByteSize();
     this._resizeCache();
@@ -584,11 +596,16 @@ export class SharedTileset2D<DataT = any, ViewStateT = unknown> {
   /** Handles tile eviction from cache. */
   private _handleTileUnload(tile: SharedTile2DHeader<DataT>): void {
     this._unloadedTileCount++;
+    this._notifyTileUnload(tile);
+    this._updateStats();
+  }
+
+  /** Calls `onTileUnload` and the unload listeners for a tile. */
+  private _notifyTileUnload(tile: SharedTile2DHeader<DataT>): void {
     this.opts.onTileUnload?.(tile);
     for (const listener of this._listeners) {
       listener.onTileUnload?.(tile);
     }
-    this._updateStats();
   }
 
   /** Notifies listeners that metadata or effective options changed. */
