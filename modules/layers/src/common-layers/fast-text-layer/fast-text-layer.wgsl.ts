@@ -12,15 +12,15 @@ struct FastTextUniforms {
   sizeMinPixels: f32,
   sizeMaxPixels: f32,
   pixelOffset: vec2<f32>,
-  billboard: f32,
+  billboard: i32,
   sizeUnits: i32,
   alphaCutoff: f32,
-  sdfEnabled: f32,
+  sdfEnabled: i32,
   sdfBuffer: f32,
   sdfGamma: f32,
   contentCutoffPixels: vec2<f32>,
   contentAlign: vec2<i32>,
-  flipY: f32,
+  flipY: i32,
 };
 
 @group(0) @binding(auto) var<uniform> fastText: FastTextUniforms;
@@ -86,7 +86,7 @@ fn fast_text_clip_glyph_vertex(
   var clipXY = project_size_vec2(clipRectFloat.xy) * project.scale;
   let clipWH = project_size_vec2(clipRectFloat.zw) * project.scale;
 
-  if (fastText.flipY > 0.5) {
+  if (fastText.flipY != 0) {
     clipXY.y = -clipXY.y - clipWH.y;
   }
 
@@ -165,7 +165,7 @@ fn vertexMain(attributes: FastTextAttributes) -> FastTextVaryings {
   var clipPosition: vec4<f32>;
   var anchorPositionClip: vec4<f32>;
 
-  if (fastText.billboard > 0.5) {
+  if (fastText.billboard != 0) {
     let projected = project_position_to_clipspace_and_commonspace(
       worldPosition,
       vec3<f32>(0.0),
@@ -179,7 +179,7 @@ fn vertexMain(attributes: FastTextAttributes) -> FastTextVaryings {
     );
   } else {
     var offsetCommon = vec3<f32>(project_pixel_size_vec2(pixelOffset), 0.0);
-    if (fastText.flipY > 0.5) {
+    if (fastText.flipY != 0) {
       offsetCommon.y = -offsetCommon.y;
     }
     let projected = project_position_to_clipspace_and_commonspace(
@@ -227,7 +227,7 @@ fn fragmentMain(varyings: FastTextVaryings) -> @location(0) vec4<f32> {
     varyings.textureCoords
   ).a;
 
-  if (fastText.sdfEnabled > 0.5) {
+  if (fastText.sdfEnabled != 0) {
     alpha = smoothstep(
       fastText.sdfBuffer - fastText.sdfGamma,
       fastText.sdfBuffer + fastText.sdfGamma,
