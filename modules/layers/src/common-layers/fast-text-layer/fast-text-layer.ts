@@ -598,15 +598,15 @@ layout(std140) uniform fastTextUniforms {
     sizeMinPixels: 'f32',
     sizeMaxPixels: 'f32',
     pixelOffset: 'vec2<f32>',
-    billboard: 'f32',
+    billboard: 'i32',
     sizeUnits: 'i32',
     alphaCutoff: 'f32',
-    sdfEnabled: 'f32',
+    sdfEnabled: 'i32',
     sdfBuffer: 'f32',
     sdfGamma: 'f32',
     contentCutoffPixels: 'vec2<f32>',
     contentAlign: 'vec2<i32>',
-    flipY: 'f32'
+    flipY: 'i32'
   }
 } as const satisfies ShaderModule<FastTextUniformProps>;
 
