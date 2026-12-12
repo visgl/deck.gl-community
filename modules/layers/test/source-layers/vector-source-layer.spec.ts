@@ -262,6 +262,62 @@ test('VectorSet#resolves canceled debounced viewport updates', async () => {
     [12, 13]
   ]);
 });
+test('VectorSet#cancels a pending zoom when returning to the loaded viewport', async () => {
+  const getFeatures = vi.fn(async ({zoom}) => (zoom === 8 ? TABLE_A : TABLE_B));
+  const vectorSet = new VectorSet({
+    vectorSource: {...TEST_VECTOR_SOURCE, getFeatures} as any,
+    layers: ['roads'],
+    debounceTime: 5
+  });
+  const viewport = {...createViewport([0, 1, 2, 3]), zoom: 8} as any;
+  await vectorSet.updateViewport(viewport);
+  const away = vectorSet.updateViewport({...viewport, zoom: 8.5});
+  const back = vectorSet.updateViewport(viewport);
+  await Promise.all([away, back]);
+
+  expect(getFeatures).toHaveBeenCalledTimes(1);
+  expect(vectorSet.data).toBe(TABLE_A);
+});
+
+test('VectorSet#retries an aborted viewport and ignores its late result during debounce', async () => {
+  const started = createDeferredPromise<AbortSignal>();
+  const firstRequest = createDeferredPromise<typeof TABLE_B>();
+  const getFeatures = vi
+    .fn()
+    .mockResolvedValue(TABLE_A)
+    .mockImplementationOnce(({signal}) => {
+      started.resolvePromise(signal);
+      return firstRequest.promise;
+    });
+  const vectorSet = new VectorSet({
+    vectorSource: {...TEST_VECTOR_SOURCE, getFeatures} as any,
+    layers: ['roads'],
+    debounceTime: 5
+  });
+  const viewport = createViewport([0, 1, 2, 3]) as any;
+  const first = vectorSet.updateViewport(viewport);
+  const signal = await started.promise;
+  const away = vectorSet.updateViewport(createViewport([10, 11, 12, 13]) as any);
+  const back = vectorSet.updateViewport(viewport);
+  expect(signal.aborted).toBe(true);
+  firstRequest.resolvePromise(TABLE_B);
+  await first;
+  expect(vectorSet.data).toBeNull();
+
+  await Promise.all([away, back]);
+  expect(getFeatures).toHaveBeenCalledTimes(2);
+  expect(getFeatures).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      boundingBox: [
+        [0, 1],
+        [2, 3]
+      ]
+    })
+  );
+  expect(vectorSet.data).toBe(TABLE_A);
+  expect(vectorSet.isLoading).toBe(false);
+});
+
 test('VectorSourceLayer#fetches for initial and changed viewports and renders GeoJsonLayer', async () => {
   const requestedParameters: any[] = [];
   const loadedTables: any[] = [];
