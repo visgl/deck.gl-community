@@ -7,6 +7,8 @@ import {
   NumberAccessorSchema,
   PositionAccessorSchema,
   ColorSchema,
+  BaseLayerPropsSchema,
+  DeckGLPositionSchema,
   CompositeLayerPropsSchema,
   ConstantSchema,
   FunctionSchema,
@@ -345,6 +347,21 @@ export const SplatLayerPropsSchema = CompositeLayerPropsSchema.extend({
 /** JSON representation of SplatLayer with host-owned source buffers. */
 export const SplatLayerSchema = defineLayer('SplatLayer', SplatLayerPropsSchema);
 
+/** JSON representation of an explicit WebGL2 capture with a host-owned source. */
+export const SplatCaptureLayerSchema = defineLayer(
+  'SplatCaptureLayer',
+  BaseLayerPropsSchema.extend({
+    source: ConstantSchema,
+    anchor: DeckGLPositionSchema.optional(),
+    transform: z.array(z.number()).length(12).optional(),
+    tint: ColorSchema.optional(),
+    maxSplats: z.number().nonnegative().optional(),
+    kernelVariance: z.number().nonnegative().optional(),
+    alphaCutoff: z.number().min(0).max(1).optional(),
+    support: z.number().positive().optional()
+  })
+);
+
 /** JSON representation of TileSourceLayer. */
 export const TileSourceLayerSchema = defineLayer('TileSourceLayer', TileSourceLayerPropsSchema);
 /** JSON representation of SharedTile2DLayer. */
@@ -393,5 +410,6 @@ export const CommunityGeoLayerSchemas = {
   BasemapLayer: BasemapLayerSchema,
   DataDrivenTile3DLayer: DataDrivenTile3DLayerSchema,
   TreeLayer: TreeLayerSchema,
-  SplatLayer: SplatLayerSchema
+  SplatLayer: SplatLayerSchema,
+  SplatCaptureLayer: SplatCaptureLayerSchema
 };
