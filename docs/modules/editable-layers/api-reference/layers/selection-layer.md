@@ -112,8 +112,11 @@ Edit guides are excluded using the picking info's `isGuide` marker. Application 
 properties, including `guideType`, do not exclude features from selection.
 
 Both selection modes use deck.gl's WebGL GPU picking. Polygon selection masks pixels outside
-the drawn lasso, including for wide, diagonal, and concave lassos. Objects are selected when visible rendered
-pixels intersect the selection; overlapping objects hidden behind another object are not included.
+the drawn lasso, including for wide, diagonal, and concave lassos. Objects are selected when their
+rendered pixels intersect the selection, including objects drawn under other objects: each picking
+pass disables the objects found so far and picks again, up to [`pickingDepth`](#pickingdepth-number-optional)
+passes. Objects under a composite layer's objects (e.g. `GeoJsonLayer`) are found with
+`@deck.gl/core` 10.0.0-rc.1 or later, which returns the picking color from `pickObjects`.
 The layer does not scan target data or require a `getPosition` accessor. To select by position
 instead, test your data against `selection.geometry`.
 
@@ -121,4 +124,16 @@ instead, test your data against `selection.geometry`.
 
 Array of pickable layer IDs to search, including their sublayers. Place the `SelectionLayer`
 after its target layers in the deck layer list so its picking mask covers those layers.
-Layers must have `pickable: true`; hidden or fully occluded objects are not selected.
+Layers must have `pickable: true`; hidden objects are not selected.
+
+#### `pickingDepth` (Number, optional)
+
+- Default: `100`
+
+Maximum number of picking passes. Each pass finds the objects under those already found, so
+selecting a stack of N objects drawn at the same pixels takes N passes. Set to `1` to select only
+the objects with a visible pixel inside the selection.
+
+deck.gl can hide at most 10 objects at a time in a layer without a picking color buffer, such as
+`ScatterplotLayer` in deck.gl 10, so objects under more than 10 selected objects of such a layer
+may be missed.

@@ -3,6 +3,7 @@
 // Copyright (c) vis.gl contributors
 
 import {WebMercatorViewport} from '@deck.gl/core';
+import type {PickingInfo} from '@deck.gl/core';
 import {expect, test, vi} from 'vitest';
 import {SelectionLayer} from '../../src/editable-layers/selection-layer';
 
@@ -16,13 +17,17 @@ const COORDINATES = [
   ]
 ];
 
-function makeSelectionLayer(selectionType = 'polygon') {
+// A composite layer's picks carry the feature's index, not the index that drew it.
+const TILED_LAYER = {id: 'points', isComposite: true};
+
+function makeSelectionLayer(selectionType = 'polygon', props = {}) {
   const onSelect = vi.fn();
   const layer = new SelectionLayer({
     id: 'selection',
     selectionType,
     layerIds: ['points'],
-    onSelect
+    onSelect,
+    ...props
   });
   layer.state = {selectionMask: [], isSelecting: false};
   layer.setState = vi.fn(update => Object.assign(layer.state, update));
@@ -41,7 +46,7 @@ function makeSelectionLayer(selectionType = 'polygon') {
 
 test('polygon picking initializes a blocker covering the entire screen rectangle before GPU picking', () => {
   const {layer, onSelect, pickObjects, updateLayers} = makeSelectionLayer();
-  const info = {object: {name: 'selected'}, layer: {id: 'points'}, index: 3, picked: true};
+  const info = {object: {name: 'selected'}, layer: TILED_LAYER, index: 3, picked: true};
   pickObjects.mockImplementation(() => {
     expect(updateLayers).toHaveBeenCalledOnce();
     expect(layer.state.selectionMask[0]).toEqual([
@@ -191,7 +196,7 @@ test('rectangle selection retains deck.gl GPU picking', () => {
 test('rectangle selection deduplicates picked objects without conflating same-index tile features', () => {
   const {layer, onSelect, pickObjects} = makeSelectionLayer();
   const feature = {
-    layer: {id: 'points'},
+    layer: TILED_LAYER,
     index: 0,
     object: {type: 'Feature', properties: {guideType: 'editHandle'}}
   };
@@ -223,7 +228,7 @@ test('rectangle selection deduplicates picked objects without conflating same-in
 test('polygon selection deduplicates picked objects without conflating same-index tile features', () => {
   const {layer, onSelect, pickObjects, updateLayers} = makeSelectionLayer();
   const feature = {
-    layer: {id: 'points'},
+    layer: TILED_LAYER,
     index: 0,
     object: {type: 'Feature', properties: {guideType: 'editHandle'}}
   };
@@ -276,4 +281,118 @@ test('selection forwards the application interaction override to its editable su
   layer.state = {selectionMask: [], isSelecting: false};
   const editable = layer.renderLayers()[0];
   expect(editable.props.autoPreventMapInteractions).toBe(false);
+});
+
+/**
+ * A stack of objects drawn at the same pixels, top first, like the picking buffer:
+ * pickObjects returns the topmost object that is not disabled.
+ */
+function makeStack(stack: number[], {composite = false, withColor = false} = {}) {
+  const disabled = new Set<number>();
+  const drawingLayer = {
+    id: 'points-sublayer',
+    isComposite: false,
+    disablePickingIndex: vi.fn((index: number) => disabled.add(index)),
+    restorePickingColors: vi.fn(() => disabled.clear()),
+    decodePickingColor: (color: Uint8Array) => color[0] - 1
+  };
+  // As in deck.gl, sourceLayer is the picked layer's sublayer, and null for a primitive layer.
+  const layer = composite ? {id: 'points', isComposite: true} : drawingLayer;
+  const sourceLayer = composite ? drawingLayer : null;
+  const pick = (): PickingInfo[] => {
+    const index = stack.find(i => !disabled.has(i));
+    if (index === undefined) return [];
+    const info = [
+      {
+        layer,
+        sourceLayer,
+        // A composite layer reports its own index, e.g. GeoJsonLayer's feature index.
+        index: composite ? index + 10 : index,
+        color: withColor ? new Uint8Array([index + 1, 0, 0, 1]) : undefined,
+        object: {id: index},
+        picked: true
+      }
+    ];
+    return info as unknown as PickingInfo[];
+  };
+  return {sourceLayer: drawingLayer, disabled, pick};
+}
+
+test.each([
+  'rectangle',
+  'polygon'
+])('%s selection returns objects covered by other objects', selectionType => {
+  const {layer, onSelect, pickObjects} = makeSelectionLayer(selectionType);
+  const {sourceLayer, disabled, pick} = makeStack([2, 0, 1]);
+  // Only the polygon selection picks its own blocker, which must never be disabled.
+  const blockerInfos = selectionType === 'polygon' ? [{layer, index: 0}] : [];
+  pickObjects.mockImplementation(() => [...pick(), ...(blockerInfos as unknown as PickingInfo[])]);
+
+  if (selectionType === 'rectangle') layer._selectRectangleObjects(COORDINATES);
+  else layer._selectPolygonObjects(COORDINATES);
+
+  const {pickingInfos} = onSelect.mock.calls[0][0];
+  expect(pickingInfos.map(info => info.index)).toEqual([2, 0, 1]);
+  // One pass per stacked object, and a last one that finds nothing new.
+  expect(pickObjects).toHaveBeenCalledTimes(4);
+  expect(sourceLayer.disablePickingIndex.mock.calls).toEqual([[2], [0], [1]]);
+  expect(sourceLayer.restorePickingColors).toHaveBeenCalledOnce();
+  expect(disabled.size).toBe(0);
+});
+
+test('selection disables composite layer objects by their picking color', () => {
+  const {layer, onSelect, pickObjects} = makeSelectionLayer('rectangle');
+  const {sourceLayer, pick} = makeStack([1, 0], {composite: true, withColor: true});
+  pickObjects.mockImplementation(pick);
+
+  layer._selectRectangleObjects(COORDINATES);
+
+  expect(onSelect.mock.calls[0][0].pickingInfos.map(info => info.index)).toEqual([11, 10]);
+  expect(sourceLayer.disablePickingIndex.mock.calls).toEqual([[1], [0]]);
+});
+
+test('selection keeps visible composite layer objects when the picking color is missing', () => {
+  const {layer, onSelect, pickObjects} = makeSelectionLayer('rectangle');
+  const {sourceLayer, pick} = makeStack([1, 0], {composite: true});
+  pickObjects.mockImplementation(pick);
+
+  layer._selectRectangleObjects(COORDINATES);
+
+  // The index is the composite layer's, so it cannot be disabled to look underneath.
+  expect(onSelect.mock.calls[0][0].pickingInfos.map(info => info.index)).toEqual([11]);
+  expect(pickObjects).toHaveBeenCalledOnce();
+  expect(sourceLayer.disablePickingIndex).not.toHaveBeenCalled();
+});
+
+test('pickingDepth limits the number of picking passes', () => {
+  for (const [pickingDepth, expected] of [
+    [1, [2]],
+    [2, [2, 0]],
+    [0, [2]]
+  ] as const) {
+    const {layer, onSelect, pickObjects} = makeSelectionLayer('rectangle', {pickingDepth});
+    const {sourceLayer, pick} = makeStack([2, 0, 1]);
+    pickObjects.mockImplementation(pick);
+
+    layer._selectRectangleObjects(COORDINATES);
+
+    expect(onSelect.mock.calls[0][0].pickingInfos.map(info => info.index)).toEqual(expected);
+    expect(pickObjects).toHaveBeenCalledTimes(expected.length);
+    // The last pass does not disable what it found.
+    expect(sourceLayer.disablePickingIndex).toHaveBeenCalledTimes(expected.length - 1);
+  }
+});
+
+test('polygon selection restores picking colors if a later picking pass throws', () => {
+  const {layer, onSelect, pickObjects} = makeSelectionLayer();
+  const {sourceLayer, disabled, pick} = makeStack([1, 0]);
+  pickObjects.mockImplementationOnce(pick).mockImplementationOnce(() => {
+    throw new Error('picking failed');
+  });
+
+  expect(() => layer._selectPolygonObjects(COORDINATES)).toThrow('picking failed');
+  expect(sourceLayer.restorePickingColors).toHaveBeenCalledOnce();
+  expect(disabled.size).toBe(0);
+  expect(layer.state.isSelecting).toBe(false);
+  expect(onSelect).not.toHaveBeenCalled();
 });

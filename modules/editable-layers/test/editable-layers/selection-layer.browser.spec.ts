@@ -355,3 +355,75 @@ test('completing DrawPolygonMode emits the GPU selection through onEdit', async 
     }
   );
 }, 15000);
+
+test.each([
+  'rectangle',
+  'polygon'
+])('%s selection returns points drawn under other points', async selectionType => {
+  // a and b draw at the same pixels, so b covers a; c is elsewhere inside the selection.
+  const data = [
+    {id: 'a', position: [0, 0.5]},
+    {id: 'b', position: [0, 0.5]},
+    {id: 'c', position: [-1, -1]}
+  ];
+  await withTarget(
+    new ScatterplotLayer({
+      id: 'points',
+      data,
+      getPosition: d => d.position,
+      getRadius: 6,
+      radiusUnits: 'pixels',
+      pickable: true
+    }),
+    ({selection, onSelect, deck}) => {
+      const visible = () =>
+        deck
+          .pickObjects({x: 0, y: 0, width: 600, height: 600, layerIds: ['points']})
+          .map(info => info.object.id)
+          .sort();
+      expect(visible()).toEqual(['b', 'c']);
+      const coordinates = [
+        [
+          [-2, -2],
+          [2, -2],
+          [2, 2],
+          [-2, 2],
+          [-2, -2]
+        ]
+      ];
+      if (selectionType === 'rectangle') selection._selectRectangleObjects(coordinates);
+      else selection._selectPolygonObjects(coordinates);
+      const {pickingInfos} = onSelect.mock.calls[0][0];
+      expect(pickingInfos.map(info => info.object.id).sort()).toEqual(['a', 'b', 'c']);
+      expect(pickingInfos.every(info => info.picked)).toBe(true);
+      // Picking is restored for later picks.
+      expect(visible()).toEqual(['b', 'c']);
+    }
+  );
+}, 15000);
+
+test('lasso does not select covered points outside its edges', async () => {
+  const data = [
+    {id: 'inside-bottom', position: [0, 0.5]},
+    {id: 'inside-top', position: [0, 0.5]},
+    {id: 'outside-bottom', position: [5, -5]},
+    {id: 'outside-top', position: [5, -5]}
+  ];
+  await withTarget(
+    new ScatterplotLayer({
+      id: 'points',
+      data,
+      getPosition: d => d.position,
+      getRadius: 6,
+      radiusUnits: 'pixels',
+      pickable: true
+    }),
+    ({selection, onSelect}) => {
+      selection._selectPolygonObjects(DIAGONAL_LASSO);
+      expect(onSelect.mock.calls[0][0].pickingInfos.map(info => info.object.id).sort()).toEqual([
+        'inside-bottom',
+        'inside-top'
+      ]);
+    }
+  );
+}, 15000);
