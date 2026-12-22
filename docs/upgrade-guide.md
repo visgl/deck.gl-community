@@ -31,7 +31,8 @@ that affect `@deck.gl-community` code:
   and trees receive them. On WebGL2 trees tint toward the effect's `shadowColor`, like deck.gl's
   own layers; on WebGPU they lose direct light by the alpha of `shadowColor`.
   Tree shadows no longer use their own soft-edged filter or blend between map sizes. A
-  transparent layer no longer catches shadows, because deck.gl 10 keeps the receiver's alpha.
+  transparent layer no longer catches shadows, because deck.gl 10 keeps the receiver's alpha
+  ([visgl/deck.gl#11826](https://github.com/visgl/deck.gl/issues/11826)).
 - deck.gl now creates a WebGPU device when the browser supports one. Editable layers pick
   synchronously, which needs WebGL, so pass `deviceProps: {type: 'webgl'}` to a `Deck` or
   `DeckGL` that draws them. On WebGPU, `DeckPanel` canvases are opaque in this release, so
