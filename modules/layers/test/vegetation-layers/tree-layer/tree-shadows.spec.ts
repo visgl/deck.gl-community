@@ -20,6 +20,8 @@ import {TreePhotorealCropLayer} from '../../../src/vegetation-layers/tree-layer/
 import {TreePhotorealLeafLayer} from '../../../src/vegetation-layers/tree-layer/tree-photoreal-leaf-layer';
 import {TreePhotorealWoodLayer} from '../../../src/vegetation-layers/tree-layer/tree-photoreal-wood-layer';
 import {mountTreeScene} from './tree-layer-test-utils';
+import {getTreeCropShaders} from '../../../src/vegetation-layers/tree-layer/tree-photoreal-shaders';
+import {isShadowCasterPass} from '../../../src/utils/shadow-pass';
 
 const GLSL_PLATFORM = {
   type: 'webgl',
@@ -132,5 +134,30 @@ describe('SplatPrimitiveLayer shadow pass', () => {
     expect(fs).toMatch(
       /if \(alpha <= splatShadowThreshold\) discard;\n {4}fragColor = vec4\(0\.0\);/
     );
+  });
+});
+
+describe('shadow caster pass detection', () => {
+  it('recognizes deck.gl 10 and deprecated-module caster passes', () => {
+    expect(isShadowCasterPass({deckShadowMap: {caster: 1}})).toBe(true);
+    expect(isShadowCasterPass({shadow: {drawToShadowMap: true}})).toBe(true);
+    expect(isShadowCasterPass({deckShadowMap: {caster: 0}, shadow: {drawToShadowMap: false}})).toBe(
+      false
+    );
+    expect(isShadowCasterPass(undefined)).toBe(false);
+  });
+
+  it('lets every crop cast under deck.gl 10, whatever its size or ground contact', () => {
+    const {vs} = getTreeCropShaders('fruit', 1);
+    expect(vs).toMatch(
+      /#if defined\(MODULE_DECKSHADOWMAP\)\n#define TREE_SHADOW_PASS \(deckShadowMap\.caster != 0\)/
+    );
+    // The size limits of each mesh level apply to the camera, not to the light.
+    expect(vs).toMatch(
+      /bool treeCropInLevel\(vec3 point\) \{[\s\S]{0,120}if \(TREE_SHADOW_PASS\) return true;/
+    );
+    // A contact patch is the crop's own soft ground shadow, and casts nothing.
+    expect(vs).toMatch(/picking\.isActive > 0\.5\) return;\n {4}if \(TREE_SHADOW_PASS\) return;/);
+    expect(vs).not.toMatch(/if \(shadow\.drawShadowMap\) return true;/);
   });
 });

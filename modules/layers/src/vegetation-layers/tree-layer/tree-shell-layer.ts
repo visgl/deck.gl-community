@@ -114,10 +114,7 @@ void main() {
   DECKGL_FILTER_COLOR(filtered, geometry);
   vec3 color = filtered.rgb;
   if (treeCanopyColorAuthored < 0.5) color = mix(color * vec3(1.0, 0.68, 0.32), color, tree.health);
-  bool colorPass = true;
-#if defined(MODULE_SHADOW) && !defined(MODULE_DECKSHADOWMAP)
-  colorPass = !shadow.drawShadowMap;
-#endif
+  bool colorPass = !(TREE_SHADOW_PASS);
   if (treeCanopyColorAuthored < 0.5 && colorPass && lighting.enabled != 0 && !material.unlit) {
     // A shell represents many blade orientations. Average reflected and transmitted
     // leaf light in the vertex stage so distant crowns keep the same palette.
@@ -185,9 +182,7 @@ void main() {
 #endif
   if (pores >= vTint.a * mix(0.72, 1.33, grain)) discard;
 #ifdef TREE_SHELL_TRANSITION
-#if defined(MODULE_SHADOW) && !defined(MODULE_DECKSHADOWMAP)
-  if (!shadow.drawShadowMap)
-#endif
+  if (!(TREE_SHADOW_PASS))
   {
     if (vShellRetention > 0.0 && !treeShellCoversPixel(gl_FragCoord.xy, vShellRetention)) discard;
   }
