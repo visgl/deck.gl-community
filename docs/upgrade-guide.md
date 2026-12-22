@@ -33,7 +33,9 @@ that affect `@deck.gl-community` code:
 - deck.gl now creates a WebGPU device when the browser supports one. Editable layers pick
   synchronously, which needs WebGL, so pass `deviceProps: {type: 'webgl'}` to a `Deck` or
   `DeckGL` that draws them. On WebGPU, `DeckPanel` canvases are opaque in this release, so
-  pass the same option where the page should show through a panel.
+  pass the same option where the page should show through a panel. The Leaflet
+  `DeckOverlay` defaults to WebGL for its synchronous pick methods; pass `deviceProps` to
+  choose another device.
 - deck.gl removes `@deck.gl/react/legacy`. `DeckGL` from `@deck.gl/react` is now a React
   renderer whose children are deck.gl elements; see the deck.gl upgrade guide. Some React
   snippets in these docs still show the classic wrapper.
