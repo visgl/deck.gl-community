@@ -52,9 +52,6 @@ export function mountFlameTrailExample(
   });
   const deck = new Deck<OrbitView>({
     device: options.device,
-    // Without a device, deck.gl would pick WebGPU where available, but the scene above was chosen
-    // for WebGL.
-    ...(!options.device && {deviceProps: {type: 'webgl'}}),
     parent: root,
     views: new OrbitView({id: 'fire', orbitAxis: 'Z', orthographic: true}),
     initialViewState: viewState,
@@ -63,7 +60,9 @@ export function mountFlameTrailExample(
     _pickable: false,
     widgets: [...(options.widgets ?? []), controls],
     useDevicePixels: Math.min(window.devicePixelRatio, 2),
-    deviceProps: {webgl: {antialias: true}},
+    // Without a device, deck.gl would pick WebGPU where available, but the scene above was chosen
+    // for WebGL.
+    deviceProps: {...(!options.device && {type: 'webgl'}), webgl: {antialias: true}},
     onViewStateChange: params => {
       viewState = params.viewState as OrbitViewState;
       return options.onViewStateChange?.(params);
