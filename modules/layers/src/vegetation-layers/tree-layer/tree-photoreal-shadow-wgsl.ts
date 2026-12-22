@@ -12,8 +12,6 @@ fn treeIsShadowPass() -> bool { return false; }
 fn treeShadowPosition(clip: vec4<f32>, position: vec4<f32>) -> vec4<f32> { return clip; }
 fn treeShadowDepth(depth: f32) -> vec4<f32> { return vec4<f32>(0.0); }
 fn treeShadowDirect(light: i32, position: vec3<f32>, normal: vec3<f32>) -> f32 { return 1.0; }
-fn treeShadowReceive(position: vec3<f32>, normal: vec3<f32>) {}
-fn treeShadowTint(display: vec3<f32>) -> vec3<f32> { return display; }
 `
 } satisfies ShaderModule;
 
@@ -22,8 +20,9 @@ const DECK_SHADOW_MODULES = new WeakMap<ShaderModule, ShaderModule>();
 /**
  * The same entry points for deck.gl 10's `LightingEffect` shadows, through the `deckShadowMap`
  * module its shader plugin adds. Tree WGSL has no `DECKGL_FILTER_*` hooks for the plugin, so this
- * does what the plugin does there: casters draw through `deckShadowMap.matrix`, and receivers
- * average luma.gl's directional shadow factors and tint toward `deckShadowMap.color`.
+ * does what the plugin does there: casters draw through `deckShadowMap.matrix`. Receivers shadow
+ * each directional light's direct term by luma.gl's shadow factor for it, as the deprecated
+ * module's seam did, scaled by the alpha of `deckShadowMap.color`.
  * @param deckShadowMap The module of the `deckShadowMap` plugin in the layer's shaders.
  */
 export function getTreeDeckShadowWgsl(deckShadowMap: ShaderModule): ShaderModule {
@@ -33,9 +32,6 @@ export function getTreeDeckShadowWgsl(deckShadowMap: ShaderModule): ShaderModule
     name: 'treeDeckShadow',
     dependencies: [deckShadowMap],
     source: /* wgsl */ `
-// How far this fragment tints toward the shadow color, as deck.gl's own receivers do.
-var<private> treeShadowOcclusion: f32 = 0.0;
-
 fn treeIsShadowPass() -> bool { return deckShadowMap.caster != 0; }
 
 // A common-space position in the shadow maps' frame: metres around deckShadowMap.commonOrigin.
@@ -59,24 +55,15 @@ fn treeShadowPosition(clip: vec4<f32>, position: vec4<f32>) -> vec4<f32> {
 // The shadow maps store depth only.
 fn treeShadowDepth(depth: f32) -> vec4<f32> { return vec4<f32>(0.0); }
 
-// Direct light is not shadowed on its own: treeShadowTint darkens the shaded color.
-fn treeShadowDirect(light: i32, position: vec3<f32>, normal: vec3<f32>) -> f32 { return 1.0; }
-
-fn treeShadowReceive(position: vec3<f32>, normal: vec3<f32>) {
-  treeShadowOcclusion = 0.0;
+// Shadow slot i belongs to the i-th casting light. Like the deprecated seam, this assumes casting
+// lights come before other directional lights, as with a single sun.
+fn treeShadowDirect(light: i32, position: vec3<f32>, normal: vec3<f32>) -> f32 {
   let metres = treeShadowMetres(vec4<f32>(position, 1.0));
-  if (treeIsShadowPass() || metres.w <= 0.0 || shadow.directionalLightCount <= 0) { return; }
+  if (treeIsShadowPass() || metres.w <= 0.0 || light >= shadow.directionalLightCount) { return 1.0; }
   let viewDepth = -(deckShadowMap.viewMatrix * metres).z;
   let surface = select(vec3<f32>(0.0, 0.0, 1.0), normal, dot(normal, normal) > 0.0);
-  var occlusion = 0.0;
-  for (var slot = 0; slot < shadow.directionalLightCount; slot++) {
-    occlusion += 1.0 - shadow_getDirectionalLightFactor(slot, metres.xyz, surface, viewDepth);
-  }
-  treeShadowOcclusion = occlusion / f32(shadow.directionalLightCount);
-}
-
-fn treeShadowTint(display: vec3<f32>) -> vec3<f32> {
-  return mix(display, deckShadowMap.color.rgb, treeShadowOcclusion * deckShadowMap.color.a);
+  let factor = shadow_getDirectionalLightFactor(light, metres.xyz, surface, viewDepth);
+  return 1.0 - (1.0 - factor) * deckShadowMap.color.a;
 }
 `
   };
@@ -202,8 +189,6 @@ fn treeShadowDirect(light: i32, position: vec3<f32>, normal: vec3<f32>) -> f32 {
 }
 
 // This module shadows direct light in treeShadowDirect instead.
-fn treeShadowReceive(position: vec3<f32>, normal: vec3<f32>) {}
-fn treeShadowTint(display: vec3<f32>) -> vec3<f32> { return display; }
 `
   };
   SHADOW_MODULES.set(module, replacement);

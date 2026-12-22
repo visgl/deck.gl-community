@@ -28,7 +28,8 @@ that affect `@deck.gl-community` code:
 - Use `castShadows` on `DirectionalLight` instead of `_shadow`.
 - `LightingEffect` now renders shadows with deck.gl's cascaded shadow maps (`deckShadowMap`)
   instead of the deprecated `shadow` module. `TreeLayer` and `SplatLayer` cast into these maps,
-  and trees receive them as a tint toward the effect's `shadowColor`, like deck.gl's own layers.
+  and trees receive them. On WebGL2 trees tint toward the effect's `shadowColor`, like deck.gl's
+  own layers; on WebGPU they lose direct light by the alpha of `shadowColor`.
   Tree shadows no longer use their own soft-edged filter or blend between map sizes. A
   transparent layer no longer catches shadows, because deck.gl 10 keeps the receiver's alpha.
 - deck.gl now creates a WebGPU device when the browser supports one. Editable layers pick
