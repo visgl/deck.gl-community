@@ -695,7 +695,7 @@ describe('playground runtime resolver', () => {
   });
 
   test('constructs all five core views and custom registered layers', () => {
-    const names = ['MapView', '_GlobeView', 'OrbitView', 'OrthographicView', 'FirstPersonView'];
+    const names = ['MapView', 'GlobeView', 'OrbitView', 'OrthographicView', 'FirstPersonView'];
     const result = resolver.resolve({views: names.map(name => ({'@@type': name}))}, {});
     expect((result.props.views as any[]).map(view => view.constructor.name)).toEqual([
       'MapView',
@@ -705,6 +705,9 @@ describe('playground runtime resolver', () => {
       'FirstPersonView'
     ]);
     expect((result.props.views as any[])[0]).toBeInstanceOf(MapView);
+    // The deck.gl 9 name still resolves.
+    const legacyGlobe = resolver.resolve({views: [{'@@type': '_GlobeView'}]}, {});
+    expect((legacyGlobe.props.views as any[])[0].constructor.name).toBe('GlobeView');
     const custom = createPlaygroundResolver({
       layers: {
         CustomLayer: {

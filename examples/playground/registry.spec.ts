@@ -141,6 +141,7 @@ test('editor schema discriminators cover exactly the registered layer and view n
     [
       ...Object.keys(registry.layers),
       'MapView',
+      'GlobeView',
       '_GlobeView',
       'OrbitView',
       'OrthographicView',

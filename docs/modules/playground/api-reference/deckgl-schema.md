@@ -105,8 +105,9 @@ Inside a view, `viewState` can be a state ID or a partial state override. At doc
 validated against the concrete state union; matching IDs to views remains the host's responsibility.
 The document schema covers the playground configuration fields, not every option in `DeckProps`.
 
-Experimental `@@type` values match upstream export names: `_GlobeView`, `_WMSLayer`,
-`_MultiIconLayer`, and `_TextBackgroundLayer`. The lookup keys omit the underscore for convenience.
+Experimental `@@type` values match upstream export names: `_WMSLayer`, `_MultiIconLayer`, and
+`_TextBackgroundLayer`. The lookup keys omit the underscore for convenience. Globe views use
+`GlobeView`; the deck.gl 9 name `_GlobeView` is still accepted.
 
 ## Basemaps
 

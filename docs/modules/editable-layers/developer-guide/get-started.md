@@ -47,13 +47,13 @@ onEdit: ({updatedData, editType, editContext}) => {
 
 ```tsx
 import React, {useState} from 'react';
-import DeckGL from '@deck.gl/react/legacy';
+import {DeckGL, Html} from '@deck.gl/react';
 import {
   EditableGeoJsonLayer,
   DrawPolygonMode,
   ViewMode
 } from '@deck.gl-community/editable-layers';
-import StaticMap from 'react-map-gl/maplibre';
+import {Map} from 'react-map-gl/maplibre';
 
 const INITIAL_VIEW_STATE = {
   longitude: -122.43,
@@ -86,7 +86,9 @@ export function GeometryEditor() {
       layers={[layer]}
       getCursor={layer.getCursor.bind(layer)}
     >
-      <StaticMap mapStyle="https://tiles.openfreemap.org/styles/positron" />
+      <Html behind>
+        <Map mapStyle="https://tiles.openfreemap.org/styles/positron" />
+      </Html>
     </DeckGL>
   );
 }

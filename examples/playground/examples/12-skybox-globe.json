@@ -5,7 +5,7 @@
     "screencap": "https://raw.githubusercontent.com/visgl/deck.gl-community/master/website/static/images/examples/sky-layers/skybox-globe.png"
   },
   "views": {
-    "@@type": "_GlobeView",
+    "@@type": "GlobeView",
     "id": "globe"
   },
   "initialViewState": {

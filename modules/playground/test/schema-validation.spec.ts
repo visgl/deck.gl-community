@@ -220,6 +220,8 @@ test('validates accessors without accepting arbitrary JSON or executing expressi
 test('validates view constructors separately from view state', () => {
   const views = [
     {'@@type': 'MapView', repeat: true, viewState: {longitude: 2}},
+    {'@@type': 'GlobeView', resolution: 2, viewState: 'earth'},
+    // deck.gl 9 name, still accepted
     {'@@type': '_GlobeView', resolution: 2, viewState: 'earth'},
     {'@@type': 'OrbitView', orbitAxis: 'Y', viewState: {target: [0, 0, 0]}},
     {'@@type': 'OrthographicView', flipY: false, viewState: {zoom: [1, 2]}},
