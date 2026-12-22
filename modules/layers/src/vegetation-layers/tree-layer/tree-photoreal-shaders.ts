@@ -3463,7 +3463,11 @@ ${
   DECKGL_FILTER_GL_POSITION(gl_Position, geometry);
 `
 }
-  if (TREE_SHADOW_PASS) return;
+#if defined(MODULE_SHADOW) && !defined(MODULE_DECKSHADOWMAP)
+  // The deprecated pass writes packed depth before the fragment reads any of these. deck.gl 10's
+  // caster pass runs the whole fragment shader, alpha tests included, so it needs them.
+  if (shadow.drawShadowMap) return;
+#endif
   ${shellTransition ? `vShellRetention = treeStateTexel(row, ${CROP_DROPPED}).z;` : ''}
   // Enough to clear the leaf's own caster, which is larger than it in a coarser shadow pass. Read by the pixel
   // a leaf compares against its own plane, and its caster lies in that plane.
