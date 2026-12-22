@@ -3,7 +3,15 @@
 // Copyright (c) vis.gl contributors
 
 import {WindEffect} from '@deck.gl-community/layers/wind-layers/wind-effect';
-import {AmbientLight, Deck, DirectionalLight, OrbitView, type OrbitViewState} from '@deck.gl/core';
+import {
+  AmbientLight,
+  Deck,
+  DirectionalLight,
+  LightingEffect,
+  OrbitView,
+  type OrbitViewState
+} from '@deck.gl/core';
+import {SolidPolygonLayer} from '@deck.gl/layers';
 import {webgpuAdapter} from '@luma.gl/core/webgpu';
 import {webgl2Adapter} from '@luma.gl/core/webgl';
 import {
@@ -13,8 +21,6 @@ import {
 } from '../../modules/layers/src/vegetation-layers/tree-layer/tree-layer';
 import {createFieldProfile} from './field-profile';
 import {SelectionPulseExtension} from '@deck.gl-community/layers/extensions';
-import {FieldLightingEffect} from './field-lighting';
-import {FieldGroundLayer} from './field-ground-layer';
 
 const params = new URLSearchParams(window.location.search);
 const interactive = document.getElementById('field-controls');
@@ -146,7 +152,8 @@ const lights = {
     castShadows: shadows
   })
 };
-const lighting = new FieldLightingEffect(lights);
+// deck.gl fits cascaded shadow maps to the camera.
+const lighting = new LightingEffect(lights);
 lighting.shadowColor = [0, 0, 0, 0.42];
 
 class FieldDeck extends Deck<OrbitView[]> {
@@ -182,7 +189,7 @@ const deck = new FieldDeck({
   ],
   layers: [
     ground
-      ? new FieldGroundLayer<[number, number, number][]>({
+      ? new SolidPolygonLayer<[number, number, number][]>({
           id: 'ground',
           coordinateSystem: 'cartesian',
           data: [
@@ -369,7 +376,6 @@ async function measure(
     opacity,
     windTime: params.has('windTime') ? Number(params.get('windTime')) : null,
     diagnostics,
-    shadowFit: lighting.shadowDiagnostics,
     draws: measuredDraws,
     frameMs,
     gpuMs: gpuMs.splice(0),

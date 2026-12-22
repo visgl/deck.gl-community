@@ -3,7 +3,13 @@
 // Copyright (c) vis.gl contributors
 
 import {WindEffect} from '@deck.gl-community/layers/wind-layers/wind-effect';
-import {LinearInterpolator, OrbitView, type Deck, type OrbitViewState} from '@deck.gl/core';
+import {
+  LinearInterpolator,
+  OrbitView,
+  type Deck,
+  type LightingEffect,
+  type OrbitViewState
+} from '@deck.gl/core';
 import type {
   TreeLayer,
   TreeSpec
@@ -15,7 +21,6 @@ import {
   orbitFieldCamera,
   type FieldOrbitCamera
 } from './field-camera';
-import type {FieldLightingEffect} from './field-lighting';
 
 type FieldDeck = Deck<OrbitView[]> & {
   readonly trees: TreeLayer<TreeSpec> | undefined;
@@ -38,7 +43,7 @@ export function mountFieldPlayground({
   getCamera
 }: {
   deck: FieldDeck;
-  lighting: FieldLightingEffect;
+  lighting: LightingEffect;
   trees: TreeSpec[];
   fovy: number;
   getCamera: (view: View, phase: number) => OrbitViewState;
@@ -134,7 +139,6 @@ export function mountFieldPlayground({
         const phase = Math.min((now - start) / 4000, 1);
         const next = normalize(getCamera('dive', phase));
         pivot = [next.target[0], next.target[1], 0];
-        lighting.setShadowAnchor(next.target);
         updateCamera(next);
         if (phase < 1) requestAnimationFrame(step);
       }
@@ -151,7 +155,6 @@ export function mountFieldPlayground({
     }
     pivot = name === 'macro' ? null : name === 'tree' ? groundPoint() : [0, 0, 0];
     pivotFollowsZoom = name !== 'tree';
-    lighting.setShadowAnchor(pose.target);
     updateCamera(pose);
   }
 
@@ -200,7 +203,6 @@ export function mountFieldPlayground({
           ];
           if (followsPan) pivotFollowsZoom = true;
         }
-        lighting.setShadowAnchor(next.target);
       }
       updateCamera(next);
     },
@@ -259,7 +261,6 @@ export function mountFieldPlayground({
       near += group.buckets[0].length;
       shadows += group.shadowBucket.length;
     }
-    const fit = lighting.shadowDiagnostics;
     const backend = deck.backend === 'webgpu' ? 'WebGPU' : 'WebGL2';
     status.textContent = `${numberFormat.format(data.length)} trees · ${backend} · ${fps.toFixed(0)} fps · LOD bias 0`;
     element('field-p95').textContent = `${p95.toFixed(1)} ms`;
@@ -267,6 +268,5 @@ export function mountFieldPlayground({
     element('field-transition-count').textContent = numberFormat.format(transition);
     element('field-near-count').textContent = numberFormat.format(near);
     element('field-shadow-count').textContent = numberFormat.format(shadows);
-    element('field-texel').textContent = fit ? `${(fit.texelMetres * 100).toFixed(1)} cm` : '—';
   };
 }

@@ -1,7 +1,7 @@
 // deck.gl-community
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
-import {getShaderAssembler, picking, project32, shadow} from '@deck.gl/core';
+import {getShaderAssembler, picking, project32} from '@deck.gl/core';
 import {
   phongMaterial,
   type ShaderModule,
@@ -28,6 +28,22 @@ const GLSL_PLATFORM = {
   gpu: 'test-webgl',
   features: new Set<string>()
 } as const;
+
+// deck.gl 10 does not export its `deckShadowMap` plugin module, and LightingEffect builds it only
+// on a GPU device. This stand-in declares the uniforms the splat shader reads, under the same name,
+// so the assembler defines MODULE_DECKSHADOWMAP as it does for the real plugin.
+const DECK_SHADOW_MAP_UNIFORMS = /* glsl */ `
+layout(std140) uniform deckShadowMapUniforms {
+  mat4 matrix;
+  int caster;
+  float unitsPerMeter;
+} deckShadowMap;
+`;
+const deckShadowMapStandIn: ShaderModule = {
+  name: 'deckShadowMap',
+  vs: DECK_SHADOW_MAP_UNIFORMS,
+  fs: DECK_SHADOW_MAP_UNIFORMS
+};
 
 function assembleGLSL(vs: string, fs: string, modules: ShaderModule[]) {
   const assembler = getShaderAssembler('glsl') as GLSLShaderAssembler;
@@ -82,7 +98,7 @@ describe('SplatPrimitiveLayer shadow pass', () => {
   const shadowPass = {
     picking: {isActive: false},
     project: {viewport: {id: 'map'}},
-    shadow: {drawToShadowMap: true}
+    deckShadowMap: {caster: 1}
   };
 
   it('draws its Gaussians into the WebGL2 shadow map with the ordinary model', () => {
@@ -92,8 +108,6 @@ describe('SplatPrimitiveLayer shadow pass', () => {
     expect(model.draw).toHaveBeenCalledWith(renderPass, modelDrawOptions);
     expect(model.setInstanceCount).toHaveBeenCalledWith(3);
     expect(model.shaderInputs.setProps.mock.lastCall![0].splat.mode).toBe(0);
-    // deck.gl's per-layer depth offset would pull later layers' shadow depth toward the light.
-    expect(layer.context.device.setParametersWebGL).toHaveBeenCalledWith({polygonOffset: [0, 0]});
   });
 
   it('skips the shadow pass on WebGPU', () => {
@@ -102,15 +116,21 @@ describe('SplatPrimitiveLayer shadow pass', () => {
     expect(model.draw).not.toHaveBeenCalled();
   });
 
-  it('projects and alpha-tests Gaussians in light space with the shadow module', () => {
-    const modules = [project32, picking as ShaderModule, phongMaterial, splatUniforms, shadow];
+  it('projects and alpha-tests Gaussians in light space with deck.gl 10 shadow maps', () => {
+    const modules = [
+      project32,
+      picking as ShaderModule,
+      phongMaterial,
+      splatUniforms,
+      deckShadowMapStandIn
+    ];
     const {vs, fs} = assembleGLSL(SPLAT_VERTEX, SPLAT_FRAGMENT, modules);
     // The footprint uses the light's matrix and is expanded after deck's position filter.
     expect(vs).toMatch(
-      /rowX = vec3\(light\[0\]\.x, light\[1\]\.x, light\[2\]\.x\) \* viewportSize\.x \* 0\.5;[\s\S]*DECKGL_FILTER_GL_POSITION\(gl_Position, geometry\);\n#if defined\(MODULE_SHADOW\) && !defined\(MODULE_DECKSHADOWMAP\)\n {2}\/\/[^\n]*\n {2}if \(shadow\.drawShadowMap\) \{\n {4}gl_Position\.xy \+= offset/
+      /mat4 light = deckShadowMap\.matrix;[\s\S]*rowX = vec3\(light\[0\]\.x, light\[1\]\.x, light\[2\]\.x\) \* metresPerUnit[\s\S]*DECKGL_FILTER_GL_POSITION\(gl_Position, geometry\);[\s\S]*if \(deckShadowMap\.caster != 0\) \{\n {4}gl_Position\.xy \+= offset/
     );
     expect(fs).toMatch(
-      /if \(alpha <= splatShadowThreshold\) discard;\n {4}fragColor = shadow_filterShadowColor/
+      /if \(alpha <= splatShadowThreshold\) discard;\n {4}fragColor = vec4\(0\.0\);/
     );
   });
 });

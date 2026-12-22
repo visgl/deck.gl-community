@@ -15,9 +15,12 @@ import {Buffer, type Device, type Texture} from '@luma.gl/core';
 import {GPUGeometry, Model} from '@luma.gl/engine';
 import type {PhongMaterialProps, ShaderModule, ShaderPlugin} from '@luma.gl/shaders';
 import {INSTANCE_COLOR_PLUGIN} from '../../extensions/selection-pulse-extension/selection-pulse-shaders';
-import {prepareShadowDraw} from '../../splat-layers/splat-layer/splat-shadow';
 import type {TreeType} from './tree-layer';
-import {getTreeShadowWgsl, treeUnshadowedWgsl} from './tree-photoreal-shadow-wgsl';
+import {
+  getTreeDeckShadowWgsl,
+  getTreeShadowWgsl,
+  treeUnshadowedWgsl
+} from './tree-photoreal-shadow-wgsl';
 import {
   isMatureLeafRejected,
   TREE_TEMPLATE_TEXTURE_WIDTH,
@@ -29,6 +32,7 @@ import {
   TREE_BARK_STYLES,
   type TreePhotorealUniforms
 } from './tree-photoreal-shaders';
+import {isShadowCasterPass} from '../../utils/shadow-pass';
 
 /** GPU resources of one template, shared by all sub-layers and layers that use it on a device. */
 export type TreeTemplateResources = {
@@ -486,12 +490,19 @@ export abstract class TreePhotorealPrimitiveLayer<DataT = unknown> extends Layer
   getShaders(shaders: unknown): any {
     const merged = super.getShaders(shaders) as {modules: ShaderModule[]; plugins: ShaderPlugin[]};
     if (this.context.device.type === 'webgpu') {
+      // deck.gl 10's LightingEffect adds the `deckShadowMap` plugin; a custom effect may add
+      // deck.gl's deprecated `shadow` module instead.
+      const deckShadowMap = merged.plugins.find(plugin => plugin.name === 'deckShadowMap')?.module;
       const shadow =
         merged.plugins.find(plugin => plugin.name === 'shadow')?.module ??
         merged.modules.find(module => module.name === 'shadow');
       const modules = [
         ...merged.modules.filter(module => module.name !== 'shadow'),
-        shadow && this.readsShadowMaps() ? getTreeShadowWgsl(shadow) : treeUnshadowedWgsl
+        deckShadowMap
+          ? getTreeDeckShadowWgsl(deckShadowMap)
+          : shadow && this.readsShadowMaps()
+            ? getTreeShadowWgsl(shadow)
+            : treeUnshadowedWgsl
       ];
       return {
         ...merged,
@@ -562,10 +573,9 @@ export abstract class TreePhotorealPrimitiveLayer<DataT = unknown> extends Layer
     const {shaderModuleProps} = params;
     const {resources} = this.state;
     if (!resources || !this.props.stateTexture || !this.getNumInstances()) return;
-    const shadowPass = Boolean(shaderModuleProps?.shadow?.drawToShadowMap);
+    const shadowPass = isShadowCasterPass(shaderModuleProps);
     const mode = this.props._shadowPass;
     if ((mode === 'only' && !shadowPass) || (mode === 'skip' && shadowPass)) return;
-    if (shadowPass && this.context.device.type === 'webgl' && !prepareShadowDraw(this)) return;
     const model = this.getDrawModel(params);
     if (!model) return;
     const {windStrength, windDirection, windTime, windOrigin, windUnits, species} = this.props;

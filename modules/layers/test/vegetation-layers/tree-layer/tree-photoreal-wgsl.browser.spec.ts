@@ -569,19 +569,39 @@ it('draws WebGPU petals, tilted fruit, ground contact and close crop shadows', a
     shaderLayout: {
       attributes: [],
       bindings: [
-        {name: 'cropShadowMap', type: 'texture', viewDimension: '2d', group: 0, location: 0}
+        {
+          name: 'cropShadowMap',
+          type: 'texture',
+          viewDimension: '2d-array',
+          sampleType: 'depth',
+          group: 0,
+          location: 0
+        }
       ]
     },
     source: /* wgsl */ `
-@group(0) @binding(0) var cropShadowMap: texture_2d<f32>;
+@group(0) @binding(0) var cropShadowMap: texture_depth_2d_array;
 
 @vertex fn vertexMain(@builtin(vertex_index) vertex: u32) -> @builtin(position) vec4<f32> {
   let p = array<vec2<f32>, 3>(vec2<f32>(-1,-1), vec2<f32>(3,-1), vec2<f32>(-1,3));
   return vec4<f32>(p[vertex], 0.0, 1.0);
 }
 
+// Each output pixel covers a block of shadow-map texels in every cascade, and is dark where any of
+// them holds a caster's depth.
 @fragment fn fragmentMain(@builtin(position) pixel: vec4<f32>) -> @location(0) vec4<f32> {
-  return textureLoad(cropShadowMap, vec2<i32>(pixel.xy), 0);
+  let size = vec2<i32>(textureDimensions(cropShadowMap));
+  let block = max(size / vec2<i32>(${size}), vec2<i32>(1));
+  let origin = vec2<i32>(pixel.xy) * block;
+  var covered = 0.0;
+  for (var layer = 0; layer < i32(textureNumLayers(cropShadowMap)); layer++) {
+    for (var y = 0; y < block.y; y++) {
+      for (var x = 0; x < block.x; x++) {
+        if (textureLoad(cropShadowMap, origin + vec2<i32>(x, y), layer, 0) < 1.0) { covered = 1.0; }
+      }
+    }
+  }
+  return vec4<f32>(vec3<f32>(1.0 - covered), 1.0);
 }
 `,
     vertexCount: 3,
@@ -703,7 +723,8 @@ it('draws WebGPU petals, tilted fruit, ground contact and close crop shadows', a
     // This crop is larger than the fine color band's upper bound. Only its caster can draw here.
     const close = await capture('fruit', 1, 8, 12);
     expect(bounds(close.pixels).count).toBe(0);
-    const shadowMap = light.getShaderModuleProps(close.layer, {}).shadow.shadowMaps?.[0];
+    // deck.gl 10 renders luma.gl's cascaded directional shadow maps into one depth texture array.
+    const shadowMap = light.getShaderModuleProps(close.layer, {}).shadow.directionalShadowTexture;
     expect(shadowMap).toBeTruthy();
     shadowRead.setBindings({cropShadowMap: shadowMap!});
     const pass = device.beginRenderPass({framebuffer, clearColor: [1, 1, 1, 1]});

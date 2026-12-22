@@ -27,9 +27,10 @@ that affect `@deck.gl-community` code:
   luma.gl `atmosphere` module directly can pass `exposure: 1` to keep its previous look.
 - Use `castShadows` on `DirectionalLight` instead of `_shadow`.
 - `LightingEffect` now renders shadows with deck.gl's cascaded shadow maps (`deckShadowMap`)
-  instead of the deprecated `shadow` module. `TreeLayer` and `SplatLayer` still implement
-  their own shadow casting and receiving on the deprecated module, so their custom soft
-  shadows do not render on this release.
+  instead of the deprecated `shadow` module. `TreeLayer` and `SplatLayer` cast into these maps,
+  and trees receive them as a tint toward the effect's `shadowColor`, like deck.gl's own layers.
+  Tree shadows no longer use their own soft-edged filter or blend between map sizes. A
+  transparent layer no longer catches shadows, because deck.gl 10 keeps the receiver's alpha.
 - deck.gl now creates a WebGPU device when the browser supports one. Editable layers pick
   synchronously, which needs WebGL, so pass `deviceProps: {type: 'webgl'}` to a `Deck` or
   `DeckGL` that draws them. On WebGPU, `DeckPanel` canvases are opaque in this release, so

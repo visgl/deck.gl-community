@@ -254,6 +254,7 @@ fn treeShadeMaterial(
   openness: f32,
   transmission: f32
 ) -> vec3<f32> {
+  treeShadowReceive(position, normal);
   if (phongMaterial.unlit != 0u || lighting.enabled == 0) { return color; }
   let up = select(vec3<f32>(0.0, 0.0, 1.0), normalize(position), treePhotoreal.clock.w > 0.5);
   let sky = 0.5 + 0.5 * dot(normal, up);
@@ -304,6 +305,7 @@ fn treeOutputDisplay(color: vec3<f32>, alpha: f32, pickColor: vec3<f32>, authore
     display = pow(max(color, vec3<f32>(0.0)), vec3<f32>(1.0 / 2.2));
     display /= max(1.0, max(display.r, max(display.g, display.b)));
   }
+  display = treeShadowTint(display);
   if (picking.isHighlightActive > 0.5 && picking_isColorZero(abs(pickColor - picking_normalizeColor(picking.highlightedObjectColor)))) {
     display = mix(display, picking.highlightColor.rgb, picking.highlightColor.a);
   }

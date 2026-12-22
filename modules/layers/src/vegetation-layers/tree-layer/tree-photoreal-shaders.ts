@@ -2405,7 +2405,9 @@ ${
   if (material.unlit || lighting.enabled == 0) color = base;
 
   fragColor = vec4(treeFilmic(color), layer.opacity);
-#ifndef TREE_WOOD_OPAQUE
+  // Opaque wood has no extensions to filter its color, but deck.gl's shadow map plugin tints
+  // receivers here.
+#if !defined(TREE_WOOD_OPAQUE) || defined(MODULE_DECKSHADOWMAP)
   DECKGL_FILTER_COLOR(fragColor, geometry);
 #endif
 }

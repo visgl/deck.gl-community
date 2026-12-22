@@ -167,8 +167,8 @@ class ShiftShadowReceivers extends LayerExtension<{pixels: number}> {
               target: 'DECKGL_FILTER_GL_POSITION',
               order: 100,
               glsl: `
-#if defined(MODULE_SHADOW) && !defined(MODULE_DECKSHADOWMAP)
-  if (!shadow.drawShadowMap) position.x += shiftShadowReceivers.offset * position.w;
+#ifdef MODULE_DECKSHADOWMAP
+  if (deckShadowMap.caster == 0) position.x += shiftShadowReceivers.offset * position.w;
 #endif
 `
             }

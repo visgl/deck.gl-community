@@ -12,8 +12,77 @@ fn treeIsShadowPass() -> bool { return false; }
 fn treeShadowPosition(clip: vec4<f32>, position: vec4<f32>) -> vec4<f32> { return clip; }
 fn treeShadowDepth(depth: f32) -> vec4<f32> { return vec4<f32>(0.0); }
 fn treeShadowDirect(light: i32, position: vec3<f32>, normal: vec3<f32>) -> f32 { return 1.0; }
+fn treeShadowReceive(position: vec3<f32>, normal: vec3<f32>) {}
+fn treeShadowTint(display: vec3<f32>) -> vec3<f32> { return display; }
 `
 } satisfies ShaderModule;
+
+const DECK_SHADOW_MODULES = new WeakMap<ShaderModule, ShaderModule>();
+
+/**
+ * The same entry points for deck.gl 10's `LightingEffect` shadows, through the `deckShadowMap`
+ * module its shader plugin adds. Tree WGSL has no `DECKGL_FILTER_*` hooks for the plugin, so this
+ * does what the plugin does there: casters draw through `deckShadowMap.matrix`, and receivers
+ * average luma.gl's directional shadow factors and tint toward `deckShadowMap.color`.
+ * @param deckShadowMap The module of the `deckShadowMap` plugin in the layer's shaders.
+ */
+export function getTreeDeckShadowWgsl(deckShadowMap: ShaderModule): ShaderModule {
+  const cached = DECK_SHADOW_MODULES.get(deckShadowMap);
+  if (cached) return cached;
+  const module: ShaderModule = {
+    name: 'treeDeckShadow',
+    dependencies: [deckShadowMap],
+    source: /* wgsl */ `
+// How far this fragment tints toward the shadow color, as deck.gl's own receivers do.
+var<private> treeShadowOcclusion: f32 = 0.0;
+
+fn treeIsShadowPass() -> bool { return deckShadowMap.caster != 0; }
+
+// A common-space position in the shadow maps' frame: metres around deckShadowMap.commonOrigin.
+// w is 0 where no shadow frame is set.
+fn treeShadowMetres(position: vec4<f32>) -> vec4<f32> {
+  if (position.w == 0.0 || deckShadowMap.unitsPerMeter <= 0.0) { return vec4<f32>(0.0); }
+  let layerOrigin = select(project.commonOrigin, vec3<f32>(0.0),
+    project.projectionMode == PROJECTION_MODE_GLOBE_METER_OFFSETS);
+  let centred = position.xyz + (layerOrigin - deckShadowMap.commonOrigin);
+  return vec4<f32>(centred / deckShadowMap.unitsPerMeter, 1.0);
+}
+
+fn treeShadowPosition(clip: vec4<f32>, position: vec4<f32>) -> vec4<f32> {
+  if (!treeIsShadowPass()) { return clip; }
+  let metres = treeShadowMetres(position);
+  // A vertex without a common-space position must not cast in camera clip space.
+  if (metres.w <= 0.0) { return vec4<f32>(0.0, 0.0, 2.0, 1.0); }
+  return deckShadowMap.matrix * metres;
+}
+
+// The shadow maps store depth only.
+fn treeShadowDepth(depth: f32) -> vec4<f32> { return vec4<f32>(0.0); }
+
+// Direct light is not shadowed on its own: treeShadowTint darkens the shaded color.
+fn treeShadowDirect(light: i32, position: vec3<f32>, normal: vec3<f32>) -> f32 { return 1.0; }
+
+fn treeShadowReceive(position: vec3<f32>, normal: vec3<f32>) {
+  treeShadowOcclusion = 0.0;
+  let metres = treeShadowMetres(vec4<f32>(position, 1.0));
+  if (treeIsShadowPass() || metres.w <= 0.0 || shadow.directionalLightCount <= 0) { return; }
+  let viewDepth = -(deckShadowMap.viewMatrix * metres).z;
+  let surface = select(vec3<f32>(0.0, 0.0, 1.0), normal, dot(normal, normal) > 0.0);
+  var occlusion = 0.0;
+  for (var slot = 0; slot < shadow.directionalLightCount; slot++) {
+    occlusion += 1.0 - shadow_getDirectionalLightFactor(slot, metres.xyz, surface, viewDepth);
+  }
+  treeShadowOcclusion = occlusion / f32(shadow.directionalLightCount);
+}
+
+fn treeShadowTint(display: vec3<f32>) -> vec3<f32> {
+  return mix(display, deckShadowMap.color.rgb, treeShadowOcclusion * deckShadowMap.color.a);
+}
+`
+  };
+  DECK_SHADOW_MODULES.set(deckShadowMap, module);
+  return module;
+}
 
 const SHADOW_MODULES = new WeakMap<ShaderModule, ShaderModule>();
 
@@ -131,6 +200,10 @@ fn treeShadowDirect(light: i32, position: vec3<f32>, normal: vec3<f32>) -> f32 {
   }
   return 1.0 - shade * shadow.color.a;
 }
+
+// This module shadows direct light in treeShadowDirect instead.
+fn treeShadowReceive(position: vec3<f32>, normal: vec3<f32>) {}
+fn treeShadowTint(display: vec3<f32>) -> vec3<f32> { return display; }
 `
   };
   SHADOW_MODULES.set(module, replacement);
