@@ -72,8 +72,8 @@ export class FlameTrailLayer<DataT = any, ExtraProps extends {} = {}> extends Tr
           '  DECKGL_FILTER_PATH_COLOR();',
           `
           if (varyings.vTime > trips.currentTime ||
-              (trips.fadeTrail > 0.5 && varyings.vTime < trips.currentTime - trips.trailLength)) { discard; }
-          if (flameColor.a <= 0.0 || (trips.fadeTrail > 0.5 && trips.trailLength <= 0.0)) { discard; }`
+              (trips.fadeTrail != 0 && varyings.vTime < trips.currentTime - trips.trailLength)) { discard; }
+          if (flameColor.a <= 0.0 || (trips.fadeTrail != 0 && trips.trailLength <= 0.0)) { discard; }`
         )
         .replace(
           /return deckgl_premultiplied_alpha\((color|varyings.vColor)\);/g,

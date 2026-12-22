@@ -3,7 +3,7 @@
 // Copyright (c) vis.gl contributors
 
 import {
-  _GlobeViewport as GlobeViewport,
+  GlobeViewport,
   Layer,
   type Accessor,
   type DefaultProps,
@@ -621,10 +621,10 @@ export abstract class TreePhotorealPrimitiveLayer<DataT = unknown> extends Layer
   /** Draw the already-bound model; specialized parts may split its visible geometry into batches. */
   protected drawPreparedModel(
     model: Model,
-    {renderPass}: Parameters<Layer['draw']>[0],
+    params: Parameters<Layer['draw']>[0],
     _shadowPass: boolean
   ): void {
-    model.draw(renderPass);
+    model.draw(params.renderPass, this.getModelDrawOptions(model, params));
   }
 
   /** Binds the textures only this part reads. */

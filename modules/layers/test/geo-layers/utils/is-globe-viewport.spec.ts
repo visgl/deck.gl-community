@@ -3,11 +3,7 @@
 // Copyright (c) vis.gl contributors
 
 import {describe, expect, it} from 'vitest';
-import {
-  _GlobeViewport as GlobeViewport,
-  OrthographicViewport,
-  WebMercatorViewport
-} from '@deck.gl/core';
+import {GlobeViewport, OrthographicViewport, WebMercatorViewport} from '@deck.gl/core';
 import {isGlobeViewport} from '../../../src/geo-layers';
 
 const camera = {width: 256, height: 256, longitude: 10, latitude: 20, zoom: 2};

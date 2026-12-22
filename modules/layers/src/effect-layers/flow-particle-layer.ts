@@ -9,11 +9,12 @@ import {
   type LayerContext,
   type LayerProps,
   type PickingInfo,
-  type UpdateParameters
+  type UpdateParameters,
+  type LayerDrawOptions
 } from '@deck.gl/core';
-import {assert, type Buffer, type RenderPass} from '@luma.gl/core';
+import {assert, type Buffer} from '@luma.gl/core';
 import {Model} from '@luma.gl/engine';
-import type {FlowParticleStepResult} from '@luma.gl/graph/experimental-simulation';
+import type {FlowParticleStepResult} from '@luma.gl/graph/gpu-simulation';
 import {flowStreak, SOURCE, VERTEX_SHADER, FRAGMENT_SHADER} from './flow-particle-layer-shaders';
 
 export type FlowParticleLayerProps = LayerProps & {
@@ -132,7 +133,8 @@ export class FlowParticleLayer extends Layer<FlowParticleLayerProps> {
   override getModels(): Model[] {
     return this.state.model ? [this.state.model] : [];
   }
-  override draw({renderPass}: {renderPass: RenderPass}): void {
+  override draw(opts: LayerDrawOptions): void {
+    const {renderPass} = opts;
     const particles = this.getParticles();
     this.state.model.setBindings({
       flowState: particles.texture,
@@ -157,7 +159,7 @@ export class FlowParticleLayer extends Layer<FlowParticleLayerProps> {
         color: this.props.color
       }
     });
-    this.state.model.draw(renderPass);
+    this.state.model.draw(renderPass, this.getModelDrawOptions(this.state.model, opts));
   }
   private getParticles(): FlowParticleStepResult {
     return typeof this.props.particles === 'function'

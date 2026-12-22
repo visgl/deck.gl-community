@@ -321,7 +321,7 @@ export class LumaAmbientOcclusionEffect implements Effect {
     this.capturePass.render({
       ...options,
       pass: `${this.id}-capture`,
-      target: targets.framebuffer,
+      framebuffer: targets.framebuffer,
       canvasContext,
       effects: options.effects?.filter(effect => effect !== this),
       views: undefined,
@@ -360,8 +360,9 @@ export class LumaAmbientOcclusionEffect implements Effect {
   }
 
   private renderPostProcess(options: PostRenderOptions): Framebuffer | null {
-    const output = (options.target !== undefined ? options.target : options.swapBuffer) ?? null;
-    const clearCanvas = options.target === undefined || Boolean(options.clearCanvas);
+    const output =
+      (options.framebuffer !== undefined ? options.framebuffer : options.swapBuffer) ?? null;
+    const clearCanvas = options.framebuffer === undefined || Boolean(options.clearCanvas);
     const {device, targets, camera, normalPass, normalUniforms, ambientOcclusionPass, composite} =
       this;
     if (!device || !composite) {

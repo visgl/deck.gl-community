@@ -7,11 +7,12 @@ import {
   picking,
   project32,
   type LayerContext,
+  type LayerDrawOptions,
   type LayerProps,
   type PickingInfo,
   type UpdateParameters
 } from '@deck.gl/core';
-import type {Buffer, RenderPass} from '@luma.gl/core';
+import type {Buffer} from '@luma.gl/core';
 import type {Model, ModelNode} from '@luma.gl/engine';
 import {pbrMaterial} from '@luma.gl/shaders';
 import {
@@ -79,14 +80,20 @@ export class BuildingMeshLayer extends Layer<BuildingMeshLayerProps> {
   override getModels(): Model[] {
     return this.state.meshNode ? [this.state.meshNode.model] : [];
   }
-  override draw({renderPass}: {renderPass: RenderPass}): void {
+  override draw(opts: LayerDrawOptions): void {
+    const {renderPass} = opts;
     if (this.state.meshNode) {
-      drawPBRBuildingMesh(this.state.meshNode, renderPass, {
-        viewport: this.context.viewport,
-        coordinateSystem: this.props.coordinateSystem,
-        coordinateOrigin: this.props.coordinateOrigin,
-        modelMatrix: this.props.modelMatrix
-      });
+      drawPBRBuildingMesh(
+        this.state.meshNode,
+        renderPass,
+        {
+          viewport: this.context.viewport,
+          coordinateSystem: this.props.coordinateSystem,
+          coordinateOrigin: this.props.coordinateOrigin,
+          modelMatrix: this.props.modelMatrix
+        },
+        this.getModelDrawOptions(this.state.meshNode.model, opts)
+      );
     }
   }
   override getPickingInfo({info}: {info: PickingInfo}): PickingInfo {

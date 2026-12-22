@@ -40,7 +40,8 @@ export function mountFlameTrailExample(
   let viewState =
     (options.initialViewState as OrbitViewState) ??
     fitSceneView(root.clientWidth, root.clientHeight);
-  const backend = options.device?.type === 'webgpu' ? 'webgpu' : 'webgl';
+  const device = options.device instanceof Promise ? null : options.device;
+  const backend = device?.type === 'webgpu' ? 'webgpu' : 'webgl';
   const controls = new BoxPanelWidget({
     style: EXAMPLE_PANEL_STYLE,
     id: 'flame-trail-controls',

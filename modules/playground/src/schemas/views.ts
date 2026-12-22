@@ -88,12 +88,7 @@ export const MapViewStateSchema = ViewTransitionPropsSchema.extend({
   nearZ: z.number().optional(),
   farZ: z.number().optional()
 }).meta({id: 'MapViewState'});
-export const GlobeViewStateSchema = MapViewStateSchema.omit({
-  pitch: true,
-  bearing: true,
-  minPitch: true,
-  maxPitch: true
-}).meta({id: 'GlobeViewState'});
+export const GlobeViewStateSchema = MapViewStateSchema.extend({}).meta({id: 'GlobeViewState'});
 export const OrbitViewStateSchema = ViewTransitionPropsSchema.extend({
   target: Vector3Schema,
   zoom: z.number(),

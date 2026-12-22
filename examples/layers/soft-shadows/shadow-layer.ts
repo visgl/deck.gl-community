@@ -9,11 +9,12 @@ import {
   type LayerContext,
   type LayerProps,
   type PickingInfo,
-  type UpdateParameters
+  type UpdateParameters,
+  type LayerDrawOptions
 } from '@deck.gl/core';
-import type {Buffer, RenderPass} from '@luma.gl/core';
+import type {Buffer} from '@luma.gl/core';
 import {Model} from '@luma.gl/engine';
-import {shadow} from '@luma.gl/anari';
+import {shadow} from '@luma.gl/anari/api';
 import {
   lambertMaterial,
   clouds,
@@ -110,7 +111,8 @@ export class ShadowDistrictLayer extends Layer<ShadowDistrictLayerProps> {
     return this.state.model ? [this.state.model] : [];
   }
 
-  override draw({renderPass}: {renderPass: RenderPass}): void {
+  override draw(opts: LayerDrawOptions): void {
+    const {renderPass} = opts;
     const effect = this.props.shadowEffect;
     if (!effect.shadowProps) return;
     const skyLighting = getRiverfrontSkyLighting(effect.settings.hour, this.props.clouds().cover);
@@ -129,7 +131,8 @@ export class ShadowDistrictLayer extends Layer<ShadowDistrictLayerProps> {
       lambertMaterial: {ambient: 0.3, diffuse: 0.85},
       lighting: skyLighting.lights
     });
-    this.state.model?.draw(renderPass);
+    if (this.state.model)
+      this.state.model.draw(renderPass, this.getModelDrawOptions(this.state.model, opts));
   }
 
   override getPickingInfo({info}: {info: PickingInfo}): PickingInfo {

@@ -110,7 +110,8 @@ it('bends instanced deck.gl layers with the WindEffect direction, and picks them
     effects: [wind(90, 0)],
     layers: [],
     onError: error => errors.push(error.message),
-    onAfterRender({gl}) {
+    onAfterRender({device}) {
+      const gl = device.handle as WebGL2RenderingContext;
       pixels = new Uint8Array(SIZE * SIZE * 4);
       gl.readPixels(0, 0, SIZE, SIZE, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
       frames++;

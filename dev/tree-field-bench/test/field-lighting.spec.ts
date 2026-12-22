@@ -228,7 +228,7 @@ it('registers the fitted shadow plugin only while a shadow light is active', () 
     }
   } as unknown as EffectContext;
   const ambient = new AmbientLight();
-  const sun = new DirectionalLight({_shadow: true});
+  const sun = new DirectionalLight({castShadows: true});
   const effect = new FieldLightingEffect({ambient});
   effect.setup(context);
   expect(plugins.size).toBe(0);

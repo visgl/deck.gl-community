@@ -2,6 +2,13 @@
 
 This page lists module additions and major changes in each release. For detailed release notes, see the [repository changelog](https://github.com/visgl/deck.gl-community/blob/master/CHANGELOG.md).
 
+## Unreleased
+
+- All modules and examples use deck.gl `10.0.0-rc.2`, luma.gl `^10.0.6`, loaders.gl
+  `^5.0.10` and math.gl `^5.0.6`. See the [upgrade guide](./upgrade-guide.md#unreleased).
+- **playground:** schemas cover the `autoDepthBias` and `shadowEnabled` layer props and the
+  `TileLayer` `lodStrategy` and `_maxNewTilesPerFrame` props.
+
 ## v10.0.0-alpha.4
 
 - **editable-layers:** `SelectionLayer` passes the drawn shape to `onSelect` as `selection`, a

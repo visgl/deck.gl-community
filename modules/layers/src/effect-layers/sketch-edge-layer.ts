@@ -9,9 +9,10 @@ import {
   type Color,
   type LayerContext,
   type LayerProps,
-  type UpdateParameters
+  type UpdateParameters,
+  type LayerDrawOptions
 } from '@deck.gl/core';
-import type {Buffer, RenderPass} from '@luma.gl/core';
+import type {Buffer} from '@luma.gl/core';
 import {Model} from '@luma.gl/engine';
 import {sketchStroke, type SketchStrokeProps, type ShaderModule} from '@luma.gl/shaders';
 
@@ -113,7 +114,8 @@ export class SketchEdgeLayer extends Layer<SketchEdgeLayerProps> {
     return this.state.model ? [this.state.model] : [];
   }
 
-  override draw({renderPass}: {renderPass: RenderPass}): void {
+  override draw(opts: LayerDrawOptions): void {
+    const {renderPass} = opts;
     const color = this.props.color!;
     this.state.model.shaderInputs.setProps({
       sketchStroke: this.props.style || {},
@@ -126,7 +128,7 @@ export class SketchEdgeLayer extends Layer<SketchEdgeLayerProps> {
         ]
       }
     });
-    this.state.model.draw(renderPass);
+    this.state.model.draw(renderPass, this.getModelDrawOptions(this.state.model, opts));
   }
 
   override finalizeState(context: LayerContext): void {

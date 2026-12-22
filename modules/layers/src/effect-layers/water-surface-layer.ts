@@ -8,9 +8,10 @@ import {
   project32,
   type LayerContext,
   type LayerProps,
-  type UpdateParameters
+  type UpdateParameters,
+  type LayerDrawOptions
 } from '@deck.gl/core';
-import type {Buffer, RenderPass} from '@luma.gl/core';
+import type {Buffer} from '@luma.gl/core';
 import {Model} from '@luma.gl/engine';
 import {
   riverWaterMaterial,
@@ -92,7 +93,8 @@ export class WaterSurfaceLayer extends Layer<WaterSurfaceLayerProps> {
     return this.state.model ? [this.state.model] : [];
   }
 
-  override draw({renderPass}: {renderPass: RenderPass}): void {
+  override draw(opts: LayerDrawOptions): void {
+    const {renderPass} = opts;
     const parameters = {...this.state.model.parameters};
     if (renderPass.props.framebuffer && !renderPass.props.framebuffer.depthStencilAttachment) {
       delete parameters.depthCompare;
@@ -135,7 +137,7 @@ export class WaterSurfaceLayer extends Layer<WaterSurfaceLayerProps> {
         ]
       }
     });
-    this.state.model.draw(renderPass);
+    this.state.model.draw(renderPass, this.getModelDrawOptions(this.state.model, opts));
   }
 }
 

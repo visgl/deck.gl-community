@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {_GlobeViewport as GlobeViewport} from '@deck.gl/core';
+import {GlobeViewport} from '@deck.gl/core';
 
 /**
  * deck.gl's `PROJECTION_MODE.GLOBE`. The value is 2 in deck.gl 9.4 and in v10. deck.gl 9.4 exports

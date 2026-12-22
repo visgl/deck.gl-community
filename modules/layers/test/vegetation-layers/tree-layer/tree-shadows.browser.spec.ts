@@ -10,7 +10,7 @@ import {
   type CoordinateSystem,
   type Layer
 } from '@deck.gl/core';
-import {MapboxOverlay} from '@deck.gl/mapbox';
+import {MapLibreOverlay} from '@deck.gl/maplibre';
 import {SolidPolygonLayer} from '@deck.gl/layers';
 import {SimpleMeshLayer} from '@deck.gl/mesh-layers';
 import {CubeGeometry} from '@luma.gl/engine';
@@ -46,7 +46,7 @@ const OAK: TreeSpec = {
 function lighting(shadow: boolean, ambientIntensity = 0.6) {
   return new LightingEffect({
     ambient: new AmbientLight({intensity: ambientIntensity}),
-    sun: new DirectionalLight({direction: SUN_DIRECTION, intensity: 0.8, _shadow: shadow})
+    sun: new DirectionalLight({direction: SUN_DIRECTION, intensity: 0.8, castShadows: shadow})
   });
 }
 
@@ -129,7 +129,8 @@ function mount() {
     effects: [lighting(true)],
     layers: [],
     onError: error => errors.push(error.message),
-    onAfterRender({gl}) {
+    onAfterRender({device}) {
+      const gl = device.handle as WebGL2RenderingContext;
       pixels = new Uint8Array(SIZE * SIZE * 4);
       gl.readPixels(0, 0, SIZE, SIZE, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
       frames++;
@@ -466,11 +467,12 @@ it.each([
     const errors: string[] = [];
     let pixels = new Uint8Array(),
       frames = 0;
-    const overlay = new MapboxOverlay({
+    const overlay = new MapLibreOverlay({
       interleaved: true,
       effects: [lighting(true)],
       onError: error => errors.push(error.message),
-      onAfterRender({gl}) {
+      onAfterRender({device}) {
+        const gl = device.handle as WebGL2RenderingContext;
         pixels = new Uint8Array(SIZE * SIZE * 4);
         gl.readPixels(0, 0, SIZE, SIZE, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
         frames++;

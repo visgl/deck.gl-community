@@ -28,7 +28,7 @@ import {
   SolidPolygonLayer,
   TextLayer
 } from '@deck.gl/layers';
-import {MapboxOverlay} from '@deck.gl/mapbox';
+import {MapLibreOverlay} from '@deck.gl/maplibre';
 import {SimpleMeshLayer} from '@deck.gl/mesh-layers';
 import {Buffer, Texture, luma, type Device, type Framebuffer} from '@luma.gl/core';
 import {CubeGeometry} from '@luma.gl/engine';
@@ -86,7 +86,8 @@ function mount(
     layers,
     _animate: true,
     onError: error => errors.push(error.message),
-    onAfterRender({gl}) {
+    onAfterRender({device}) {
+      const gl = device.handle as WebGL2RenderingContext;
       pixels = new Uint8Array(SIZE * SIZE * 4);
       gl.readPixels(0, 0, SIZE, SIZE, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
       frames++;
@@ -506,7 +507,7 @@ describe('SelectionPulseExtension with lighting and shadows', () => {
     const lighting = (shadow: boolean) =>
       new LightingEffect({
         ambient: new AmbientLight({intensity: 0.6}),
-        sun: new DirectionalLight({direction: [-1, 2, -3], intensity: 1.5, _shadow: shadow})
+        sun: new DirectionalLight({direction: [-1, 2, -3], intensity: 1.5, castShadows: shadow})
       });
     const getSelected = vi.fn((d: (typeof columns)[number]) => d.selected);
     const make = (props: PulseProps) => [
@@ -551,7 +552,7 @@ describe('SelectionPulseExtension with lighting and shadows', () => {
   }, 60000);
 });
 
-describe('SelectionPulseExtension in an interleaved MapboxOverlay', () => {
+describe('SelectionPulseExtension in an interleaved MapLibreOverlay', () => {
   it('repaints the map only while something is selected', async () => {
     const container = document.createElement('div');
     container.style.cssText = `width:${SIZE}px;height:${SIZE}px;position:relative`;
@@ -563,7 +564,7 @@ describe('SelectionPulseExtension in an interleaved MapboxOverlay', () => {
       zoom: 18,
       pixelRatio: 1
     });
-    const overlay = new MapboxOverlay({interleaved: true});
+    const overlay = new MapLibreOverlay({interleaved: true});
     const points: {position: [number, number]; selected: boolean}[] = [
       {position: [-0.00008, 0], selected: true},
       {position: [0.00008, 0], selected: false}

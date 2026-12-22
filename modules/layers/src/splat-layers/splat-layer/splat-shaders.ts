@@ -32,8 +32,11 @@ export const splatUniforms = {
  * whose alpha exceeds a stable per-Gaussian random threshold, so overlapping Gaussians block light
  * as `1 - Π(1 - alpha)`. Receiving tests the owner's light-facing side, so a crown is shaded by
  * other owners and layers but not, through weighted transparency, by its own interior.
+ *
+ * The guards test for deck's legacy `shadow` module. deck.gl's shadow map module depends on
+ * luma.gl's `shadow` module, which also defines MODULE_SHADOW, so they exclude MODULE_DECKSHADOWMAP.
  */
-const SPLAT_SHADOW_VERTEX = `#ifdef MODULE_SHADOW
+const SPLAT_SHADOW_VERTEX = `#if defined(MODULE_SHADOW) && !defined(MODULE_DECKSHADOWMAP)
 flat out float splatShadowThreshold;
 // Receiver light depths at the owner's tangent plane, for up to two lights.
 out vec2 splatShadowDepth;
@@ -137,7 +140,7 @@ void main() {
   vec3 rowNear = vec3(projectionMatrix[0].z, projectionMatrix[1].z, projectionMatrix[2].z) + rowW;
   float nearSigma = length(vec3(dot(rowNear, axisX), dot(rowNear, axisY), dot(rowNear, axisZ)));
   float clipWeight = smoothstep(0.0, max(nearSigma * splat.support, 1e-8), center.z + center.w);
-#ifdef MODULE_SHADOW
+#if defined(MODULE_SHADOW) && !defined(MODULE_DECKSHADOWMAP)
   if (shadow.drawShadowMap) {
     // The shadow map is an orthographic light view: its linear part projects the covariance.
     mat4 light = shadow.lightId == 0 ? shadow.viewProjectionMatrix0 : shadow.viewProjectionMatrix1;
@@ -172,7 +175,7 @@ void main() {
   // Weighted transparency resolves without the basemap's depth: the globe must hide its far side.
   if (center.w <= 0.0 || center.z < -center.w || vColor.a < splat.alphaCutoff || splatBehindGlobe(commonPosition.xyz)) gl_Position = vec4(2,2,2,1);
   DECKGL_FILTER_GL_POSITION(gl_Position, geometry);
-#ifdef MODULE_SHADOW
+#if defined(MODULE_SHADOW) && !defined(MODULE_DECKSHADOWMAP)
   // The shadow filter moved the center into light clip space; expand the footprint there.
   if (shadow.drawShadowMap) {
     gl_Position.xy += offset / viewportSize * 2.0 * gl_Position.w;
@@ -201,7 +204,7 @@ in vec3 vNormal;
 in vec3 vPosition;
 in vec3 vCamera;
 in float vCoverageWeight;
-#ifdef MODULE_SHADOW
+#if defined(MODULE_SHADOW) && !defined(MODULE_DECKSHADOWMAP)
 flat in float splatShadowThreshold;
 in vec2 splatShadowDepth;
 // Light reaching a Gaussian does not depend on its own alpha: tint it like an opaque surface.
@@ -221,7 +224,7 @@ void main() {
     -log(max(1.0 - coverage, 0.005)) * vCoverageWeight;
   float alpha = splat.opticalDepthMode < 0.5 && vCoverageWeight == 1.0 ? min(0.995, coverage) : min(0.995, 1.0 - exp(-depth));
   if (alpha < splat.alphaCutoff || (picking.isActive > 0.5 && alpha < 0.08)) discard;
-#ifdef MODULE_SHADOW
+#if defined(MODULE_SHADOW) && !defined(MODULE_DECKSHADOWMAP)
   if (shadow.drawShadowMap) {
     // Each Gaussian casts the opaque core where its alpha exceeds its own random threshold.
     if (alpha <= splatShadowThreshold) discard;
@@ -233,7 +236,7 @@ void main() {
   vec3 normal = normalize(vNormal);
   // Authored normals stay in the foliage frame, including at grazing camera angles.
   vec3 shaded = lighting_getLightColor(vColor.rgb, vCamera, vPosition, normal);
-#ifdef MODULE_SHADOW
+#if defined(MODULE_SHADOW) && !defined(MODULE_DECKSHADOWMAP)
   if (shadow.useShadowMap) shaded = splatShadowReceive(shaded);
 #endif
   vec4 color = vec4(shaded, alpha);

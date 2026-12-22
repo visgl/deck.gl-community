@@ -171,7 +171,8 @@ export class RasterBitmapLayer extends BitmapLayer<RasterBitmapExtraProps> {
   }
 
   /** Binds the raster and color lookup and draws with BitmapLayer's geometry. */
-  override draw({shaderModuleProps}: Parameters<BitmapLayer['draw']>[0]): void {
+  override draw(opts: Parameters<BitmapLayer['draw']>[0]): void {
+    const {shaderModuleProps} = opts;
     const {model, rasterTexture, colormapTexture, coordinateConversion, bounds, disablePicking} =
       this.state;
     if (
@@ -214,7 +215,7 @@ export class RasterBitmapLayer extends BitmapLayer<RasterBitmapExtraProps> {
         pickingRowStride: raster ? getPickingRowStride(raster) : 0
       }
     });
-    model.draw(this.context.renderPass);
+    model.draw(this.context.renderPass, this.getModelDrawOptions(model, opts));
   }
 
   /** Decodes the packed RGB texel index and reads the matching CPU sample. */

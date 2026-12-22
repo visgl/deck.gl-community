@@ -1,7 +1,7 @@
 // deck.gl-community
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
-import {_GlobeViewport as GlobeViewport, WebMercatorViewport, type Viewport} from '@deck.gl/core';
+import {GlobeViewport, WebMercatorViewport, type Viewport} from '@deck.gl/core';
 import type {SplatHorizon} from './splat-globe';
 
 export type SplatProjection = {

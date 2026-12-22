@@ -28,6 +28,9 @@ import {getTreeWgslTextures} from './tree-photoreal-wgsl';
 import {SHELL_STAGES} from './tree-shell-fit';
 import {getTreeShellMesh} from './tree-shell-mesh';
 
+// deck.gl's shadow map module depends on luma.gl's `shadow` module, which also defines
+// MODULE_SHADOW. The guards below test for deck's legacy `shadow` module, which has the
+// drawShadowMap uniforms, so they exclude MODULE_DECKSHADOWMAP.
 const GLSL_STAGES = SHELL_STAGES.map(stage => stage.toFixed(2)).join(', ');
 const STAGE_COUNT = SHELL_STAGES.length;
 const LAST_STAGE = STAGE_COUNT - 1;
@@ -112,7 +115,7 @@ void main() {
   vec3 color = filtered.rgb;
   if (treeCanopyColorAuthored < 0.5) color = mix(color * vec3(1.0, 0.68, 0.32), color, tree.health);
   bool colorPass = true;
-#ifdef MODULE_SHADOW
+#if defined(MODULE_SHADOW) && !defined(MODULE_DECKSHADOWMAP)
   colorPass = !shadow.drawShadowMap;
 #endif
   if (treeCanopyColorAuthored < 0.5 && colorPass && lighting.enabled != 0 && !material.unlit) {
@@ -129,7 +132,7 @@ void main() {
 #ifdef TREE_SHELL_TRANSITION
   vShellRetention = treeStateTexel(row, ${CROP_DROPPED}).z;
 #endif
-#ifdef MODULE_SHADOW
+#if defined(MODULE_SHADOW) && !defined(MODULE_DECKSHADOWMAP)
   if (!shadow.drawShadowMap) treeShadowWrite(commonPosition, tree.seed, 0.10);
 #endif
 #endif
@@ -169,7 +172,7 @@ void main() {
     float grain = treeNoise(vLocal * 6.0);
     if (pores >= coverage * mix(0.72, 1.33, grain)) discard;
   }
-#ifdef MODULE_SHADOW
+#if defined(MODULE_SHADOW) && !defined(MODULE_DECKSHADOWMAP)
   fragColor = shadow_filterShadowColor(vec4(0.0));
 #else
   fragColor = vec4(0.0);
@@ -182,7 +185,7 @@ void main() {
 #endif
   if (pores >= vTint.a * mix(0.72, 1.33, grain)) discard;
 #ifdef TREE_SHELL_TRANSITION
-#ifdef MODULE_SHADOW
+#if defined(MODULE_SHADOW) && !defined(MODULE_DECKSHADOWMAP)
   if (!shadow.drawShadowMap)
 #endif
   {
@@ -200,7 +203,7 @@ ${TREE_SHADOW_FRAGMENT_GLSL}
   vec3 lit = color;
   if (lighting.enabled != 0 && !material.unlit) {
     lit = color * treeHemisphere(normal, up) * material.ambient * openness;
-#ifdef MODULE_SHADOW
+#if defined(MODULE_SHADOW) && !defined(MODULE_DECKSHADOWMAP)
     treeShadowNormal = normal;
 #endif
     for (int i = 0; i < lighting.directionalLightCount; i++) {

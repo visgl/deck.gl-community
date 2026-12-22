@@ -1,7 +1,7 @@
 // deck.gl-community
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
-import {Deck, _GlobeView as GlobeView, type Layer} from '@deck.gl/core';
+import {Deck, GlobeView, type Layer} from '@deck.gl/core';
 import {webgl2Adapter} from '@luma.gl/core/webgl';
 import {describe, expect, it} from 'vitest';
 import {SplatLayer, TreeLayer, type SplatSource, type TreeSpec} from '../../../src';
@@ -37,7 +37,8 @@ async function renderGlobe(layers: Layer[]) {
     viewState: {longitude: 0, latitude: 0, zoom: 1.5},
     layers,
     onError: error => errors.push(error.message),
-    onAfterRender({gl}) {
+    onAfterRender({device}) {
+      const gl = device.handle as WebGL2RenderingContext;
       pixels = new Uint8Array(256 * 256 * 4);
       gl.readPixels(0, 0, 256, 256, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
       frames++;

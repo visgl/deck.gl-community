@@ -1,6 +1,6 @@
 import {A5Grid} from '@deck.gl-community/layers/global-grid-layers/a5';
 import {H3Grid} from '@deck.gl-community/layers/global-grid-layers/h3';
-import {Deck, _GlobeView, type MapViewState} from '@deck.gl/core';
+import {Deck, GlobeView, type MapViewState} from '@deck.gl/core';
 import {
   GeohashGrid,
   GlobalGridLayer,
@@ -51,7 +51,7 @@ export function mountGlobalGridLayerExample(container: HTMLElement): () => void 
 
   const deck = new Deck({
     parent: container,
-    views: new _GlobeView({controller: true}),
+    views: new GlobeView({controller: true}),
     initialViewState: INITIAL_VIEW_STATE,
     layers: gridLayers.map(
       ({id, data, globalGrid, color, filled}) =>

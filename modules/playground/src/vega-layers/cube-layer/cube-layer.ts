@@ -26,7 +26,8 @@ import {
   gouraudMaterial,
   picking,
   type LayerProps,
-  type UpdateParameters
+  type UpdateParameters,
+  type LayerDrawOptions
 } from '@deck.gl/core';
 import {CubeGeometry, Model} from '@luma.gl/engine';
 import type {ShaderModule} from '@luma.gl/shaders';
@@ -98,11 +99,14 @@ export class CubeLayer extends Layer<CubeLayerProps> {
       this.getAttributeManager().invalidateAll();
     }
   }
-  draw() {
+  draw(opts: LayerDrawOptions) {
     const lightingMix =
       this.props.interpolator?.layerInterpolatedProps?.lightingMix ?? this.props.lightingMix;
     this.state.model.shaderInputs.setProps({cube: {lightingMix}});
-    this.state.model.draw(this.context.renderPass);
+    this.state.model.draw(
+      this.context.renderPass,
+      this.getModelDrawOptions(this.state.model, opts)
+    );
   }
 }
 export {CubeLayer as CubeLayer_Class};

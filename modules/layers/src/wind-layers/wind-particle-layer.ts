@@ -9,11 +9,12 @@ import {
   type LayerContext,
   type LayerProps,
   type PickingInfo,
-  type UpdateParameters
+  type UpdateParameters,
+  type LayerDrawOptions
 } from '@deck.gl/core';
-import {assert, type Buffer, type RenderPass} from '@luma.gl/core';
+import {assert, type Buffer} from '@luma.gl/core';
 import {Model} from '@luma.gl/engine';
-import type {ScientificFlowGraph} from '@luma.gl/graph/experimental-simulation';
+import type {ScientificFlowGraph} from '@luma.gl/graph/gpu-simulation';
 import {windStreak, SOURCE} from './wind-particle-layer-shaders';
 
 export type WindParticleLayerProps = LayerProps & {
@@ -120,7 +121,8 @@ export class WindParticleLayer extends Layer<WindParticleLayerProps> {
   override getModels(): Model[] {
     return this.state.model ? [this.state.model] : [];
   }
-  override draw({renderPass}: {renderPass: RenderPass}): void {
+  override draw(opts: LayerDrawOptions): void {
+    const {renderPass} = opts;
     const simulation = this.props.simulation;
     this.state.model.setBindings({
       windState: simulation.output,
@@ -145,7 +147,7 @@ export class WindParticleLayer extends Layer<WindParticleLayerProps> {
         color: this.props.color
       }
     });
-    this.state.model.draw(renderPass);
+    this.state.model.draw(renderPass, this.getModelDrawOptions(this.state.model, opts));
   }
   override getPickingInfo({info}: {info: PickingInfo}): PickingInfo {
     info.object = info.index >= 0 ? {id: info.index} : null;

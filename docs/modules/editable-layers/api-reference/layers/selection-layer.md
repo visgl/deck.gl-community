@@ -95,7 +95,7 @@ SelectionLayer's internal `EditableGeoJsonLayer`; inactive selection uses `ViewM
 
 - Default: `null`
 
-Element receiving selection gestures. For overlaid `MapboxOverlay`, use `map.getCanvas()`.
+Element receiving selection gestures. For an overlaid `MapLibreOverlay` or `MapboxOverlay`, use `map.getCanvas()`.
 
 #### `onSelect` (Function, required)
 

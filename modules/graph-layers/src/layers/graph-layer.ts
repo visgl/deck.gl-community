@@ -89,7 +89,8 @@ export type RankGridConfig = {
 const SHARED_LAYER_PROPS = {
   coordinateSystem: 'cartesian',
   parameters: {
-    depthTest: false
+    depthCompare: 'always' as const,
+    depthWriteEnabled: false
   }
 };
 

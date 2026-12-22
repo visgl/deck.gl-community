@@ -53,7 +53,8 @@ describe('Gaussian canopy rendering', () => {
       initialViewState: {longitude: 0, latitude: 0, zoom: 21, pitch: 0},
       layers: [makeLayer()],
       onError: error => errors.push(error.message),
-      onAfterRender({gl}) {
+      onAfterRender({device}) {
+        const gl = device.handle as WebGL2RenderingContext;
         pixels = new Uint8Array(256 * 256 * 4);
         gl.readPixels(0, 0, 256, 256, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
         if (gl.getError() !== gl.NO_ERROR) errors.push('Gaussian pixel read failed');
@@ -291,7 +292,8 @@ it('moves drawing and picking when a new data array reuses a mutated owner', asy
     initialViewState: {longitude: 0, latitude: 0, zoom: 21, pitch: 0},
     layers: [layer],
     onError: error => errors.push(error.message),
-    onAfterRender({gl}) {
+    onAfterRender({device}) {
+      const gl = device.handle as WebGL2RenderingContext;
       gl.readPixels(0, 0, 256, 256, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
       frames++;
     }

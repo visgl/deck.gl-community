@@ -227,7 +227,9 @@ export class Presenter {
       }
 
       const deckProps: Partial<DeckGLInternalProps> = {
-        deviceProps: {webgl: glOptions},
+        // CubeLayer has only GLSL shaders and layer transitions need WebGL, while deck.gl 10
+        // creates a WebGPU device by default.
+        deviceProps: {type: 'webgl', webgl: glOptions},
         height: null,
         width: null,
         effects: lightingEffects(),

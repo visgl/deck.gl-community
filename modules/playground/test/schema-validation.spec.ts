@@ -66,7 +66,6 @@ const cases = {
   HeatmapLayer: [{aggregation: 'MEAN'}, {aggregation: 'COUNT'}],
   A5Layer: [{getPentagon: '@@=cell'}, {getPentagon: 123}],
   WMSLayer: [{layers: ['temperature'], serviceType: 'auto'}, {layers: 'temperature'}],
-  GreatCircleLayer: [{numSegments: 100, greatCircle: true}, {widthScale: -1}],
   S2Layer: [{getS2Token: '@@=token', extruded: true}, {getS2Token: false}],
   QuadkeyLayer: [{getQuadkey: '@@=quadkey'}, {getFillColor: [1, 2]}],
   TileLayer: [{maxZoom: null, refinementStrategy: 'no-overlap'}, {refinementStrategy: 'unknown'}],
@@ -89,19 +88,6 @@ const cases = {
 
 const artifact = createDeckGLJSONSchema();
 const validate = new Ajv2020({strict: false}).compile(artifact);
-
-test('polygon dash accessors accept deferred values in Zod and JSON Schema', () => {
-  for (const value of [2, null, '@@=dash', '@@#dash', {'@@function': 'getDash', size: 2}]) {
-    const document = {layers: [{...base('PolygonLayer'), getLineDashArray: value}]};
-    expect(DeckGLDocumentSchema.safeParse(document).success).toBe(true);
-    expect(validate(document), JSON.stringify(validate.errors)).toBe(true);
-  }
-  for (const value of [false, [], {}, 'invalid']) {
-    const document = {layers: [{...base('PolygonLayer'), getLineDashArray: value}]};
-    expect(DeckGLDocumentSchema.safeParse(document).success).toBe(false);
-    expect(validate(document)).toBe(false);
-  }
-});
 
 test('coordinate systems use deck.gl string values in Zod and JSON Schema', () => {
   for (const coordinateSystem of [

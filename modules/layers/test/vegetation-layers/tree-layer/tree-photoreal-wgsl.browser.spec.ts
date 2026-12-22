@@ -435,7 +435,7 @@ it('casts and receives directional shadows on the highest-detail WebGPU tree', a
   const {framebuffer, readPixels} = target;
   const light = new LightingEffect({
     ambient: new AmbientLight({intensity: 0.7}),
-    sun: new DirectionalLight({direction: [-1, -2, -3], intensity: 2.4, _shadow: true})
+    sun: new DirectionalLight({direction: [-1, -2, -3], intensity: 2.4, castShadows: true})
   });
   let frames = 0;
   const deck = new Deck({
@@ -544,7 +544,7 @@ it('draws WebGPU petals, tilted fruit, ground contact and close crop shadows', a
     mipLevels: 1
   });
   const light = new LightingEffect({
-    sun: new DirectionalLight({direction: [-1, -2, -3], intensity: 2.4, _shadow: true})
+    sun: new DirectionalLight({direction: [-1, -2, -3], intensity: 2.4, castShadows: true})
   });
   const view = new OrbitView({orbitAxis: 'Z', fovy: 40, near: 0.05, far: 8});
   const initialViewState = {target: [0, 0, 1] as [number, number, number], zoom: 7};

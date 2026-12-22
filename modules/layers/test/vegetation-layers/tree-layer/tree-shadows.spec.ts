@@ -87,8 +87,9 @@ describe('SplatPrimitiveLayer shadow pass', () => {
 
   it('draws its Gaussians into the WebGL2 shadow map with the ordinary model', () => {
     const {layer, model} = makeLayer('webgl');
-    layer.draw({shaderModuleProps: shadowPass, renderPass});
-    expect(model.draw).toHaveBeenCalledWith(renderPass);
+    const modelDrawOptions = {pipelineParameters: {}};
+    layer.draw({shaderModuleProps: shadowPass, renderPass, modelDrawOptions});
+    expect(model.draw).toHaveBeenCalledWith(renderPass, modelDrawOptions);
     expect(model.setInstanceCount).toHaveBeenCalledWith(3);
     expect(model.shaderInputs.setProps.mock.lastCall![0].splat.mode).toBe(0);
     // deck.gl's per-layer depth offset would pull later layers' shadow depth toward the light.
@@ -106,7 +107,7 @@ describe('SplatPrimitiveLayer shadow pass', () => {
     const {vs, fs} = assembleGLSL(SPLAT_VERTEX, SPLAT_FRAGMENT, modules);
     // The footprint uses the light's matrix and is expanded after deck's position filter.
     expect(vs).toMatch(
-      /rowX = vec3\(light\[0\]\.x, light\[1\]\.x, light\[2\]\.x\) \* viewportSize\.x \* 0\.5;[\s\S]*DECKGL_FILTER_GL_POSITION\(gl_Position, geometry\);\n#ifdef MODULE_SHADOW\n {2}\/\/[^\n]*\n {2}if \(shadow\.drawShadowMap\) \{\n {4}gl_Position\.xy \+= offset/
+      /rowX = vec3\(light\[0\]\.x, light\[1\]\.x, light\[2\]\.x\) \* viewportSize\.x \* 0\.5;[\s\S]*DECKGL_FILTER_GL_POSITION\(gl_Position, geometry\);\n#if defined\(MODULE_SHADOW\) && !defined\(MODULE_DECKSHADOWMAP\)\n {2}\/\/[^\n]*\n {2}if \(shadow\.drawShadowMap\) \{\n {4}gl_Position\.xy \+= offset/
     );
     expect(fs).toMatch(
       /if \(alpha <= splatShadowThreshold\) discard;\n {4}fragColor = shadow_filterShadowColor/

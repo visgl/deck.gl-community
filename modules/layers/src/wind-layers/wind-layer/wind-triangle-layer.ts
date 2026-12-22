@@ -13,7 +13,8 @@ import type {
   DefaultProps,
   LayerProps,
   Position,
-  UpdateParameters
+  UpdateParameters,
+  LayerDrawOptions
 } from '@deck.gl/core';
 
 type _WindTriangleLayerProps<DataT> = {
@@ -144,7 +145,11 @@ export class WindTriangleLayer<DataT> extends Layer<Required<_WindTriangleLayerP
     }
   }
 
-  override draw(): void {
-    this.state.model?.draw(this.context.renderPass);
+  override draw(opts: LayerDrawOptions): void {
+    if (this.state.model)
+      this.state.model.draw(
+        this.context.renderPass,
+        this.getModelDrawOptions(this.state.model, opts)
+      );
   }
 }

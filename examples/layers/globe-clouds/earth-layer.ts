@@ -2,9 +2,16 @@
 // SPDX-License-Identifier: MIT
 // SPDX-FileCopyrightText: Copyright (c) vis.gl contributors
 
-import {Layer, picking, GlobeViewport, type LayerContext, type LayerProps} from '@deck.gl/core';
+import {
+  Layer,
+  picking,
+  GlobeViewport,
+  type LayerContext,
+  type LayerProps,
+  type LayerDrawOptions
+} from '@deck.gl/core';
 import {getGlobeCloudViewUniforms} from '@deck.gl-community/layers/sky-layers';
-import type {RenderPass, Texture} from '@luma.gl/core';
+import type {Texture} from '@luma.gl/core';
 import {Model, SphereGeometry} from '@luma.gl/engine';
 import type {ShaderModule} from '@luma.gl/shaders';
 import type {NumberArray3} from '@math.gl/core/matrix';
@@ -86,7 +93,8 @@ export class EarthLayer extends Layer<EarthLayerProps> {
   override getModels(): Model[] {
     return this.state.model ? [this.state.model] : [];
   }
-  override draw({renderPass}: {renderPass: RenderPass}): void {
+  override draw(opts: LayerDrawOptions): void {
+    const {renderPass} = opts;
     const viewport = this.context.viewport;
     if (!(viewport instanceof GlobeViewport)) return;
     const view = getGlobeCloudViewUniforms(viewport);
@@ -104,7 +112,7 @@ export class EarthLayer extends Layer<EarthLayerProps> {
       earthTexture: this.props.texture,
       ...(this.context.device.type === 'webgpu' ? {earthSampler: this.props.texture.sampler} : {})
     });
-    this.state.model.draw(renderPass);
+    this.state.model.draw(renderPass, this.getModelDrawOptions(this.state.model, opts));
   }
   override finalizeState(context: LayerContext): void {
     this.state.model?.destroy();

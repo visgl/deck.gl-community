@@ -280,7 +280,7 @@ void main() {
       this.passes[0].render({
         ...scaledOptions,
         pass: 'splat-opaque-depth',
-        target: this.targets[0],
+        framebuffer: this.targets[0],
         clearCanvas: true,
         clearColor: [0, 0, 0, 0]
       });
@@ -293,7 +293,7 @@ void main() {
       this.passes[1].render({
         ...scaledOptions,
         pass: 'splat-accumulation',
-        target: this.targets[1],
+        framebuffer: this.targets[1],
         clearCanvas: false
       });
       if (this.device.type === 'webgpu') {
@@ -306,7 +306,7 @@ void main() {
         this.passes[2].render({
           ...scaledOptions,
           pass: 'splat-optical-depth',
-          target: this.targets[3],
+          framebuffer: this.targets[3],
           clearCanvas: false
         });
       }
@@ -322,7 +322,7 @@ void main() {
       this.passes[3].render({
         ...scaledOptions,
         pass: 'splat-sort-collection',
-        target: this.targets[2],
+        framebuffer: this.targets[2],
         clearCanvas: false
       });
       this.collecting = undefined;

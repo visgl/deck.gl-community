@@ -99,7 +99,7 @@ export type EditableLayerProps<_DataType = any> = CompositeLayerProps & {
   onCancelPan?: () => void;
   /**
    * Element receiving editing input when it differs from deck.gl's own input element.
-   * For an overlaid MapboxOverlay, pass the base map's public getCanvas() result.
+   * For an overlaid MapLibreOverlay or MapboxOverlay, pass the base map's public getCanvas() result.
    * Defaults to the element deck.gl listens on: its canvas, or the wrapper that also holds
    * React `<DeckGL>` children. The element must align with the rendered viewport.
    */
@@ -216,7 +216,7 @@ export abstract class EditableLayer<
     if (eventTarget && eventTarget !== deckEventRoot) {
       acquireTouchAction(eventTarget, editableState.touchActionOwner);
     }
-    // MapboxOverlay forwards map callbacks directly to Deck, bypassing its event
+    // MapLibreOverlay and MapboxOverlay forward map callbacks directly to Deck, bypassing its event
     // manager. Recognize input on the supplied map canvas instead of intercepting
     // private Deck/Mapbox handlers or changing the render canvas's pointer events.
     const eventManager =
@@ -509,7 +509,7 @@ export abstract class EditableLayer<
 
   getScreenCoords(pointerEvent: any): Position {
     const canvas = (this.state._editableLayerState.canvas ||
-      this.context.gl.canvas) as HTMLCanvasElement;
+      this.context.device.getDefaultCanvasContext().canvas) as HTMLCanvasElement;
     const rect = canvas.getBoundingClientRect();
     const scaleX = rect.width / canvas.offsetWidth || 1;
     const scaleY = rect.height / canvas.offsetHeight || 1;

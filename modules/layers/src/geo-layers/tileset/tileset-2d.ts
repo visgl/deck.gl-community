@@ -200,8 +200,8 @@ export class SharedTileset2D<DataT = any, ViewStateT = unknown> {
 
     this._requestScheduler = new RequestScheduler({
       throttleRequests: this.opts.maxRequests > 0 || this.opts.debounceTime > 0,
-      maxRequests: this.opts.maxRequests,
-      debounceTime: this.opts.debounceTime
+      maxConcurrency: this.opts.maxRequests,
+      debounceTimeMs: this.opts.debounceTime
     });
 
     this._cache = new Map();

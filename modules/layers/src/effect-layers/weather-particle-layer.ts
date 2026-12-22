@@ -8,9 +8,10 @@ import {
   type LayerContext,
   type LayerProps,
   type UpdateParameters,
-  type Viewport
+  type Viewport,
+  type LayerDrawOptions
 } from '@deck.gl/core';
-import {assert, type Buffer, type RenderPass, type Texture} from '@luma.gl/core';
+import {assert, type Buffer, type Texture} from '@luma.gl/core';
 import {Model} from '@luma.gl/engine';
 import {getMeterOffsetPosition} from '../sky-layers/projection/meter-offset-position';
 import {
@@ -147,7 +148,8 @@ export class WeatherParticleLayer extends Layer<WeatherParticleLayerProps> {
   override getModels(): Model[] {
     return this.state.model ? [this.state.model] : [];
   }
-  override draw({renderPass}: {renderPass: RenderPass}): void {
+  override draw(opts: LayerDrawOptions): void {
+    const {renderPass} = opts;
     const props = this.props;
     const surfaceBounds = props.surfaceBounds!;
     this.state.model.shaderInputs.setProps({
@@ -183,7 +185,7 @@ export class WeatherParticleLayer extends Layer<WeatherParticleLayerProps> {
         color: props.color
       }
     });
-    this.state.model.draw(renderPass);
+    this.state.model.draw(renderPass, this.getModelDrawOptions(this.state.model, opts));
   }
   override finalizeState(context: LayerContext): void {
     this.state.model?.destroy();

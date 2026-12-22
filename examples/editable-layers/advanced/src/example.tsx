@@ -10,10 +10,6 @@ import {Deck, MapView, MapController} from '@deck.gl/core';
 import maplibregl from 'maplibre-gl';
 import circle from '@turf/circle';
 
-// Keep these WebGL constants local so the example also runs with the website's
-// ESM bundle, where the constants package may be externalized differently.
-const GL = {FUNC_ADD: 0x8006, SRC_ALPHA: 0x0302, ONE_MINUS_SRC_ALPHA: 0x0303};
-
 import {
   EditableGeoJsonLayer,
   SelectionLayer,
@@ -1229,12 +1225,14 @@ export function Example() {
     _subLayerProps,
 
     parameters: {
-      depthTest: true,
-      depthMask: false,
-
+      depthWriteEnabled: false,
       blend: true,
-      blendEquation: GL.FUNC_ADD,
-      blendFunc: [GL.SRC_ALPHA, GL.ONE_MINUS_SRC_ALPHA]
+      blendColorOperation: 'add',
+      blendColorSrcFactor: 'src-alpha',
+      blendColorDstFactor: 'one-minus-src-alpha',
+      blendAlphaOperation: 'add',
+      blendAlphaSrcFactor: 'src-alpha',
+      blendAlphaDstFactor: 'one-minus-src-alpha'
     }
   });
 
@@ -1275,6 +1273,8 @@ export function Example() {
     });
     const deck = new Deck({
       parent: deckHost.current!,
+      // Editable layers pick synchronously, which deck.gl supports only on WebGL.
+      deviceProps: {type: 'webgl'},
       initialViewState: initialViewport,
       views: new MapView({
         id: 'basemap',

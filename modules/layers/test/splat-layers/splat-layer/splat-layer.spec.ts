@@ -6,7 +6,7 @@ import {
   type Viewport,
   OrthographicViewport,
   WebMercatorViewport,
-  _GlobeViewport as GlobeViewport
+  GlobeViewport
 } from '@deck.gl/core';
 import {Matrix4} from '@math.gl/core/matrix';
 import {expect, it, vi} from 'vitest';

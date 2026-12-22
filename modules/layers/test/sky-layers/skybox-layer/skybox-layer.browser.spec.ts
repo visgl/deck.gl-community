@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {Deck, Layer, _GlobeView} from '@deck.gl/core';
+import {Deck, Layer, GlobeView} from '@deck.gl/core';
 import {TextureCubeLoader} from '@loaders.gl/images/texture';
 import {afterEach, expect, test, vi} from 'vitest';
 import {SkyboxLayer} from '@deck.gl-community/layers/sky-layers';
@@ -92,7 +92,7 @@ test('preserves skybox depth and culling parameters when the globe view supplies
     parent: host,
     width: 128,
     height: 128,
-    views: new _GlobeView(),
+    views: new GlobeView(),
     initialViewState: {longitude: 0, latitude: 0, zoom: 0},
     layers: [layer],
     onError

@@ -143,7 +143,7 @@ const lights = {
     color: [255, 246, 221],
     intensity: 2,
     direction: [-1, -2, -3],
-    _shadow: shadows
+    castShadows: shadows
   })
 };
 const lighting = new FieldLightingEffect(lights);
@@ -216,12 +216,14 @@ const deck = new FieldDeck({
     const status = document.getElementById('field-status');
     if (status) status.textContent = error.message;
   },
-  onBeforeRender({gl}) {
+  onBeforeRender({device}) {
+    const gl = device.handle as WebGL2RenderingContext;
     if (!gl || !sampleGpu || !timer || measuredDraws % 4) return;
     activeQuery = gl.createQuery();
     if (activeQuery) gl.beginQuery(timer.TIME_ELAPSED_EXT, activeQuery);
   },
-  onAfterRender({gl}) {
+  onAfterRender({device}) {
+    const gl = device.handle as WebGL2RenderingContext;
     updatePlayground?.(performance.now());
     window.treeFieldBench ??= {
       measure: (path, frames, warmup) => measure(gl, path, frames, warmup)

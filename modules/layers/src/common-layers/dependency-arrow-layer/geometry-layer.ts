@@ -13,7 +13,8 @@ import type {
   LayerProps,
   Position,
   Unit,
-  UpdateParameters
+  UpdateParameters,
+  LayerDrawOptions
 } from '@deck.gl/core';
 
 /** Properties supported by the internal dependency marker geometry layer. */
@@ -342,7 +343,7 @@ export class GeometryLayer<DataT = unknown> extends Layer<Required<_GeometryLaye
     }
   }
 
-  override draw() {
+  override draw(opts: LayerDrawOptions) {
     const model = this.state.model;
     if (!model) {
       return;
@@ -358,7 +359,7 @@ export class GeometryLayer<DataT = unknown> extends Layer<Required<_GeometryLaye
     };
 
     model.shaderInputs.setProps({geometryLayer: geometryLayerProps});
-    model.draw(this.context.renderPass);
+    model.draw(this.context.renderPass, this.getModelDrawOptions(model, opts));
   }
 
   protected _getModel(): Model {

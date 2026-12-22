@@ -158,7 +158,8 @@ export class ProceduralSkyLayer<ExtraProps extends {} = {}> extends Layer<
     });
   }
 
-  draw({renderPass, shaderModuleProps}: Parameters<Layer['draw']>[0]): void {
+  draw(opts: Parameters<Layer['draw']>[0]): void {
+    const {renderPass, shaderModuleProps} = opts;
     if (shaderModuleProps?.picking?.isActive || shaderModuleProps?.shadow?.drawToShadowMap) return;
     const {aerosolOpticalDepth, sunDirection, exposure, opacity} = this.props;
     const {model} = this.state;
@@ -173,6 +174,6 @@ export class ProceduralSkyLayer<ExtraProps extends {} = {}> extends Layer<
       }
     });
     model.setParameters({...model.parameters, ...BACKGROUND_PARAMETERS});
-    model.draw(renderPass);
+    model.draw(renderPass, this.getModelDrawOptions(model, opts));
   }
 }

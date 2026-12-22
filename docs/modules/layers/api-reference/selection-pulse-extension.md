@@ -83,7 +83,7 @@ starts at the object's own color, reaches `pulseStrength` after half a period an
 
 While `pulseTime` is `null` and any object a layer draws is selected, that layer requests a redraw
 on every frame. With nothing selected, a numeric `pulseTime` or a `pulsePeriod` of `0`, it requests
-none. In an interleaved `MapboxOverlay` on a MapLibre or Mapbox map, the request repaints the map.
+none. In an interleaved `MapLibreOverlay` or `MapboxOverlay`, the request repaints the map.
 
 ## Shading, lighting and picking
 

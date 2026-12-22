@@ -150,10 +150,10 @@ export function mountEditableLayers3DTilesExample(container: HTMLElement): () =>
     id: 'google-3d-tiles',
     data: TILESET_URL,
     loadOptions: {
-      fetch: {headers: {'X-GOOG-API-KEY': GOOGLE_MAPS_API_KEY}},
+      core: {fetch: {headers: {'X-GOOG-API-KEY': GOOGLE_MAPS_API_KEY}}},
       tileset: {
         maximumScreenSpaceError: 20,
-        maximumMemoryUsage: 512,
+        cacheBytes: 512 * 1024 * 1024,
         memoryAdjustedScreenSpaceError: true,
         onTraversalComplete
       }
@@ -164,6 +164,8 @@ export function mountEditableLayers3DTilesExample(container: HTMLElement): () =>
 
   const deck = new Deck({
     parent: host,
+    // Editable layers pick synchronously, which deck.gl supports only on WebGL.
+    deviceProps: {type: 'webgl'},
     views: new MapView(),
     initialViewState: INITIAL_VIEW_STATE,
     controller: {

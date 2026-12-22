@@ -102,7 +102,8 @@ export class RainLayer extends Layer<Required<_RainLayerProps>> {
     return false;
   }
 
-  draw({renderPass, shaderModuleProps}: Parameters<Layer['draw']>[0]): void {
+  draw(opts: Parameters<Layer['draw']>[0]): void {
+    const {renderPass, shaderModuleProps} = opts;
     const {model} = this.state;
     const {position, size, velocity, exposure, streakWidth, color, time, seed} = this.props;
     if (
@@ -133,6 +134,6 @@ export class RainLayer extends Layer<Required<_RainLayerProps>> {
     });
     // Deck applies its pass defaults before draw, including WebGPU depth writes.
     model.setParameters({...model.parameters, ...RAIN_PARAMETERS});
-    model.draw(renderPass);
+    model.draw(renderPass, this.getModelDrawOptions(model, opts));
   }
 }

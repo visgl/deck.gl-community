@@ -95,7 +95,6 @@ const defaultProps: DefaultProps<VectorSourceLayerProps> = {
   onSourceError: {type: 'function', value: () => {}},
   onError: {
     type: 'function',
-    compare: false,
     value: (error: Error) => {
       loaderLog.error(String(error))();
     }

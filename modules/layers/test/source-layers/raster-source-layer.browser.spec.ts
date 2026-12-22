@@ -124,7 +124,8 @@ async function expectStripeDrawn(
       views: new MapView(),
       viewState: {longitude, latitude, zoom},
       layers: [layer],
-      onAfterRender: ({gl}) => {
+      onAfterRender: ({device}) => {
+        const gl = device.handle as WebGL2RenderingContext;
         if (rasterLoaded && layer.isLoaded) {
           const pixels = new Uint8Array(height * 4);
           gl.readPixels(screenColumn, 0, 1, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);

@@ -3,7 +3,7 @@
 // Copyright (c) vis.gl contributors
 
 import {
-  _GlobeView as GlobeView,
+  GlobeView,
   AmbientLight,
   DirectionalLight,
   LayerExtension,
@@ -129,7 +129,7 @@ function ground() {
 function lighting(shadow: boolean, direction: [number, number, number] = [1, 0.2, -1]) {
   return new LightingEffect({
     ambient: new AmbientLight({intensity: 0.6}),
-    sun: new DirectionalLight({direction, intensity: 1.2, _shadow: shadow})
+    sun: new DirectionalLight({direction, intensity: 1.2, castShadows: shadow})
   });
 }
 
@@ -167,7 +167,7 @@ class ShiftShadowReceivers extends LayerExtension<{pixels: number}> {
               target: 'DECKGL_FILTER_GL_POSITION',
               order: 100,
               glsl: `
-#ifdef MODULE_SHADOW
+#if defined(MODULE_SHADOW) && !defined(MODULE_DECKSHADOWMAP)
   if (!shadow.drawShadowMap) position.x += shiftShadowReceivers.offset * position.w;
 #endif
 `
@@ -440,7 +440,7 @@ describe('TreeLayer photoreal rendering', () => {
       effects: [
         new LightingEffect({
           ambient: new AmbientLight(),
-          sun: new DirectionalLight({direction: [-1, -1, -2], _shadow: true})
+          sun: new DirectionalLight({direction: [-1, -1, -2], castShadows: true})
         })
       ]
     });
@@ -667,7 +667,7 @@ describe('TreeLayer photoreal rendering', () => {
       effects: [
         new LightingEffect({
           ambient: new AmbientLight(),
-          sun: new DirectionalLight({direction: [-1, -1, -2], _shadow: true})
+          sun: new DirectionalLight({direction: [-1, -1, -2], castShadows: true})
         })
       ]
     });

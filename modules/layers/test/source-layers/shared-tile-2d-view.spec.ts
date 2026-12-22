@@ -66,12 +66,12 @@ test('SharedTile2DView#same-viewport updates reload only stale selected tiles', 
   });
   const view = new SharedTile2DView(tileset as any);
   view.update(TEST_VIEWPORT);
-  await Promise.all((view.selectedTiles || []).map(tile => tile.data));
+  await Promise.all((view.selectedTiles || []).map(tile => tile.whenReady()));
   expect(requestCount, 'initial viewport update loads both selected tiles').toBe(2);
   const [firstTile] = view.selectedTiles || [];
-  firstTile.setNeedsReload();
+  tileset.invalidateTile(firstTile);
   view.update(TEST_VIEWPORT);
-  await Promise.all((view.selectedTiles || []).map(tile => tile.data));
+  await Promise.all((view.selectedTiles || []).map(tile => tile.whenReady()));
   expect(requestCount, 'same-viewport reload only refreshes the stale tile').toBe(3);
   view.finalize();
   tileset.finalize();
@@ -87,7 +87,7 @@ test.each([
   const grandchild = createTile('grandchild', 2, child);
   root.children = [child];
   child.children = [grandchild];
-  root.isLoaded = true;
+  root.isSettled = true;
   const tiles = [root, child, grandchild];
   const tileset = createStructuralTileset(tiles, strategy);
   const view = new SharedTile2DView(tileset as any) as any;
@@ -99,7 +99,7 @@ test.each([
   expect(view._getVisibleTiles()).toEqual(tiles.filter(tile => view._state.get(tile)?.isVisible));
   expect(view._updateTileStates()).toBe(false);
   expect(view.isTileVisible(child)).toBe(false);
-  grandchild.isLoaded = true;
+  grandchild.isSettled = true;
   view._updateTileStates();
   expect(view.isTileVisible(root)).toBe(false);
   expect(view.isTileVisible(grandchild)).toBe(true);
@@ -112,7 +112,7 @@ test('SharedTile2DView traverses unloaded descendants and culls geographic and c
   const grandchild = createTile('grandchild', 2, child);
   root.children = [child];
   child.children = [grandchild];
-  grandchild.isLoaded = true;
+  grandchild.isSettled = true;
   const view = new SharedTile2DView(
     createStructuralTileset([root, child, grandchild], STRATEGY_DEFAULT) as any
   ) as any;
@@ -144,7 +144,7 @@ function createTile(id: string, zoom: number, parent: any = null): any {
     index: {x: 0, y: 0, z: zoom},
     parent,
     children: null,
-    isLoaded: false,
+    isSettled: false,
     content: null,
     needsReload: false,
     bbox: {west: 0, south: 0, east: 1, north: 1}

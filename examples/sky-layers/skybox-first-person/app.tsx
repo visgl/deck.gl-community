@@ -26,6 +26,8 @@ const FLOOR = [
 
 export function mountSkyboxFirstPersonExample(container: HTMLElement): () => void {
   const rootElement = createRoot(container);
+  // WebGPU has no clearColor pipeline parameter; the page shows through the transparent canvas.
+  rootElement.style.background = '#000';
   const overlay = createOverlay(rootElement.ownerDocument);
   rootElement.appendChild(overlay);
 
@@ -34,7 +36,6 @@ export function mountSkyboxFirstPersonExample(container: HTMLElement): () => voi
     views: FIRST_PERSON_VIEW,
     initialViewState: INITIAL_VIEW_STATE,
     controller: true,
-    parameters: {clearColor: [0, 0, 0, 1]},
     layers: [
       new SkyboxLayer({
         id: 'skybox',

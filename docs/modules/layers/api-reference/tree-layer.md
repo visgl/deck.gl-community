@@ -187,7 +187,7 @@ for a sheltered layer.
 
 ## Shadows
 
-Use deck.gl's `LightingEffect` with a `DirectionalLight` whose `_shadow` is `true`. The effect
+Use deck.gl's `LightingEffect` with a `DirectionalLight` whose `castShadows` is `true`. The effect
 sets the shadow map's coverage, resolution and color. `TreeLayer` casts and receives shadows on
 WebGL2 and WebGPU and keeps its caster geometry stable across visible canopy LOD changes.
 Set `shadowEnabled: false` to stop trees from casting. Separate ground and terrain layers need

@@ -1,5 +1,5 @@
 import {describe, expect, it, vi} from 'vitest';
-import {WebMercatorViewport, _GlobeViewport as GlobeViewport} from '@deck.gl/core';
+import {WebMercatorViewport, GlobeViewport} from '@deck.gl/core';
 import {SharedMVTLayer, SharedTileset2D} from '../../../src/geo-layers';
 import {SharedTile2DView} from '../../../src/geo-layers/shared-tile-2d-layer/shared-tile-2d-view';
 import {getMVTDataInWGS84} from '../../../src/geo-layers/shared-mvt-layer/shared-mvt-layer';

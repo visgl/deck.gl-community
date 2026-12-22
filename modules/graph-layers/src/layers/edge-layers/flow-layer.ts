@@ -21,7 +21,8 @@ export class FlowLayer extends CompositeLayer {
           getSourcePosition: e => getLayoutInfo(e).sourcePosition,
           getTargetPosition: e => getLayoutInfo(e).targetPosition,
           parameters: {
-            depthTest: false
+            depthCompare: 'always',
+            depthWriteEnabled: false
           },
           updateTriggers: {
             all: this.props.transitions,

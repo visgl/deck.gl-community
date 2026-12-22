@@ -25,7 +25,7 @@ import type {
 } from '@loaders.gl/core/loader-utils';
 import {supportsSourceCreation} from '@loaders.gl/core/loader-utils';
 import {getGeoMetadata} from '@loaders.gl/core/schema';
-import {Tile2DHeader, Tileset2D, type Tileset2DProps} from '@loaders.gl/tiles/tileset-2d';
+import {Tile2D, Tileset2D, type Tileset2DProps} from '@loaders.gl/tiles/tileset-2d';
 import {isArrowTable} from '@math.gl/core/arrow';
 import {Matrix4} from '@math.gl/core/matrix';
 import {type NumericArray} from '@math.gl/core/types';
@@ -69,14 +69,14 @@ export type Tile2DSourceLayerProps<DataT = unknown> = Omit<
     /** Called when a tile payload cannot be fetched or parsed. */
     onTileError?: (error: unknown, tileParameters?: unknown) => void;
     /** Called when the viewport's currently selected tiles are loaded. */
-    onTilesLoad?: (tiles: Tile2DHeader<DataT>[]) => void;
+    onTilesLoad?: (tiles: Tile2D<DataT>[]) => void;
     /** Custom sub-layer factory for non-local shared-tile rendering. */
     renderSubLayers?: (
       props: Tile2DSourceLayerProps<DataT> & {
         id: string;
         data: DataT;
         _offset: number;
-        tile: Tile2DHeader<DataT>;
+        tile: Tile2D<DataT>;
         tileSource: TileSourceRuntime;
         /**
          * Bounds of the source as `[west, south, east, north]`: `extent`, else
@@ -117,9 +117,9 @@ export type Tile2DSourceLayerPickingInfo<
   SubLayerPickingInfo = PickingInfo
 > = SubLayerPickingInfo & {
   /** Picked tile when a tile sub-layer is hit. */
-  tile?: Tile2DHeader<DataT>;
+  tile?: Tile2D<DataT>;
   /** Tile that produced the picked sub-layer. */
-  sourceTile: Tile2DHeader<DataT>;
+  sourceTile: Tile2D<DataT>;
   /** Concrete sub-layer instance that handled the pick. */
   sourceTileSubLayer: Layer;
 };
@@ -263,7 +263,7 @@ export class Tile2DSourceLayer<DataT = any> extends CompositeLayer<Tile2DSourceL
         tilesetView.selectedTiles?.every(tile => {
           const cachedLayers = tileLayers.get(tile.id);
           return (
-            tile.isLoaded &&
+            tile.isSettled &&
             (!tile.content || !cachedLayers || cachedLayers.every(layer => layer.isLoaded))
           );
         })
@@ -365,7 +365,7 @@ export class Tile2DSourceLayer<DataT = any> extends CompositeLayer<Tile2DSourceL
     if (!sourceLayer) {
       throw new Error('Tile2DSourceLayer picking info requires a source layer.');
     }
-    const sourceTile: Tile2DHeader<DataT> = (sourceLayer.props as any).tile;
+    const sourceTile: Tile2D<DataT> = (sourceLayer.props as any).tile;
     const info = params.info as Tile2DSourceLayerPickingInfo<DataT>;
     if (info.picked) {
       info.tile = sourceTile;
@@ -396,7 +396,7 @@ export class Tile2DSourceLayer<DataT = any> extends CompositeLayer<Tile2DSourceL
     if (!this.state.tileset) {
       return true;
     }
-    const {tile} = (layer as Layer<{tile: Tile2DHeader<DataT>}>).props;
+    const {tile} = (layer as Layer<{tile: Tile2D<DataT>}>).props;
     const tilesetView = this._getOrCreateTilesetView(this._getViewportKey());
     return tilesetView.isTileVisible(
       tile,
@@ -432,7 +432,7 @@ export class Tile2DSourceLayer<DataT = any> extends CompositeLayer<Tile2DSourceL
 
     return tileset.tiles.map(tile => {
       let layers = tileLayers.get(tile.id);
-      if (!tile.isLoaded && !tile.content) {
+      if (!tile.isSettled && !tile.content) {
         return layers;
       }
       if (!layers) {
@@ -678,20 +678,20 @@ export class Tile2DSourceLayer<DataT = any> extends CompositeLayer<Tile2DSourceL
   }
 
   /** Clears cached sub-layers when a tile loads. */
-  private _onTileLoad(tile: Tile2DHeader<DataT>): void {
+  private _onTileLoad(tile: Tile2D<DataT>): void {
     this.state.tileLayers.delete(tile.id);
     this.setNeedsUpdate();
   }
 
   /** Clears cached sub-layers when a tile errors. */
-  private _onTileError(error: any, tile: Tile2DHeader<DataT>): void {
+  private _onTileError(error: any, tile: Tile2D<DataT>): void {
     this.state.tileLayers.delete(tile.id);
     this.props.onTileError?.(error, tile);
     this.setNeedsUpdate();
   }
 
   /** Removes cached sub-layers when a tile is evicted. */
-  private _onTileUnload(tile: Tile2DHeader<DataT>): void {
+  private _onTileUnload(tile: Tile2D<DataT>): void {
     this.state.tileLayers.delete(tile.id);
   }
 
@@ -805,7 +805,7 @@ function defaultRenderSubLayers<DataT>(
     id: string;
     data: DataT;
     _offset: number;
-    tile: Tile2DHeader<DataT>;
+    tile: Tile2D<DataT>;
     tileSource: TileSourceRuntime;
     sourceBounds?: [number, number, number, number] | null;
   }
