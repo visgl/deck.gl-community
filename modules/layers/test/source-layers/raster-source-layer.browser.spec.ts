@@ -118,6 +118,8 @@ async function expectStripeDrawn(
     document.body.append(canvas);
     deck = new Deck({
       canvas,
+      // The pixel read below uses the WebGL context.
+      deviceProps: {type: 'webgl'},
       width,
       height,
       useDevicePixels: false,

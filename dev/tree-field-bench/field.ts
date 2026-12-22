@@ -217,13 +217,13 @@ const deck = new FieldDeck({
     if (status) status.textContent = error.message;
   },
   onBeforeRender({device}) {
-    const gl = device.handle as WebGL2RenderingContext;
+    const gl = device.type === 'webgl' ? (device.handle as WebGL2RenderingContext) : undefined;
     if (!gl || !sampleGpu || !timer || measuredDraws % 4) return;
     activeQuery = gl.createQuery();
     if (activeQuery) gl.beginQuery(timer.TIME_ELAPSED_EXT, activeQuery);
   },
   onAfterRender({device}) {
-    const gl = device.handle as WebGL2RenderingContext;
+    const gl = device.type === 'webgl' ? (device.handle as WebGL2RenderingContext) : undefined;
     updatePlayground?.(performance.now());
     window.treeFieldBench ??= {
       measure: (path, frames, warmup) => measure(gl, path, frames, warmup)

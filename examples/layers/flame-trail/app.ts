@@ -52,6 +52,9 @@ export function mountFlameTrailExample(
   });
   const deck = new Deck<OrbitView>({
     device: options.device,
+    // Without a device, deck.gl would pick WebGPU where available, but the scene above was chosen
+    // for WebGL.
+    ...(!options.device && {deviceProps: {type: 'webgl'}}),
     parent: root,
     views: new OrbitView({id: 'fire', orbitAxis: 'Z', orthographic: true}),
     initialViewState: viewState,
