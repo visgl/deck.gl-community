@@ -19,6 +19,7 @@ import type {TextureCubeData} from '@luma.gl/engine';
 import type {ShaderModule} from '@luma.gl/shaders';
 import {convertLoadedCubemapToTextureData, createCubemapLoadOptions} from './cubemap-utils';
 import {getSkyModelRotation, getSkyProjectionProps, skyProjection} from './sky-projection';
+import {withPipelineParameters} from '../../utils/draw-options';
 
 const SKYBOX_PARAMETERS: RenderPipelineParameters = {
   // The camera is inside the cube, so cull the faces that point toward it.
@@ -150,11 +151,10 @@ export class SkyboxLayer<
     const {mirrored} = getSkyModelRotation(this.props.modelMatrix);
     const skyboxParameters = mirrored ? MIRRORED_SKYBOX_PARAMETERS : SKYBOX_PARAMETERS;
     model.setParameters({...model.parameters, ...skyboxParameters});
-    const drawOptions = this.getModelDrawOptions(model, opts);
-    model.draw(this.context.renderPass, {
-      ...drawOptions,
-      pipelineParameters: {...drawOptions?.pipelineParameters, ...skyboxParameters}
-    });
+    model.draw(
+      this.context.renderPass,
+      withPipelineParameters(this.getModelDrawOptions(model, opts), skyboxParameters)
+    );
   }
 
   /** Creates the luma.gl model used to render the skybox cube. */

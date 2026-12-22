@@ -7,6 +7,7 @@ import type {Color, DefaultProps, LayerProps, Position, UpdateParameters} from '
 import type {RenderPipelineParameters} from '@luma.gl/core';
 import {Model} from '@luma.gl/engine';
 import {rainUniforms, RAIN_FS, RAIN_VS, RAIN_WGSL} from './rain-layer-shaders';
+import {withPipelineParameters} from '../../utils/draw-options';
 
 type _RainLayerProps = {
   /** Center of the rain volume in the layer's coordinate system. */
@@ -134,6 +135,10 @@ export class RainLayer extends Layer<Required<_RainLayerProps>> {
     });
     // Deck applies its pass defaults before draw, including WebGPU depth writes.
     model.setParameters({...model.parameters, ...RAIN_PARAMETERS});
-    model.draw(renderPass, this.getModelDrawOptions(model, opts));
+    // Streaks are double-sided, so view overrides such as GlobeView's culling must not apply.
+    model.draw(
+      renderPass,
+      withPipelineParameters(this.getModelDrawOptions(model, opts), RAIN_PARAMETERS)
+    );
   }
 }

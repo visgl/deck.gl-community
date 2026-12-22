@@ -13,6 +13,7 @@ import {Geometry, Model, ShaderInputs} from '@luma.gl/engine';
 import {Matrix4} from '@math.gl/core/matrix';
 import {isGlobeViewport} from '../../geo-layers/utils/is-globe-viewport';
 import {SKY_FS, SKY_VS, SKY_WGSL, skyUniforms} from './sky-layer-shaders';
+import {withPipelineParameters} from '../../utils/draw-options';
 
 type Direction = readonly [number, number, number];
 
@@ -174,6 +175,10 @@ export class ProceduralSkyLayer<ExtraProps extends {} = {}> extends Layer<
       }
     });
     model.setParameters({...model.parameters, ...BACKGROUND_PARAMETERS});
-    model.draw(renderPass, this.getModelDrawOptions(model, opts));
+    // The sky's straight-alpha blend and depth state take precedence over deck's draw overrides.
+    model.draw(
+      renderPass,
+      withPipelineParameters(this.getModelDrawOptions(model, opts), BACKGROUND_PARAMETERS)
+    );
   }
 }
