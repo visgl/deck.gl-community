@@ -40,12 +40,14 @@ that affect `@deck.gl-community` code:
   `DeckOverlay` defaults to WebGL for its synchronous pick methods; pass `deviceProps` to
   choose another device.
 - deck.gl removes `@deck.gl/react/legacy`. `DeckGL` from `@deck.gl/react` is now a React
-  renderer whose children are deck.gl elements; see the deck.gl upgrade guide. Some React
-  snippets in these docs still show the classic wrapper.
+  renderer whose children are deck.gl elements; see deck.gl's
+  [migration guide](https://github.com/visgl/deck.gl/blob/master/docs/developer-guide/react/migrate-from-deckgl-react.md).
+  The React snippets in these docs import `{DeckGL}` from `@deck.gl/react`, and put
+  react-map-gl maps in `<Html behind>`.
 - With a MapLibre map, use `MapLibreOverlay` from `@deck.gl/maplibre`. `MapboxOverlay` now
   throws on MapLibre maps. The examples and docs use `MapLibreOverlay`.
-- Use `GlobeView` instead of `_GlobeView`. The playground JSON type name is still
-  `_GlobeView`.
+- Use `GlobeView` instead of `_GlobeView`. In playground JSON, use `"@@type": "GlobeView"`;
+  `_GlobeView` still loads but is deprecated.
 - The playground no longer has a `GreatCircleLayer` schema, because deck.gl removed the layer.
   Use `ArcLayer` with `greatCircle: true`. The playground also dropped deprecated props that
   deck.gl removed, such as `ScatterplotLayer` `outline` and `TextLayer` `backgroundColor`.
@@ -154,7 +156,8 @@ deck.gl's [migration guide](https://github.com/visgl/deck.gl/blob/master/docs/de
 The root of `@deck.gl-community/react` now exports a JSX `Panel` component for the
 upstream Fiber renderer. Update existing imports for the DOM `Panel` and `useReactPanel` to
 `@deck.gl-community/react/legacy`. Import `DeckCanvas` from `@deck.gl-community/react`.
-Apps using the classic `DeckGL` wrapper can import it from `@deck.gl/react/legacy`.
+deck.gl 10 has no classic `DeckGL` wrapper: import `{DeckGL}` from `@deck.gl/react`, which needs
+React 19.
 
 The React `Button`, `Icon`, `LongPressButton`, `Modal`, and `ReactPanel` exports are removed.
 Use `useReactPanel` with the DOM `Panel` for React content and `ModalPanelContainer`
