@@ -210,7 +210,9 @@ export class Tile2DSourceLayer<DataT = any> extends CompositeLayer<Tile2DSourceL
     debounceTime: 0,
     zoomOffset: 0,
     showTileBorders: true,
-    renderSubLayers: defaultRenderSubLayers,
+    // As in deck.gl's TileLayer, a new function does not rebuild the tiles. Use `updateTriggers`.
+    renderSubLayers: {type: 'function', value: defaultRenderSubLayers},
+    onTilesLoad: {type: 'function', value: null, optional: true},
     onSourceError: {type: 'function', value: () => {}}
   };
 
