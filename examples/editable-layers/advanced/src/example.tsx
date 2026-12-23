@@ -1225,6 +1225,7 @@ export function Example() {
     _subLayerProps,
 
     parameters: {
+      depthCompare: 'less-equal',
       depthWriteEnabled: false,
       blend: true,
       blendColorOperation: 'add',
