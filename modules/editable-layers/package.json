@@ -74,6 +74,7 @@
     "@turf/union": "^7.2.0",
     "@types/geojson": "^7946.0.16",
     "lodash.throttle": "^4.1.1",
+    "mjolnir.js": "^3.1.1",
     "preact": "^10.17.0"
   },
   "peerDependencies": {
