@@ -38,6 +38,20 @@ test('globe atmosphere fades are configurable', () => {
   expect(getGlobeAtmosphereStrength(5e5, {limbFade: [0, 1e5]}).limb).toBe(1);
 });
 
+test('the limb fade starts no lower than a tall shell, so it does not cut off at the boundary', () => {
+  for (const height of [400_000, 1_000_000]) {
+    // The camera enters the shell at `height`, where the shader turns the limb off.
+    expect(getGlobeAtmosphereStrength(height, {height}).limb, `height ${height}`).toBe(0);
+    expect(getGlobeAtmosphereStrength(height + 830_000, {height}).limb).toBe(1);
+    const middle = getGlobeAtmosphereStrength(height + 415_000, {height}).limb;
+    expect(middle).toBeGreaterThan(0);
+    expect(middle).toBeLessThan(1);
+  }
+  // The default 32 km shell keeps the documented fade.
+  expect(getGlobeAtmosphereStrength(120_000, {height: 32_000}).limb).toBe(0);
+  expect(getGlobeAtmosphereStrength(950_000, {height: 32_000}).limb).toBe(1);
+});
+
 test('SkyLayer selects a globe atmosphere lit by the real sun, drawn last', () => {
   const timestamp = Date.UTC(2026, 9, 4, 13);
   const layer = new SkyLayer({id: 'sky', timestamp});
@@ -80,6 +94,13 @@ test('SkyLayer atmosphere options reach the globe layer and can be turned off', 
   const disabled = new SkyLayer({id: 'sky', atmosphere: false});
   disabled.context = {viewport} as any;
   expect(disabled.renderLayers().some(child => child instanceof GlobeAtmosphereLayer)).toBe(false);
+
+  const off = new SkyLayer({id: 'sky', atmosphere: {enabled: 0}});
+  off.context = {viewport} as any;
+  expect(
+    off.renderLayers().some(child => child instanceof GlobeAtmosphereLayer),
+    '`enabled: 0` turns the globe atmosphere off'
+  ).toBe(false);
 
   const map = new SkyLayer({id: 'sky'});
   map.context = {

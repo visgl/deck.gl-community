@@ -27,10 +27,15 @@ export type GlobeAtmosphereLayerProps = LayerProps & {
   /**
    * Camera altitudes `[none, full]` over which night shading fades in.
    * Default `[1500000, 12000000]`: no night near the ground, full night from space.
-   * Use `[0, 0]` to keep night shading at every altitude.
+   * Use `[0, 0]` to keep night shading at every altitude that `GlobeView` draws as a globe.
+   * Above zoom 12 deck.gl's `GlobeView` switches to a flat Web Mercator viewport, where this
+   * layer does not draw, so the night ends there.
    */
   nightFade?: Readonly<[number, number]>;
-  /** Camera altitudes `[none, full]` over which the limb glow fades in. Default `[120000, 950000]`. */
+  /**
+   * Camera altitudes `[none, full]` over which the limb glow fades in. Default `[120000, 950000]`.
+   * The fade never starts below `height`: from inside the shell there is no limb to see.
+   */
   limbFade?: Readonly<[number, number]>;
 };
 
@@ -90,14 +95,21 @@ function smoothstep(edge0: number, edge1: number, value: number): number {
  */
 export function getGlobeAtmosphereStrength(
   altitude: number,
-  props: Pick<GlobeAtmosphereLayerProps, 'nightDarkness' | 'nightFade' | 'intensity' | 'limbFade'>
+  props: Pick<
+    GlobeAtmosphereLayerProps,
+    'nightDarkness' | 'nightFade' | 'intensity' | 'limbFade' | 'height'
+  >
 ): {night: number; limb: number} {
   const {nightDarkness = 0.85, nightFade = [1.5e6, 1.2e7]} = props;
-  const {intensity = 1, limbFade = [1.2e5, 9.5e5]} = props;
+  const {intensity = 1, limbFade = [1.2e5, 9.5e5], height = 32000} = props;
+  // The limb is not drawn from inside the shell, so start its fade at the shell top at the latest,
+  // keeping the fade's width, instead of cutting it off at the shell boundary.
+  const limbStart = Math.max(limbFade[0], height);
+  const limbEnd = limbStart + Math.max(limbFade[1] - limbFade[0], 0);
   return {
     night:
       Math.min(Math.max(nightDarkness, 0), 1) * smoothstep(nightFade[0], nightFade[1], altitude),
-    limb: Math.max(intensity, 0) * smoothstep(limbFade[0], limbFade[1], altitude)
+    limb: Math.max(intensity, 0) * smoothstep(limbStart, limbEnd, altitude)
   };
 }
 

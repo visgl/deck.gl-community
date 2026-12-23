@@ -65,18 +65,21 @@ upload no geometry. The pass ignores depth so that it can shade tall 3D tiles. I
 depth and does not participate in picking.
 
 Options are passed through `atmosphere`, for example
-`new SkyLayer({atmosphere: {nightFade: [0, 0]}})` to keep the night at every altitude.
+`new SkyLayer({atmosphere: {nightFade: [0, 0]}})` to keep the night at every altitude, and
+`atmosphere: {enabled: 0}` (or `atmosphere: false`) turns it off.
+Above zoom 12 deck.gl's `GlobeView` switches to a flat Web Mercator viewport. There `SkyLayer` draws
+the flat `AtmosphereLayer`, which has no night side, so even `nightFade: [0, 0]` ends at zoom 12.
 
 | Prop | Default | Description |
 | --- | --- | --- |
-| `sunDirection` | from `SkyLayer` | Globe-centered unit vector toward the sun, from `skyDirectionToGlobe`. `SkyLayer` computes it from `timestamp`; an `atmosphere.sunDirection` overrides it for the atmosphere only |
+| `sunDirection` | from `SkyLayer` | Globe-centered unit vector toward the sun, from `skyDirectionToGlobe`. `SkyLayer` computes it from `timestamp`; an `atmosphere.sunDirection` overrides it for the globe atmosphere only. Flat maps ignore it, because they use a local east/north/up sun |
 | `color` | `[0.4, 0.65, 1]` | Linear RGB color of the sunlit limb |
 | `intensity` | `1` | Limb glow multiplier |
 | `height` | `32000` | Displayed shell height in metres, about 1.005 Earth radii |
 | `planetRadius` | `6371000` | Planet radius in metres |
 | `nightDarkness` | `0.85` | Fraction of light removed on the night side. `0` turns the night off |
-| `nightFade` | `[1500000, 12000000]` | Camera altitudes in metres over which the night fades in |
-| `limbFade` | `[120000, 950000]` | Camera altitudes in metres over which the limb fades in |
+| `nightFade` | `[1500000, 12000000]` | Camera altitudes in metres over which the night fades in. It ends at zoom 12, where `GlobeView` turns flat |
+| `limbFade` | `[120000, 950000]` | Camera altitudes in metres over which the limb fades in. The fade starts no lower than `height` |
 
 Stars and the limb add light to the background. Give the Deck canvas or the page a dark
 background, for example `style: {background: 'black'}` on `Deck`, so that they show.

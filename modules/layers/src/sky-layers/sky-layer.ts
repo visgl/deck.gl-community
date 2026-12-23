@@ -32,7 +32,9 @@ export type SkyLayerProps = LayerProps & {
   clouds?: boolean | (CloudProps & GlobeCloudProps);
   /**
    * Local scattering sky on flat maps. On a globe, a sunlit limb and night-side shading
-   * ({@link GlobeAtmosphereLayer}) drawn over the layers before this one.
+   * ({@link GlobeAtmosphereLayer}) drawn over the layers before this one. `enabled: 0` turns both
+   * off. `sunDirection` applies on a globe only, as a globe-centered vector; flat maps always use
+   * the computed local sun.
    */
   atmosphere?: boolean | Partial<AtmosphereLayerProps & GlobeAtmosphereLayerProps>;
 };
@@ -116,7 +118,7 @@ export class SkyLayer extends CompositeLayer<SkyLayerProps> {
             )
         : null,
       // Last, so that night shading also covers globe clouds, stars and the surface below.
-      atmosphere && globe
+      atmosphere && globe && (atmosphereProps.enabled ?? 1)
         ? new GlobeAtmosphereLayer(
             this.getSubLayerProps({id: 'globe-atmosphere'}),
             // The computed sun is the default; an explicit `atmosphere.sunDirection` overrides it.
