@@ -113,7 +113,11 @@ export const EditableGeoJsonLayerPropsSchema = CompositeLayerPropsSchema.extend(
   getEditHandleIconSize: number,
   getEditHandleIconColor: ColorAccessorSchema.optional(),
   getEditHandleIconAngle: number,
-  billboard: z.boolean().optional()
+  billboard: z.boolean().optional(),
+  eventTarget: ConstantSchema.nullable()
+    .optional()
+    .describe('Element receiving editing input, supplied as a registered constant.'),
+  autoPreventMapInteractions: z.boolean().optional()
 });
 /** Editable H3 cluster props; cell selection indexes refer to the input row array. */
 export const EditableH3ClusterLayerPropsSchema = EditableGeoJsonLayerPropsSchema.extend({
@@ -131,7 +135,11 @@ export const SelectionLayerPropsSchema = CompositeLayerPropsSchema.extend({
   selectionType: z.enum(['rectangle', 'polygon']).nullable().optional(),
   lineDashJustified: z.boolean().optional(),
   getLineDashArray: createAccessorSchema(Vector2Schema).optional(),
-  getTentativeLineDashArray: createAccessorSchema(Vector2Schema).optional()
+  getTentativeLineDashArray: createAccessorSchema(Vector2Schema).optional(),
+  eventTarget: ConstantSchema.nullable()
+    .optional()
+    .describe('Element receiving editing input, supplied as a registered constant.'),
+  autoPreventMapInteractions: z.boolean().optional()
 });
 /** Elevated edit handles share Scatterplot and Line style props. */
 export const ElevatedEditHandleLayerPropsSchema = CompositeLayerPropsSchema.extend({

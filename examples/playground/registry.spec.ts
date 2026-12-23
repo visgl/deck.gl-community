@@ -129,10 +129,15 @@ test('workspace layer exports cannot be added without a website registration', (
 
 test('editor schema discriminators cover exactly the registered layer and view names', () => {
   const types = new Set<string>();
+  // zod moves a discriminated union's literals into $defs, so follow references to them.
+  const definitions = (resolver.jsonSchema.$defs ?? {}) as Record<string, {const?: unknown}>;
+  type SchemaNode = {const?: unknown; $ref?: string};
+  const dereference = (schema?: SchemaNode) =>
+    schema?.$ref?.startsWith('#/$defs/') ? definitions[schema.$ref.slice(8)] : schema;
   function visit(value: unknown) {
     if (!value || typeof value !== 'object') return;
-    const node = value as {properties?: Record<string, {const?: unknown}>};
-    const discriminator = node.properties?.['@@type']?.const;
+    const node = value as {properties?: Record<string, SchemaNode>};
+    const discriminator = dereference(node.properties?.['@@type'])?.const;
     if (typeof discriminator === 'string') types.add(discriminator);
     for (const child of Object.values(node)) visit(child);
   }
