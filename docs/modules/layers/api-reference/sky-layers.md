@@ -28,17 +28,65 @@ const sky = new SkyLayer({
 });
 ```
 
-Place the sky before opaque scene layers. The sky uses the viewport's position as the observer
-unless you supply `observer`. Advance `timestamp` to animate astronomical time and `time` in
-seconds to animate cloud drift. On a globe, `SkyLayer` selects spherical clouds and uses the
+The sky uses the viewport's position as the observer unless you supply `observer`. Advance
+`timestamp` to animate astronomical time and `time` in seconds to animate cloud drift. On a
+globe, `SkyLayer` selects spherical clouds and a [globe atmosphere](#globe-atmosphere) over the
 application's space background. In a local geographic view it uses atmospheric scattering and
 local clouds. The cloud layers model procedural formations.
+
+Celestial components are depth tested, so they stay behind opaque geometry whether the sky is
+drawn before or after it. On a globe, place `SkyLayer` after the globe surface or tiles, so that
+the atmosphere can shade their night side. Layers after `SkyLayer` are not shaded.
+
+## Globe atmosphere
+
+One layer adds a sunlit globe to `GlobeView`:
+
+```ts
+import {Deck, GlobeView} from '@deck.gl/core';
+import {SkyLayer} from '@deck.gl-community/layers/sky-layers';
+
+new Deck({views: new GlobeView(), layers: [tiles, new SkyLayer()]});
+```
+
+`tiles` is any globe surface: a `TileLayer` of bitmaps, a `Tile3DLayer` or a textured sphere.
+`SkyLayer` adds stars, sun, moon, clouds and a `GlobeAtmosphereLayer` lit by the sun at the
+current time. Pass `timestamp` to choose another time. The globe atmosphere draws:
+
+- a thin blue limb on the sunlit edge of the planet, and
+- a night side that darkens the layers below it.
+
+The night is strongest from space and fades out as the camera descends, so that places near the
+ground are fully lit. Below 120 km both effects are off and the layer does not draw.
+
+The layer ray-traces a thin shell from one full-screen triangle. It has no geometry, and the sun,
+night, limb and opacity are uniforms, so zooming and animating time compile no shaders and
+upload no geometry. The pass ignores depth so that it can shade tall 3D tiles. It does not write
+depth and does not participate in picking.
+
+Options are passed through `atmosphere`, for example
+`new SkyLayer({atmosphere: {nightFade: [0, 0]}})` to keep the night at every altitude.
+
+| Prop | Default | Description |
+| --- | --- | --- |
+| `sunDirection` | from `SkyLayer` | Globe-centered unit vector toward the sun, from `skyDirectionToGlobe` |
+| `color` | `[0.4, 0.65, 1]` | Linear RGB color of the sunlit limb |
+| `intensity` | `1` | Limb glow multiplier |
+| `height` | `32000` | Displayed shell height in metres, about 1.005 Earth radii |
+| `planetRadius` | `6371000` | Planet radius in metres |
+| `nightDarkness` | `0.85` | Fraction of light removed on the night side. `0` turns the night off |
+| `nightFade` | `[1500000, 12000000]` | Camera altitudes in metres over which the night fades in |
+| `limbFade` | `[120000, 950000]` | Camera altitudes in metres over which the limb fades in |
+
+Stars and the limb add light to the background. Give the Deck canvas or the page a dark
+background, for example `style: {background: 'black'}` on `Deck`, so that they show.
 
 | Export | Purpose |
 | --- | --- |
 | `SkyLayer` | Composite sky with one observer and astronomical clock |
 | `AtmosphereLayer`, `CloudLayer` | Local atmospheric scattering and clouds |
 | `GlobeCloudLayer` | Spherical cloud shell |
+| `GlobeAtmosphereLayer` | Sunlit limb and night-side shading on a globe |
 | `SunLayer`, `MoonLayer` | Sun and moon disks |
 | `StarfieldLayer` | Stellar catalog rendered in observer coordinates |
 

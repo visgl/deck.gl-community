@@ -28,6 +28,7 @@ for (const [identifier, setter] of [
   ['sun', scene.setSun],
   ['moon', scene.setMoon],
   ['stars', scene.setStars],
+  ['atmosphere', scene.setAtmosphere],
   ['animate', scene.setAnimate]
 ] as const) {
   const input = document.querySelector<HTMLInputElement>(`#${identifier}`)!;

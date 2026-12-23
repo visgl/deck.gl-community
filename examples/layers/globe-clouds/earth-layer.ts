@@ -24,7 +24,8 @@ const earthScene = {
     moonDirection: 'vec3<f32>',
     moonColor: 'vec3<f32>',
     moonIntensity: 'f32',
-    camera: 'vec3<f32>'
+    camera: 'vec3<f32>',
+    lighting: 'f32'
   },
   source: `struct earthSceneUniforms {
     viewProjectionMatrix: mat4x4f,
@@ -33,6 +34,7 @@ const earthScene = {
     moonColor: vec3f,
     moonIntensity: f32,
     camera: vec3f,
+    lighting: f32,
   };
     @group(3) @binding(auto) var<uniform> earthScene: earthSceneUniforms;
     @group(3) @binding(auto) var earthTexture: texture_2d<f32>;
@@ -44,6 +46,7 @@ const earthScene = {
     vec3 moonColor;
     float moonIntensity;
     vec3 camera;
+    float lighting;
   } earthScene;`,
   fs: `layout(std140) uniform earthSceneUniforms {
     mat4 viewProjectionMatrix;
@@ -52,6 +55,7 @@ const earthScene = {
     vec3 moonColor;
     float moonIntensity;
     vec3 camera;
+    float lighting;
   } earthScene;
     uniform sampler2D earthTexture;`
 } as const satisfies ShaderModule;
@@ -62,6 +66,8 @@ type EarthLayerProps = LayerProps & {
   moonDirection: NumberArray3;
   moonColor: NumberArray3;
   moonIntensity: number;
+  /** 1 shades day and night here; 0 draws the bare texture, like photorealistic tiles. */
+  lighting: number;
 };
 
 /** Example-owned surface; the cloud layer also works with other GlobeView terrain layers. */
@@ -105,7 +111,8 @@ export class EarthLayer extends Layer<EarthLayerProps> {
         moonDirection: this.props.moonDirection,
         moonColor: this.props.moonColor,
         moonIntensity: this.props.moonIntensity,
-        camera: view.camera
+        camera: view.camera,
+        lighting: this.props.lighting
       }
     });
     this.state.model.setBindings({
@@ -143,7 +150,8 @@ struct EarthVertex {
   let sunlight = max(dot(normal, normalize(earthScene.sunDirection)), 0.0);
   let moonlight = max(dot(normal, normalize(earthScene.moonDirection)), 0.0) * earthScene.moonIntensity;
   let night = 1.0 - smoothstep(0.0, 0.15, sunlight);
-  return vec4f(surface * (vec3f(0.035 + sunlight * 0.965) + earthScene.moonColor * moonlight * night), 1.0);
+  let shade = vec3f(0.035 + sunlight * 0.965) + earthScene.moonColor * moonlight * night;
+  return vec4f(surface * mix(vec3f(1.0), shade, earthScene.lighting), 1.0);
 }`;
 const VERTEX_SHADER = /* glsl */ `#version 300 es
 in vec3 positions; out vec3 normal;
@@ -162,5 +170,6 @@ void main() {
   float sunlight = max(dot(direction, normalize(earthScene.sunDirection)), 0.0);
   float moonlight = max(dot(direction, normalize(earthScene.moonDirection)), 0.0) * earthScene.moonIntensity;
   float night = 1.0 - smoothstep(0.0, 0.15, sunlight);
-  fragColor = vec4(texture(earthTexture, coordinates).rgb * (vec3(0.035 + sunlight * 0.965) + earthScene.moonColor * moonlight * night), 1.0);
+  vec3 shade = vec3(0.035 + sunlight * 0.965) + earthScene.moonColor * moonlight * night;
+  fragColor = vec4(texture(earthTexture, coordinates).rgb * mix(vec3(1.0), shade, earthScene.lighting), 1.0);
 }`;

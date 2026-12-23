@@ -10,6 +10,10 @@ This page lists module additions and major changes in each release. For detailed
   WebGL2 and WebGPU. `SplatLayer` casts them on WebGL2.
 - **playground:** schemas cover the `autoDepthBias` and `shadowEnabled` layer props and the
   `TileLayer` `lodStrategy` and `_maxNewTilesPerFrame` props.
+- **layers:** [GlobeAtmosphereLayer](./modules/layers/api-reference/sky-layers.md#globe-atmosphere)
+  draws a sunlit blue limb and a night side over a `GlobeView` globe or 3D tiles. `SkyLayer`
+  now draws it on globes by default; pass `atmosphere: false` to keep the previous look.
+  The night side is strong from space and fades out as the camera descends.
 
 ## v10.0.0-alpha.4
 
