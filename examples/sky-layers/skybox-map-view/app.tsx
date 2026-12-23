@@ -46,6 +46,8 @@ export function mountSkyboxMapViewExample(
   attribution.innerHTML =
     '© <a href="https://carto.com/attributions">CARTO</a> · © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>';
   rootElement.appendChild(attribution);
+  // WebGPU has no clearColor pipeline parameter; the page shows through the transparent canvas.
+  rootElement.style.background = '#000';
   if (options.showInfoOverlay !== false) {
     rootElement.appendChild(createOverlay(rootElement.ownerDocument));
   }
@@ -61,7 +63,6 @@ export function mountSkyboxMapViewExample(
       touchRotate: true,
       maxPitch: MAX_PITCH
     },
-    parameters: {clearColor: [0, 0, 0, 1]},
     widgets: options.widgets ?? [],
     layers: [
       new SkyboxLayer({

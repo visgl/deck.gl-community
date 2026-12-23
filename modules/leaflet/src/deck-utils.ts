@@ -28,6 +28,9 @@ export function createDeckInstance(
     const viewState = getViewState(map);
     deck = new Deck({
       ...props,
+      // DeckOverlay's pickObject, pickMultipleObjects and pickObjects pick synchronously, which
+      // deck.gl supports only on WebGL, so prefer WebGL unless the app chooses another device.
+      deviceProps: {type: 'webgl', ...props.deviceProps},
       parent: container,
       controller: false,
       style: {zIndex: 'auto'},

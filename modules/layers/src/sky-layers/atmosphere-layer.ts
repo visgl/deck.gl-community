@@ -2,8 +2,14 @@
 // SPDX-License-Identifier: MIT
 // SPDX-FileCopyrightText: Copyright (c) vis.gl contributors
 
-import {Layer, picking, GlobeViewport, type LayerContext, type LayerProps} from '@deck.gl/core';
-import type {RenderPass} from '@luma.gl/core';
+import {
+  Layer,
+  picking,
+  GlobeViewport,
+  type LayerContext,
+  type LayerProps,
+  type LayerDrawOptions
+} from '@deck.gl/core';
 import {Model} from '@luma.gl/engine';
 import {atmosphere, type AtmosphereProps} from '@luma.gl/shaders';
 import {skyView, getSkyViewUniforms, SKY_VERTEX_SOURCE, SKY_VERTEX_SHADER} from './sky-view';
@@ -15,7 +21,12 @@ export type AtmosphereLayerProps = LayerProps & AtmosphereProps;
  */
 export class AtmosphereLayer extends Layer<AtmosphereLayerProps> {
   static override layerName = 'AtmosphereLayer';
-  static override defaultProps = {...atmosphere.defaultUniforms, pickable: false};
+  static override defaultProps = {
+    ...atmosphere.defaultUniforms,
+    // luma.gl 10.0.7 raised the module's default exposure to 3; keep this layer's tone mapping.
+    exposure: 1,
+    pickable: false
+  };
   declare state: {model: Model};
   override getAttributeManager() {
     return null;
@@ -48,7 +59,8 @@ export class AtmosphereLayer extends Layer<AtmosphereLayerProps> {
   override getModels(): Model[] {
     return this.state.model ? [this.state.model] : [];
   }
-  override draw({renderPass}: {renderPass: RenderPass}): void {
+  override draw(opts: LayerDrawOptions): void {
+    const {renderPass} = opts;
     const viewport = this.context.viewport;
     if (
       viewport instanceof GlobeViewport ||
@@ -72,7 +84,7 @@ export class AtmosphereLayer extends Layer<AtmosphereLayerProps> {
         opacity: this.props.opacity
       }
     });
-    this.state.model.draw(renderPass);
+    this.state.model.draw(renderPass, this.getModelDrawOptions(this.state.model, opts));
   }
   override finalizeState(context: LayerContext): void {
     this.state.model?.destroy();

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // SPDX-FileCopyrightText: Copyright (c) vis.gl contributors
 
-import {Deck, MapView, _GlobeView, type Viewport, type MapViewState} from '@deck.gl/core';
+import {Deck, MapView, GlobeView, type Viewport, type MapViewState} from '@deck.gl/core';
 import type {Device, Texture} from '@luma.gl/core';
 import {
   integrateSurfaceWeather,
@@ -77,7 +77,7 @@ export function createWeatherScene(parent: HTMLDivElement, options: DeckExampleD
     parent.clientHeight
   );
   let viewState: MapViewState = initialViewState;
-  const deck = new Deck<MapView | _GlobeView>({
+  const deck = new Deck<MapView | GlobeView>({
     parent,
     ...deviceProps,
     deviceProps: {
@@ -370,7 +370,7 @@ export function createWeatherScene(parent: HTMLDivElement, options: DeckExampleD
       deck.setProps({
         views:
           value === 'globe'
-            ? new _GlobeView({controller: true})
+            ? new GlobeView({controller: true})
             : new MapView({controller: true, fovy: SKY_FIELD_OF_VIEW})
       });
     },

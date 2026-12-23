@@ -34,7 +34,7 @@ describe('TreeLayer crop mesh rendering', () => {
       effects: [
         new LightingEffect({
           ambient: new AmbientLight({intensity: 0.6}),
-          sun: new DirectionalLight({direction: [1, 0.3, -1], intensity: 1.2, _shadow: true})
+          sun: new DirectionalLight({direction: [1, 0.3, -1], intensity: 1.2, castShadows: true})
         })
       ]
     });
@@ -79,7 +79,8 @@ describe('TreeLayer crop mesh rendering', () => {
         views: ORBIT_VIEW as never,
         viewState: {...ORBIT_STATE, zoom: 5.4} as never,
         layers: [trees({...TREE, crop: fruit({count: 120, radius: 0.09})}, {lodBias: 0})],
-        onAfterRender({gl}) {
+        onAfterRender({device}) {
+          const gl = device.handle as WebGL2RenderingContext;
           if (share !== undefined) return;
           const {drawingBufferWidth: width, drawingBufferHeight: height} = gl;
           const pixels = new Uint8Array(width * height * 4);

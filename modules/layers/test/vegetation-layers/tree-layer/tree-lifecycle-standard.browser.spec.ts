@@ -3,7 +3,7 @@
 // Copyright (c) vis.gl contributors
 
 import {
-  _GlobeView as GlobeView,
+  GlobeView,
   AmbientLight,
   DirectionalLight,
   LightingEffect,
@@ -222,7 +222,7 @@ describe('TreeLayer species lifecycle', () => {
       effects: [
         new LightingEffect({
           ambient: new AmbientLight({intensity: 0.6}),
-          sun: new DirectionalLight({direction: [1, 0.2, -1], intensity: 1.2, _shadow: true})
+          sun: new DirectionalLight({direction: [1, 0.2, -1], intensity: 1.2, castShadows: true})
         })
       ]
     });

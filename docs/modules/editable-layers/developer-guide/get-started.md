@@ -80,6 +80,7 @@ export function GeometryEditor() {
 
   return (
     <DeckGL
+      deviceProps={{type: 'webgl'}}
       initialViewState={INITIAL_VIEW_STATE}
       controller={{doubleClickZoom: false}}
       layers={[layer]}
@@ -91,17 +92,22 @@ export function GeometryEditor() {
 }
 ```
 
+Editable layers pick synchronously in their pointer handlers, and deck.gl supports synchronous
+picking only on WebGL. deck.gl 10 creates a WebGPU device when the browser supports it, so pass
+`deviceProps: {type: 'webgl'}` to a `Deck` or `DeckGL` that draws editable layers. Overlays that
+share a MapLibre or Mapbox WebGL context already use WebGL.
+
 See the [getting-started example](https://github.com/visgl/deck.gl-community/tree/master/examples/editable-layers/getting-started) for a complete runnable version.
 
 ## MapLibre and Mapbox Interleaved Editing
 
-With `MapboxOverlay({interleaved: true})`, handle drags and drag-to-draw gestures do not pan
+With `MapLibreOverlay({interleaved: true})` (or `MapboxOverlay` on a Mapbox GL JS map), handle drags and drag-to-draw gestures do not pan
 the MapLibre/Mapbox map; other mouse presses pan and click it. Use `ViewMode` to navigate or set
 `autoPreventMapInteractions: false` to manage gesture propagation yourself. Multi-touch
 navigation and the map's configured controls remain available.
 
 ```ts
-const overlay = new MapboxOverlay({
+const overlay = new MapLibreOverlay({
   interleaved: true,
   layers: [new EditableGeoJsonLayer({
     id: 'editable',
@@ -116,11 +122,11 @@ map.addControl(overlay);
 
 ## MapLibre and Mapbox Overlaid Editing
 
-With `MapboxOverlay({interleaved: false})`, set `eventTarget: map.getCanvas()` on editable
+With `MapLibreOverlay({interleaved: false})` (or `MapboxOverlay` on a Mapbox GL JS map), set `eventTarget: map.getCanvas()` on editable
 and selection layers. Interleaved overlays use the shared canvas automatically.
 
 ```ts
-const overlay = new MapboxOverlay({
+const overlay = new MapLibreOverlay({
   interleaved: false,
   layers: [new EditableGeoJsonLayer({
     id: 'editable',

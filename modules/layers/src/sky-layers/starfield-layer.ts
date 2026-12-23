@@ -2,8 +2,15 @@
 // SPDX-License-Identifier: MIT
 // SPDX-FileCopyrightText: Copyright (c) vis.gl contributors
 
-import {Layer, picking, GlobeViewport, type LayerContext, type LayerProps} from '@deck.gl/core';
-import type {Buffer, RenderPass} from '@luma.gl/core';
+import {
+  Layer,
+  picking,
+  GlobeViewport,
+  type LayerContext,
+  type LayerProps,
+  type LayerDrawOptions
+} from '@deck.gl/core';
+import type {Buffer} from '@luma.gl/core';
 import {Model} from '@luma.gl/engine';
 import type {ShaderModule} from '@luma.gl/shaders';
 import {getStarfieldRotation, type SkyObserver} from '@math.gl/earth/sun';
@@ -148,7 +155,8 @@ export class StarfieldLayer extends Layer<StarfieldLayerProps> {
   override getModels(): Model[] {
     return this.state.model ? [this.state.model] : [];
   }
-  override draw({renderPass}: {renderPass: RenderPass}): void {
+  override draw(opts: LayerDrawOptions): void {
+    const {renderPass} = opts;
     const viewport = this.context.viewport;
     if (viewport.projectionMatrix[15] !== 0) return;
     const observer = getSkyObserver(viewport, this.props.observer, this.props.coordinateOrigin);
@@ -170,7 +178,7 @@ export class StarfieldLayer extends Layer<StarfieldLayerProps> {
         colorStrength: this.props.colorStrength!
       }
     });
-    this.state.model.draw(renderPass);
+    this.state.model.draw(renderPass, this.getModelDrawOptions(this.state.model, opts));
   }
   override finalizeState(context: LayerContext): void {
     this.state.model?.destroy();

@@ -203,6 +203,8 @@ export function mountEditableLayersEditorExample(container: HTMLElement): () => 
 
   const deck = new Deck({
     parent: host,
+    // Editable layers pick synchronously, which deck.gl supports only on WebGL.
+    deviceProps: {type: 'webgl'},
     initialViewState,
     controller: {doubleClickZoom: false},
     onResize: () => {

@@ -40,7 +40,8 @@ export function mountFlameTrailExample(
   let viewState =
     (options.initialViewState as OrbitViewState) ??
     fitSceneView(root.clientWidth, root.clientHeight);
-  const backend = options.device?.type === 'webgpu' ? 'webgpu' : 'webgl';
+  const device = options.device instanceof Promise ? null : options.device;
+  const backend = device?.type === 'webgpu' ? 'webgpu' : 'webgl';
   const controls = new BoxPanelWidget({
     style: EXAMPLE_PANEL_STYLE,
     id: 'flame-trail-controls',
@@ -59,7 +60,9 @@ export function mountFlameTrailExample(
     _pickable: false,
     widgets: [...(options.widgets ?? []), controls],
     useDevicePixels: Math.min(window.devicePixelRatio, 2),
-    deviceProps: {webgl: {antialias: true}},
+    // Without a device, deck.gl would pick WebGPU where available, but the scene above was chosen
+    // for WebGL.
+    deviceProps: {...(!options.device && {type: 'webgl'}), webgl: {antialias: true}},
     onViewStateChange: params => {
       viewState = params.viewState as OrbitViewState;
       return options.onViewStateChange?.(params);

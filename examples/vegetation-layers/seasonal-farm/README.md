@@ -14,8 +14,8 @@ The **TreeLayer** panel maps directly onto layer props:
 Drag to pan, scroll or pinch to zoom, and right-drag to tilt or rotate, up to zoom 23 and an 80°
 pitch. No basemap is required.
 
-Trees cast directional shadows onto the plots and paths on WebGL2 and WebGPU. The shadow map
-covers the farm at overview scale and follows the camera with finer resolution at close range.
+Trees cast directional shadows onto the plots and paths on WebGL2 and WebGPU. deck.gl's
+cascaded shadow maps follow the camera, with finer resolution close to it.
 
 ## Run
 

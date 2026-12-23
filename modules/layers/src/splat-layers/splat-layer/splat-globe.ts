@@ -1,7 +1,7 @@
 // deck.gl-community
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
-import {_GlobeViewport as GlobeViewport, type Viewport} from '@deck.gl/core';
+import {GlobeViewport, type Viewport} from '@deck.gl/core';
 
 /** deck.gl's sea-level globe radius in common units. */
 const GLOBE_RADIUS = 256;

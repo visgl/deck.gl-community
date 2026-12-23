@@ -9,9 +9,10 @@ import {
   type LayerContext,
   type LayerProps,
   type PickingInfo,
-  type UpdateParameters
+  type UpdateParameters,
+  type LayerDrawOptions
 } from '@deck.gl/core';
-import type {Buffer, RenderPass} from '@luma.gl/core';
+import type {Buffer} from '@luma.gl/core';
 import {Model} from '@luma.gl/engine';
 import {
   heightFog,
@@ -116,7 +117,8 @@ export class RiverDistrictLayer extends Layer<RiverDistrictLayerProps> {
   override getModels(): Model[] {
     return this.state.model ? [this.state.model] : [];
   }
-  override draw({renderPass}: {renderPass: RenderPass}): void {
+  override draw(opts: LayerDrawOptions): void {
+    const {renderPass} = opts;
     this.state.model?.shaderInputs.setProps({
       heightFog: {
         ...heightFog.defaultUniforms,
@@ -157,7 +159,8 @@ export class RiverDistrictLayer extends Layer<RiverDistrictLayerProps> {
             ]
           }
     });
-    this.state.model?.draw(renderPass);
+    if (this.state.model)
+      this.state.model.draw(renderPass, this.getModelDrawOptions(this.state.model, opts));
   }
   override getPickingInfo({info}: {info: PickingInfo}): PickingInfo {
     info.object = this.props.features[info.index];

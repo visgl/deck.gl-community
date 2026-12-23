@@ -175,6 +175,8 @@ export const BaseLayerPropsSchema = z
     loaders: z.array(ConstantSchema).optional(),
     loadOptions: JsonObjectSchema.optional(),
     getPolygonOffset: CallbackSchema,
+    autoDepthBias: z.boolean().optional(),
+    shadowEnabled: z.boolean().optional(),
     autoHighlight: z.boolean().optional(),
     highlightedObjectIndex: z.number().int().nullable().optional(),
     highlightColor: ColorAccessorSchema.optional(),

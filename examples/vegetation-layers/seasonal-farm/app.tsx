@@ -6,6 +6,7 @@ import {
   AmbientLight,
   Deck,
   DirectionalLight,
+  LightingEffect,
   MapView,
   MapController,
   WebMercatorViewport,
@@ -14,7 +15,7 @@ import {
   type PickingInfo,
   type Widget
 } from '@deck.gl/core';
-import {PolygonLayer} from '@deck.gl/layers';
+import {PolygonLayer, SolidPolygonLayer} from '@deck.gl/layers';
 import type {Device} from '@luma.gl/core';
 import {TreeLayer} from '@deck.gl-community/layers';
 import {WindEffect} from '@deck.gl-community/layers/wind-layers/wind-effect';
@@ -33,8 +34,7 @@ import {
   type FarmTree,
   type FarmPlot
 } from './farm-data';
-import {FarmGroundLayer} from './farm-ground-layer';
-import {FARM_GROUND, FarmLightingEffect} from './farm-lighting';
+import {FARM_GROUND} from './farm-lighting';
 import {DEFAULT_FARM_SETTINGS, SETTINGS_SCHEMA, type FarmSettings} from './settings';
 import '@deck.gl/widgets/stylesheet.css';
 import './style.css';
@@ -132,13 +132,14 @@ export function mountSeasonalFarmExample(
       }
     })
   });
-  const lighting = new FarmLightingEffect({
+  // deck.gl's shadow maps fit the camera, so the farm uses the stock lighting effect.
+  const lighting = new LightingEffect({
     ambient: new AmbientLight({color: [210, 224, 242], intensity: 1}),
     sun: new DirectionalLight({
       color: [255, 246, 225],
       direction: [1, -0.5, -1.3],
       intensity: 1.7,
-      _shadow: true
+      castShadows: true
     })
   });
   lighting.shadowColor = [0, 0, 0, 0.42];
@@ -241,11 +242,11 @@ export function mountSeasonalFarmExample(
         // Keep the original WebGL depth offsets when the plots draw one layer earlier.
         getPolygonOffset: ({layerIndex}) => [0, -(layerIndex + 1) * 100],
         _subLayerProps: {
-          fill: {type: FarmGroundLayer, shadowEnabled: false},
+          fill: {shadowEnabled: false},
           stroke: {shadowEnabled: false}
         }
       }),
-      new FarmGroundLayer<typeof FARM_GROUND>({
+      new SolidPolygonLayer<typeof FARM_GROUND>({
         id: 'farm-ground',
         data: [FARM_GROUND],
         getPolygon: ground => ground,

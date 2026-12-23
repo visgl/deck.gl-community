@@ -24,7 +24,8 @@ it('drives every garden layer from one panel-controlled WindEffect', {
   let cleanup: (() => void) | undefined;
   let pixels = new Uint8Array();
   const errors: Error[] = [];
-  const frames = vi.fn(({gl}: {gl: WebGL2RenderingContext}) => {
+  const frames = vi.fn(({device}: {device: Device}) => {
+    const gl = device.handle as WebGL2RenderingContext;
     pixels = new Uint8Array(gl.drawingBufferWidth * gl.drawingBufferHeight * 4);
     gl.readPixels(
       0,

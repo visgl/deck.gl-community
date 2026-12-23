@@ -222,7 +222,8 @@ export function mountPathOutlineAndMarkersExample(
     height: '100%',
     initialViewState: getInitialViewState(rootElement),
     controller: true,
-    parameters: {clearColor: [0.96, 0.97, 1, 1]},
+    // WebGPU has no clearColor pipeline parameter; the canvas background shows through instead.
+    style: {background: '#f5f7ff'},
     widgets:
       options.showInfoWidget === false
         ? []

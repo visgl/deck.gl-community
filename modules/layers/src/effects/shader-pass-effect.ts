@@ -74,7 +74,7 @@ export class ShaderPassEffect implements Effect {
     this.presenter.setProps({backgroundTexture: output});
     const lastEffect = options.effects?.filter(effect => effect.postRender).at(-1);
     const target =
-      options.target ??
+      options.framebuffer ??
       (!lastEffect || lastEffect.id === this.id
         ? (options.canvasContext || this.device.getCanvasContext()).getCurrentFramebuffer()
         : options.swapBuffer);

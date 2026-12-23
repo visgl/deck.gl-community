@@ -93,7 +93,7 @@ manage gesture propagation yourself.
   also contains child base maps)
 
 The input element when it differs from deck.gl's own. For overlaid
-`MapboxOverlay`, use `map.getCanvas()` and keep it aligned with the rendered viewport.
+`MapLibreOverlay` or `MapboxOverlay`, use `map.getCanvas()` and keep it aligned with the rendered viewport.
 
 ```ts
 new EditableGeoJsonLayer({

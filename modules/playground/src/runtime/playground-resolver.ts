@@ -1,7 +1,7 @@
 // deck.gl-community
 // SPDX-License-Identifier: MIT
 import {
-  _GlobeView,
+  GlobeView,
   type DeckProps,
   FirstPersonView,
   MapView,
@@ -34,7 +34,7 @@ import type {PlaygroundBindingProvider} from './playground-source-bindings';
 
 const CORE_VIEWS: NonNullable<PlaygroundRegistry['views']> = {
   MapView: {type: MapView, schema: MapViewSchema},
-  _GlobeView: {type: _GlobeView, schema: GlobeViewSchema},
+  _GlobeView: {type: GlobeView, schema: GlobeViewSchema},
   OrbitView: {type: OrbitView, schema: OrbitViewSchema},
   OrthographicView: {type: OrthographicView, schema: OrthographicViewSchema},
   FirstPersonView: {type: FirstPersonView, schema: FirstPersonViewSchema}

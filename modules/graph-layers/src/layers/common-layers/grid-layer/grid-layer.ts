@@ -119,7 +119,8 @@ export class GridLayer<DatumT extends GridLineDatum = GridLineDatum> extends Com
       getWidth: getWidth ? d => getWidth(d.datum) ?? width : () => width,
       widthUnits: 'pixels',
       parameters: {
-        depthTest: false
+        depthCompare: 'always',
+        depthWriteEnabled: false
       }
     });
 
@@ -147,9 +148,10 @@ export class GridLayer<DatumT extends GridLineDatum = GridLineDatum> extends Com
       getAlignmentBaseline: () => 'center',
       background: true,
       backgroundPadding: [4, 2],
-      backgroundColor: [255, 255, 255, 200],
+      getBackgroundColor: [255, 255, 255, 200],
       parameters: {
-        depthTest: false
+        depthCompare: 'always',
+        depthWriteEnabled: false
       }
     });
 

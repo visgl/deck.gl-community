@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // SPDX-FileCopyrightText: Copyright (c) vis.gl contributors
 
-import {_GlobeViewport, WebMercatorViewport, type LayerContext, type Viewport} from '@deck.gl/core';
+import {GlobeViewport, WebMercatorViewport, type LayerContext, type Viewport} from '@deck.gl/core';
 import {BitmapLayer} from '@deck.gl/layers';
 import type {
   GetRasterParameters,
@@ -209,7 +209,7 @@ test('clears the off-screen loaded state when the source is released', async ({o
 test('samples the globe surface and skips non-finite and horizon-clamped sky points', async ({
   onTestFinished
 }) => {
-  const viewport = new _GlobeViewport({
+  const viewport = new GlobeViewport({
     width: 800,
     height: 400,
     longitude: -27,
@@ -254,7 +254,7 @@ test('samples the globe surface and skips non-finite and horizon-clamped sky poi
 test('requests a projected source confined to the strip near the globe limb', async ({
   onTestFinished
 }) => {
-  const viewport = new _GlobeViewport({
+  const viewport = new GlobeViewport({
     width: 800,
     height: 400,
     longitude: -27,

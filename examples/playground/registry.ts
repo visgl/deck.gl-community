@@ -23,8 +23,15 @@ import {
   type PlaygroundRegistry
 } from '@deck.gl-community/playground';
 
-// Abstract upstream bases are exported for subclassing, not standalone rendering.
-const ABSTRACT_LAYERS = new Set(['_AggregationLayer', '_GeoCellLayer']);
+const UNREGISTERED_LAYERS = new Set([
+  // Abstract upstream bases are exported for subclassing, not standalone rendering.
+  '_AggregationLayer',
+  '_GeoCellLayer',
+  // Experimental in deck.gl 10.0.0-rc.2; no playground schemas yet.
+  '_Tile2DLayer',
+  '_MVT2DLayer',
+  '_Terrain2DLayer'
+]);
 const LAYERS = Object.fromEntries(
   Object.entries({
     ...layers,
@@ -44,7 +51,9 @@ const LAYERS = Object.fromEntries(
     GridLayer: aggregation.GridLayer
   }).filter(
     ([name, type]) =>
-      !ABSTRACT_LAYERS.has(name) && typeof type === 'function' && type.prototype instanceof Layer
+      !UNREGISTERED_LAYERS.has(name) &&
+      typeof type === 'function' &&
+      type.prototype instanceof Layer
   )
 ) as Record<string, PlaygroundLayerConstructor>;
 

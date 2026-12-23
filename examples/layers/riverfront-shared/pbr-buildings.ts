@@ -4,7 +4,8 @@
 
 import {project, type ProjectProps} from '@deck.gl/core';
 import type {Device, RenderPass} from '@luma.gl/core';
-import {MaterialFactory, Model, ModelNode, type ModelProps} from '@luma.gl/engine';
+import {Model, ModelNode, type ModelProps} from '@luma.gl/engine';
+import {MaterialFactory} from '@luma.gl/engine/materials';
 import {pbrMaterial, type LightingProps} from '@luma.gl/shaders';
 
 /** Daylight shared by the fixed-lighting façade demos. */
@@ -28,7 +29,9 @@ export function createPBRBuildingMesh(device: Device, props: ModelProps): ModelN
       defines: {...props.defines, HAS_NORMALS: true, USE_LIGHTS: true}
     });
     model.shaderInputs.setProps({lighting: BUILDING_LIGHTING});
-    return new ModelNode({model, managedResources: [material]});
+    const node = new ModelNode({model});
+    node.adopt(material);
+    return node;
   } catch (error) {
     material.destroy();
     throw error;
@@ -39,13 +42,15 @@ export function createPBRBuildingMesh(device: Device, props: ModelProps): ModelN
 export function drawPBRBuildingMesh(
   node: ModelNode,
   renderPass: RenderPass,
-  projection: ProjectProps
+  projection: ProjectProps,
+  drawOptions?: Parameters<Model['draw']>[1]
 ): void {
   const uniforms = project.getUniforms(projection);
   if ('cameraPosition' in uniforms) {
     node.model.shaderInputs.setProps({pbrProjection: {camera: uniforms.cameraPosition}});
   }
-  node.draw(renderPass);
+  // The draw options carry deck's per-pass state, such as the picking layer index.
+  if (!node.destroyed) node.model.draw(renderPass, drawOptions);
 }
 
 /** Shared WGSL material and window evaluation for a projected façade fragment. */

@@ -42,9 +42,9 @@ const editingStyleProps = GeoJsonLayerPropsSchema.pick({
   pointRadiusMaxPixels: true,
   getLineColor: true,
   getFillColor: true,
-  getRadius: true,
   getLineWidth: true
 }).extend({
+  getRadius: number,
   getTentativeLineColor: ColorAccessorSchema.optional(),
   getTentativeFillColor: ColorAccessorSchema.optional(),
   getTentativeLineWidth: number

@@ -118,13 +118,16 @@ async function expectStripeDrawn(
     document.body.append(canvas);
     deck = new Deck({
       canvas,
+      // The pixel read below uses the WebGL context.
+      deviceProps: {type: 'webgl'},
       width,
       height,
       useDevicePixels: false,
       views: new MapView(),
       viewState: {longitude, latitude, zoom},
       layers: [layer],
-      onAfterRender: ({gl}) => {
+      onAfterRender: ({device}) => {
+        const gl = device.handle as WebGL2RenderingContext;
         if (rasterLoaded && layer.isLoaded) {
           const pixels = new Uint8Array(height * 4);
           gl.readPixels(screenColumn, 0, 1, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);

@@ -1,12 +1,7 @@
 // deck.gl-community
 // SPDX-License-Identifier: MIT
 import {z} from 'zod';
-import {
-  PolygonLayerPropsSchema,
-  ArcLayerPropsSchema,
-  PathLayerPropsSchema,
-  GeoJsonLayerPropsSchema
-} from './layers';
+import {PolygonLayerPropsSchema, PathLayerPropsSchema, GeoJsonLayerPropsSchema} from './layers';
 import {
   CompositeLayerPropsSchema,
   FunctionSchema,
@@ -49,8 +44,6 @@ export const H3HexagonLayerPropsSchema = PolygonLayerPropsSchema.extend({
 export const H3ClusterLayerPropsSchema = PolygonLayerPropsSchema.extend({
   getHexagons: createAccessorSchema(z.array(z.union([z.string(), Vector2Schema]))).optional()
 });
-/** JSON-safe props for GreatCircleLayer; compose or extend with Zod. */
-export const GreatCircleLayerPropsSchema = ArcLayerPropsSchema;
 /** JSON-safe props for TripsLayer; compose or extend with Zod. */
 export const TripsLayerPropsSchema = PathLayerPropsSchema.extend({
   fadeTrail: z.boolean().optional(),
@@ -83,7 +76,9 @@ export const TileLayerPropsSchema = CompositeLayerPropsSchema.extend({
   debounceTime: z.number().nonnegative().optional(),
   zoomOffset: z.number().optional(),
   visibleMinZoom: z.number().nullable().optional(),
-  visibleMaxZoom: z.number().nullable().optional()
+  visibleMaxZoom: z.number().nullable().optional(),
+  lodStrategy: z.enum(['none', 'coverage']).optional(),
+  _maxNewTilesPerFrame: z.number().int().positive().optional()
 });
 export const TileJSONSchema = z
   .object({
@@ -123,15 +118,13 @@ export const TerrainLayerPropsSchema = TileLayerPropsSchema.extend({
   color: ColorSchema.optional(),
   elevationDecoder: ElevationDecoderSchema.optional(),
   wireframe: z.boolean().optional(),
-  material: MaterialSchema.optional(),
-  workerUrl: z.string().optional()
+  material: MaterialSchema.optional()
 });
 /** JSON-safe props for Tile3DLayer; compose or extend with Zod. */
 export const Tile3DLayerPropsSchema = CompositeLayerPropsSchema.extend({
   data: z.string(),
   getPointColor: ColorAccessorSchema.optional(),
   pointSize: z.number().nonnegative().optional(),
-  loader: ConstantSchema.optional(),
   onTilesetLoad: CallbackSchema,
   onTileLoad: CallbackSchema,
   onTileUnload: CallbackSchema,
@@ -156,7 +149,6 @@ export const QuadkeyLayerSchema = defineLayer('QuadkeyLayer', QuadkeyLayerPropsS
 export const GeohashLayerSchema = defineLayer('GeohashLayer', GeohashLayerPropsSchema);
 export const H3HexagonLayerSchema = defineLayer('H3HexagonLayer', H3HexagonLayerPropsSchema);
 export const H3ClusterLayerSchema = defineLayer('H3ClusterLayer', H3ClusterLayerPropsSchema);
-export const GreatCircleLayerSchema = defineLayer('GreatCircleLayer', GreatCircleLayerPropsSchema);
 export const TripsLayerSchema = defineLayer('TripsLayer', TripsLayerPropsSchema);
 export const TileLayerSchema = defineLayer('TileLayer', TileLayerPropsSchema);
 export const MVTLayerSchema = defineLayer('MVTLayer', MVTLayerPropsSchema);
@@ -176,8 +168,6 @@ export type GeohashLayerProps = z.infer<typeof GeohashLayerPropsSchema>;
 export type H3HexagonLayerProps = z.infer<typeof H3HexagonLayerPropsSchema>;
 /** Inferred JSON props for H3ClusterLayer. */
 export type H3ClusterLayerProps = z.infer<typeof H3ClusterLayerPropsSchema>;
-/** Inferred JSON props for GreatCircleLayer. */
-export type GreatCircleLayerProps = z.infer<typeof GreatCircleLayerPropsSchema>;
 /** Inferred JSON props for TripsLayer. */
 export type TripsLayerProps = z.infer<typeof TripsLayerPropsSchema>;
 /** Inferred JSON props for TileLayer. */

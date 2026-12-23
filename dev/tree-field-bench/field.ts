@@ -3,7 +3,15 @@
 // Copyright (c) vis.gl contributors
 
 import {WindEffect} from '@deck.gl-community/layers/wind-layers/wind-effect';
-import {AmbientLight, Deck, DirectionalLight, OrbitView, type OrbitViewState} from '@deck.gl/core';
+import {
+  AmbientLight,
+  Deck,
+  DirectionalLight,
+  LightingEffect,
+  OrbitView,
+  type OrbitViewState
+} from '@deck.gl/core';
+import {SolidPolygonLayer} from '@deck.gl/layers';
 import {webgpuAdapter} from '@luma.gl/core/webgpu';
 import {webgl2Adapter} from '@luma.gl/core/webgl';
 import {
@@ -13,8 +21,6 @@ import {
 } from '../../modules/layers/src/vegetation-layers/tree-layer/tree-layer';
 import {createFieldProfile} from './field-profile';
 import {SelectionPulseExtension} from '@deck.gl-community/layers/extensions';
-import {FieldLightingEffect} from './field-lighting';
-import {FieldGroundLayer} from './field-ground-layer';
 
 const params = new URLSearchParams(window.location.search);
 const interactive = document.getElementById('field-controls');
@@ -143,10 +149,11 @@ const lights = {
     color: [255, 246, 221],
     intensity: 2,
     direction: [-1, -2, -3],
-    _shadow: shadows
+    castShadows: shadows
   })
 };
-const lighting = new FieldLightingEffect(lights);
+// deck.gl fits cascaded shadow maps to the camera.
+const lighting = new LightingEffect(lights);
 lighting.shadowColor = [0, 0, 0, 0.42];
 
 class FieldDeck extends Deck<OrbitView[]> {
@@ -182,7 +189,7 @@ const deck = new FieldDeck({
   ],
   layers: [
     ground
-      ? new FieldGroundLayer<[number, number, number][]>({
+      ? new SolidPolygonLayer<[number, number, number][]>({
           id: 'ground',
           coordinateSystem: 'cartesian',
           data: [
@@ -216,12 +223,14 @@ const deck = new FieldDeck({
     const status = document.getElementById('field-status');
     if (status) status.textContent = error.message;
   },
-  onBeforeRender({gl}) {
+  onBeforeRender({device}) {
+    const gl = device.type === 'webgl' ? (device.handle as WebGL2RenderingContext) : undefined;
     if (!gl || !sampleGpu || !timer || measuredDraws % 4) return;
     activeQuery = gl.createQuery();
     if (activeQuery) gl.beginQuery(timer.TIME_ELAPSED_EXT, activeQuery);
   },
-  onAfterRender({gl}) {
+  onAfterRender({device}) {
+    const gl = device.type === 'webgl' ? (device.handle as WebGL2RenderingContext) : undefined;
     updatePlayground?.(performance.now());
     window.treeFieldBench ??= {
       measure: (path, frames, warmup) => measure(gl, path, frames, warmup)
@@ -367,7 +376,6 @@ async function measure(
     opacity,
     windTime: params.has('windTime') ? Number(params.get('windTime')) : null,
     diagnostics,
-    shadowFit: lighting.shadowDiagnostics,
     draws: measuredDraws,
     frameMs,
     gpuMs: gpuMs.splice(0),

@@ -3,7 +3,7 @@
 // Copyright (c) vis.gl contributors
 
 import {EXAMPLE_PANEL_STYLE} from '../../utils/panel-theme';
-import {Deck, _GlobeView, type PickingInfo} from '@deck.gl/core';
+import {Deck, GlobeView, type PickingInfo} from '@deck.gl/core';
 import {ArcLayer, ScatterplotLayer, GeoJsonLayer} from '@deck.gl/layers';
 import {
   ColumnPanel,
@@ -92,10 +92,11 @@ export function mountSkyboxGlobeExample(container: HTMLElement): () => void {
 
   const deck = new Deck({
     parent: rootElement,
-    views: new _GlobeView(),
+    views: new GlobeView(),
     initialViewState: INITIAL_VIEW_STATE,
     controller: true,
-    parameters: {clearColor: [0, 0, 0, 1]},
+    // WebGPU has no clearColor pipeline parameter; the canvas background shows through instead.
+    style: {background: '#000'},
     layers: buildLayers(state.settings),
     widgets: [infoWidget],
     getTooltip: (info: PickingInfo<City>) => (info.object ? {text: info.object.name} : null)

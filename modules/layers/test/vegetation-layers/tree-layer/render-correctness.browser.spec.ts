@@ -24,7 +24,8 @@ function mount(layers, view, initialViewState) {
     layers,
     _animate: true,
     onError: error => errors.push(error.message),
-    onAfterRender({gl}) {
+    onAfterRender({device}) {
+      const gl = device.handle as WebGL2RenderingContext;
       pixels = new Uint8Array(256 * 256 * 4);
       gl.readPixels(0, 0, 256, 256, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
       frames++;

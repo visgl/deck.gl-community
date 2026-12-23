@@ -2,7 +2,14 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import type {DefaultProps, LayerProps, Color, LayerContext, UpdateParameters} from '@deck.gl/core';
+import type {
+  DefaultProps,
+  LayerProps,
+  Color,
+  LayerContext,
+  UpdateParameters,
+  LayerDrawOptions
+} from '@deck.gl/core';
 import {Layer, project32} from '@deck.gl/core';
 import {Model, Geometry} from '@luma.gl/engine';
 import vs from './horizon-graph-layer.vs.js';
@@ -165,7 +172,7 @@ export class HorizonGraphLayer<ExtraProps extends {} = {}> extends Layer<
     }
   }
 
-  draw() {
+  draw(opts: LayerDrawOptions) {
     const {model, dataTexture} = this.state;
 
     if (!model) {
@@ -196,7 +203,7 @@ export class HorizonGraphLayer<ExtraProps extends {} = {}> extends Layer<
       }
     });
     model.setBindings({dataTexture});
-    model.draw(this.context.renderPass);
+    model.draw(this.context.renderPass, this.getModelDrawOptions(model, opts));
   }
 
   finalizeState(context: LayerContext): void {

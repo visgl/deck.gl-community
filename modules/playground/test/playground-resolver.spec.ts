@@ -467,11 +467,11 @@ describe('playground runtime resolver', () => {
         [{layers: [unavailable, {...layer, id: 'invalid', radiusUnits: 'feet'}]}, z.ZodError],
         [
           {layers: [unavailable, {...layer, getRadius: '@@=Math.random()'}]},
-          'Function calls not allowed in JSON expressions'
+          'Function calls not allowed'
         ],
         [
           {layers: [unavailable], views: {'@@type': 'MapView', width: '@@=Math.random()'}},
-          'Function calls not allowed in JSON expressions'
+          'Function calls not allowed'
         ],
         [
           {layers: [unavailable], onViewStateChange: '@@#missingCallback'},

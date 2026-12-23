@@ -12,7 +12,8 @@ import {
   type DefaultProps,
   type LayerProps,
   type Position,
-  type UpdateParameters
+  type UpdateParameters,
+  type LayerDrawOptions
 } from '@deck.gl/core';
 import {Model} from '@luma.gl/engine';
 import {phongMaterial, type PhongMaterialProps} from '@luma.gl/shaders';
@@ -26,8 +27,8 @@ import {
   splatUniforms
 } from './splat-shaders';
 import {SplatEffect} from './splat-effect';
-import {prepareShadowDraw} from './splat-shadow';
 import {SPLAT_WGSL, SPLAT_ACCUMULATION_WGSL, SPLAT_TRANSMISSION_WGSL} from './splat.wgsl.js';
+import {isShadowCasterPass} from '../../utils/shadow-pass';
 
 // Picking omits LightingEffect, but the effect's shadow shader remains a deck default module.
 // Retain its harmless fallback samplers from a draw pass so the pick pass can bind the module.
@@ -85,7 +86,7 @@ export type PreparedSplatProps<DataT> = {
   /** Lighting material for authored source normals; supports unlit rendering. */
   material?: PhongMaterialProps;
   /**
-   * Cast shadows from a `LightingEffect` light with `_shadow: true` (WebGL2). Each Gaussian
+   * Cast shadows from a `LightingEffect` light with `castShadows: true` (WebGL2). Each Gaussian
    * casts with a probability equal to its alpha. Gaussians receive shadows either way.
    * @default true
    */
@@ -238,7 +239,8 @@ export class SplatPrimitiveLayer<DataT = unknown> extends Layer<
     }
   }
 
-  draw({shaderModuleProps, renderPass}) {
+  draw(opts: LayerDrawOptions) {
+    const {shaderModuleProps, renderPass} = opts;
     // A repeated MapView draws each wrapped world copy with its own viewport object. Owners are
     // selected for, and composited into, the primary copy only: shifted duplicates would add to the
     // shared optical targets and resolve them once per copy.
@@ -246,8 +248,10 @@ export class SplatPrimitiveLayer<DataT = unknown> extends Layer<
     if (viewport !== this.context.viewport && viewport.id === this.context.viewport?.id) return;
     const pickingActive = shaderModuleProps.picking?.isActive;
     const mode = shaderModuleProps.splat?.mode ?? 0;
-    if (shaderModuleProps.shadow?.drawToShadowMap) {
-      if (!prepareShadowDraw(this)) return;
+    if (isShadowCasterPass(shaderModuleProps)) {
+      // Casters draw straight into the shadow map, without the optical resolve. The WGSL shader
+      // has no light-space footprint, so splats cast shadows on WebGL2 only.
+      if (this.context.device.type === 'webgpu') return;
     } else if (!pickingActive && mode === 0) {
       if (shaderModuleProps.splat?.resolve)
         this.state.effect.resolve(renderPass, shaderModuleProps.project.viewport.id);
@@ -274,7 +278,8 @@ export class SplatPrimitiveLayer<DataT = unknown> extends Layer<
       if (this.props.transparency === 'sorted' && model) this.state.effect.collect(this, model);
       return;
     }
-    model?.setInstanceCount(this.getNumInstances());
-    model?.draw(renderPass);
+    if (!model) return;
+    model.setInstanceCount(this.getNumInstances());
+    model.draw(renderPass, this.getModelDrawOptions(model, opts));
   }
 }

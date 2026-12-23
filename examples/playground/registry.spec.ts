@@ -41,7 +41,15 @@ const PACKAGES = {
   '@deck.gl-community/layers': communityLayers,
   '@deck.gl-community/layers/timeline-layers': timeline
 };
-const ABSTRACT_LAYERS = new Set(['_AggregationLayer', '_GeoCellLayer']);
+const UNREGISTERED_LAYERS = new Set([
+  // Abstract upstream bases are exported for subclassing, not standalone rendering.
+  '_AggregationLayer',
+  '_GeoCellLayer',
+  // Experimental in deck.gl 10.0.0-rc.2; no playground schemas yet.
+  '_Tile2DLayer',
+  '_MVT2DLayer',
+  '_Terrain2DLayer'
+]);
 
 test('gallery examples use distinct document names to reset state on selection', () => {
   const names = new Set<string>();
@@ -75,7 +83,7 @@ test('registers every concrete public layer from each package without losing nam
   for (const [packageName, exports] of Object.entries(PACKAGES)) {
     for (const [name, constructor] of Object.entries(exports)) {
       if (typeof constructor !== 'function' || !(constructor.prototype instanceof Layer)) continue;
-      if (ABSTRACT_LAYERS.has(name)) {
+      if (UNREGISTERED_LAYERS.has(name)) {
         expect(registry.layers).not.toHaveProperty(name);
         continue;
       }

@@ -272,7 +272,7 @@ test('Tile2DSourceLayer initializes state and reports loaded tile sublayers', ()
   expect(layer.isLoaded).toBe(false);
   expect(layer.shouldUpdateState({changeFlags: {somethingChanged: true}})).toBe(true);
 
-  const selectedTile = {id: 'tile', isLoaded: true, content: {}};
+  const selectedTile = {id: 'tile', isSettled: true, content: {}};
   layer.state.tilesetViews.set('main', {selectedTiles: [selectedTile], isLoaded: true});
   layer.state.tileLayers.set('tile', [{isLoaded: true}]);
   expect(layer.isLoaded).toBe(true);
@@ -301,7 +301,7 @@ test('Tile2DSourceLayer renders and caches shared tile layers', () => {
     data: TEST_TILE_SOURCE as any,
     renderSubLayers: props => [null, {id: props.id} as any, [[{id: 'nested'} as any]] as any]
   });
-  const tile = {id: '0-0-0', isLoaded: true, content: {value: 1}, index: {x: 0, y: 0, z: 0}};
+  const tile = {id: '0-0-0', isSettled: true, content: {value: 1}, index: {x: 0, y: 0, z: 0}};
   layer.state = {
     resolvedData: TEST_TILE_SOURCE,
     resolvedSource: null,
@@ -318,7 +318,7 @@ test('Tile2DSourceLayer renders and caches shared tile layers', () => {
   expect(layer.state.tileLayers.get(tile.id)).toHaveLength(2);
   expect(layer.renderLayers()[0]).toBe(firstRender[0]);
 
-  tile.isLoaded = false;
+  tile.isSettled = false;
   tile.content = null as any;
   expect(layer.renderLayers()[0]).toBe(firstRender[0]);
   layer.state.resolvedData = null;
@@ -335,7 +335,7 @@ test('Tile2DSourceLayer passes the TileSource metadata bounds to its sublayers',
       return {id: props.id} as any;
     }
   });
-  const tile = {id: '0-0-0', isLoaded: true, content: {value: 1}, index: {x: 0, y: 0, z: 0}};
+  const tile = {id: '0-0-0', isSettled: true, content: {value: 1}, index: {x: 0, y: 0, z: 0}};
   const tileset = {tiles: [tile], sourceMetadata: null as any};
   layer.state = {
     resolvedData: TEST_TILE_SOURCE,

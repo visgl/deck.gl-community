@@ -10,7 +10,7 @@ import {
   FlowFieldAtlas,
   FlowParticleSimulation,
   type FlowParticleStepResult
-} from '@luma.gl/graph/experimental-simulation';
+} from '@luma.gl/graph/gpu-simulation';
 import {CITY_ORIGIN, makeCityFeatures} from '../riverfront-shared/river-district-data';
 import {
   getDeckExampleProps,

@@ -8,9 +8,10 @@ import {
   project32,
   type LayerContext,
   type LayerProps,
-  type UpdateParameters
+  type UpdateParameters,
+  type LayerDrawOptions
 } from '@deck.gl/core';
-import type {Buffer, RenderPass} from '@luma.gl/core';
+import type {Buffer} from '@luma.gl/core';
 import {Model} from '@luma.gl/engine';
 import {
   riverWaterMaterial,
@@ -45,6 +46,15 @@ const WATER_SURFACE_PARAMETERS = {
   blendAlphaSrcFactor: 'one',
   blendAlphaDstFactor: 'one-minus-src-alpha'
 } as const;
+
+const DEPTH_PARAMETERS = [
+  'depthCompare',
+  'depthWriteEnabled',
+  'depthFormat',
+  'depthBias',
+  'depthBiasSlopeScale',
+  'depthBiasClamp'
+] as const;
 
 /** Flat water triangles shaded by luma.gl's shared material on either rendering backend. */
 export class WaterSurfaceLayer extends Layer<WaterSurfaceLayerProps> {
@@ -92,15 +102,13 @@ export class WaterSurfaceLayer extends Layer<WaterSurfaceLayerProps> {
     return this.state.model ? [this.state.model] : [];
   }
 
-  override draw({renderPass}: {renderPass: RenderPass}): void {
+  override draw(opts: LayerDrawOptions): void {
+    const {renderPass} = opts;
     const parameters = {...this.state.model.parameters};
-    if (renderPass.props.framebuffer && !renderPass.props.framebuffer.depthStencilAttachment) {
-      delete parameters.depthCompare;
-      delete parameters.depthWriteEnabled;
-      delete parameters.depthFormat;
-      delete parameters.depthBias;
-      delete parameters.depthBiasSlopeScale;
-      delete parameters.depthBiasClamp;
+    const depthless =
+      renderPass.props.framebuffer && !renderPass.props.framebuffer.depthStencilAttachment;
+    if (depthless) {
+      for (const key of DEPTH_PARAMETERS) delete parameters[key];
     } else {
       parameters.depthCompare = 'less-equal';
       parameters.depthWriteEnabled = true;
@@ -135,7 +143,16 @@ export class WaterSurfaceLayer extends Layer<WaterSurfaceLayerProps> {
         ]
       }
     });
-    this.state.model.draw(renderPass);
+    // deck.gl adds depth defaults at draw time, which a target without depth cannot use.
+    const drawOptions = this.getModelDrawOptions(this.state.model, opts);
+    const pipelineParameters = {...drawOptions?.pipelineParameters};
+    if (depthless) {
+      for (const key of DEPTH_PARAMETERS) delete pipelineParameters[key];
+    } else {
+      pipelineParameters.depthCompare = 'less-equal';
+      pipelineParameters.depthWriteEnabled = true;
+    }
+    this.state.model.draw(renderPass, {...drawOptions, pipelineParameters});
   }
 }
 

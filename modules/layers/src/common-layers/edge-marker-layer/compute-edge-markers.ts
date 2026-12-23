@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {_GlobeViewport as GlobeViewport, type Viewport} from '@deck.gl/core';
+import {GlobeViewport, type Viewport} from '@deck.gl/core';
 
 /** Where a marker is drawn, relative to its target. */
 export const EdgeMarkerState = {

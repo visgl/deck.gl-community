@@ -4,7 +4,7 @@
 
 import {EXAMPLE_PANEL_STYLE} from '../../utils/panel-theme';
 import {ScatterplotLayer} from '@deck.gl/layers';
-import {MapboxOverlay} from '@deck.gl/mapbox';
+import {MapLibreOverlay} from '@deck.gl/maplibre';
 import {MarkdownPanel} from '@deck.gl-community/panels';
 import {
   BoxPanelWidget,
@@ -232,7 +232,7 @@ export function mountHtmlOverlaysExample(container: HTMLElement): () => void {
     })
   });
 
-  const deckOverlay = new MapboxOverlay({
+  const deckOverlay = new MapLibreOverlay({
     interleaved: false,
     layers: buildLayers(),
     widgets: [overlayWidget, clusterWidget, tooltipWidget, infoWidget]

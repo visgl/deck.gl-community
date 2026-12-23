@@ -23,13 +23,13 @@ export class PageScheduler {
     private readonly onChange: () => void,
     private readonly onError: (error: Error) => void
   ) {
-    this.scheduler = new RequestScheduler({maxRequests: concurrency});
+    this.scheduler = new RequestScheduler({maxConcurrency: concurrency});
   }
 
   /** Retarget admission without aborting active downloads or losing queued priorities. */
   setConcurrency(concurrency: number): void {
     if (this.destroyed) return;
-    this.scheduler.setProps({maxRequests: concurrency});
+    this.scheduler.setProps({maxConcurrency: concurrency});
     // setProps preserves the queue but does not wake it when the limit increases.
     // A cancelled scheduler entry wakes admission without issuing a page request.
     void this.scheduler.scheduleRequest(this.concurrencyWake, () => -1);

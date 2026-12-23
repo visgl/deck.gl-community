@@ -1,7 +1,7 @@
 // deck.gl-community
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
-import {_GlobeViewport as GlobeViewport, WebMercatorViewport} from '@deck.gl/core';
+import {GlobeViewport, WebMercatorViewport} from '@deck.gl/core';
 import {describe, expect, it} from 'vitest';
 import {getSplatCommonUnits} from '../../../src/splat-layers/splat-layer/splat-culling';
 import {

@@ -52,7 +52,8 @@ it('renders an optical transition through a forced crown budget reduction, then 
     initialViewState: {longitude: 0, latitude: 0, zoom: 21, pitch: 0},
     layers: [make(Infinity)],
     onError: error => errors.push(error.message),
-    onAfterRender: ({gl}) => {
+    onAfterRender: ({device}) => {
+      const gl = device.handle as WebGL2RenderingContext;
       const previous = pixels;
       pixels = new Uint8Array(256 * 256 * 4);
       gl.readPixels(0, 0, 256, 256, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
@@ -149,7 +150,8 @@ it('keeps authored foliage lighting continuous across a grazing camera angle', a
       })
     ],
     onError: error => errors.push(error.message),
-    onAfterRender: ({gl}) => {
+    onAfterRender: ({device}) => {
+      const gl = device.handle as WebGL2RenderingContext;
       pixels = new Uint8Array(128 * 128 * 4);
       gl.readPixels(0, 0, 128, 128, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
       frames++;

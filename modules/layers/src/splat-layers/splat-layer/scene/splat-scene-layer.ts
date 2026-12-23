@@ -9,6 +9,7 @@ import {DEFAULT_GET_SOURCE, type SplatDataInput} from '../splat-input';
 import {getSplatTransform} from '../splat-transform';
 import {SplatSceneRuntime} from './splat-scene-runtime';
 import {getSplatSceneProjectionError} from './splat-scene-projection';
+import {isShadowCasterPass} from '../../../utils/shadow-pass';
 
 /** Internal host primitive; loading, selection and ordering are shared by the public composite. */
 export class SplatSceneLayer extends Layer<
@@ -50,7 +51,7 @@ export class SplatSceneLayer extends Layer<
   }
   draw(options: Parameters<Layer['draw']>[0]): void {
     // The scene renderers would write camera-ordered color into the light's shadow map.
-    if (options.shaderModuleProps.shadow?.drawToShadowMap) return;
+    if (isShadowCasterPass(options.shaderModuleProps)) return;
     this.state.runtime.draw(
       this,
       options.renderPass,

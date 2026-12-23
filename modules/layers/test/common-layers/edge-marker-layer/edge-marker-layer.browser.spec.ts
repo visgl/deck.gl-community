@@ -9,7 +9,7 @@ import {
   Deck,
   FirstPersonView,
   MapView,
-  _GlobeView as GlobeView,
+  GlobeView,
   type MapViewState,
   type View
 } from '@deck.gl/core';

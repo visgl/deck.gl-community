@@ -204,7 +204,7 @@ export function mountWindGardenExample(
     return [
       new LightingEffect({
         ambient: new AmbientLight({intensity: 0.9}),
-        sun: new DirectionalLight({direction: [-1, -2, -3], intensity: 1.6, _shadow: true})
+        sun: new DirectionalLight({direction: [-1, -2, -3], intensity: 1.6, castShadows: true})
       }),
       wind
     ];

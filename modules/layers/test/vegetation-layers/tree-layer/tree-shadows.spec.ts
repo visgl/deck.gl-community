@@ -1,7 +1,7 @@
 // deck.gl-community
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
-import {getShaderAssembler, picking, project32, shadow} from '@deck.gl/core';
+import {getShaderAssembler, picking, project32} from '@deck.gl/core';
 import {
   phongMaterial,
   type ShaderModule,
@@ -20,6 +20,8 @@ import {TreePhotorealCropLayer} from '../../../src/vegetation-layers/tree-layer/
 import {TreePhotorealLeafLayer} from '../../../src/vegetation-layers/tree-layer/tree-photoreal-leaf-layer';
 import {TreePhotorealWoodLayer} from '../../../src/vegetation-layers/tree-layer/tree-photoreal-wood-layer';
 import {mountTreeScene} from './tree-layer-test-utils';
+import {getTreeCropShaders} from '../../../src/vegetation-layers/tree-layer/tree-photoreal-shaders';
+import {isShadowCasterPass} from '../../../src/utils/shadow-pass';
 
 const GLSL_PLATFORM = {
   type: 'webgl',
@@ -28,6 +30,22 @@ const GLSL_PLATFORM = {
   gpu: 'test-webgl',
   features: new Set<string>()
 } as const;
+
+// deck.gl 10 does not export its `deckShadowMap` plugin module, and LightingEffect builds it only
+// on a GPU device. This stand-in declares the uniforms the splat shader reads, under the same name,
+// so the assembler defines MODULE_DECKSHADOWMAP as it does for the real plugin.
+const DECK_SHADOW_MAP_UNIFORMS = /* glsl */ `
+layout(std140) uniform deckShadowMapUniforms {
+  mat4 matrix;
+  int caster;
+  float unitsPerMeter;
+} deckShadowMap;
+`;
+const deckShadowMapStandIn: ShaderModule = {
+  name: 'deckShadowMap',
+  vs: DECK_SHADOW_MAP_UNIFORMS,
+  fs: DECK_SHADOW_MAP_UNIFORMS
+};
 
 function assembleGLSL(vs: string, fs: string, modules: ShaderModule[]) {
   const assembler = getShaderAssembler('glsl') as GLSLShaderAssembler;
@@ -82,17 +100,16 @@ describe('SplatPrimitiveLayer shadow pass', () => {
   const shadowPass = {
     picking: {isActive: false},
     project: {viewport: {id: 'map'}},
-    shadow: {drawToShadowMap: true}
+    deckShadowMap: {caster: 1}
   };
 
   it('draws its Gaussians into the WebGL2 shadow map with the ordinary model', () => {
     const {layer, model} = makeLayer('webgl');
-    layer.draw({shaderModuleProps: shadowPass, renderPass});
-    expect(model.draw).toHaveBeenCalledWith(renderPass);
+    const modelDrawOptions = {pipelineParameters: {}};
+    layer.draw({shaderModuleProps: shadowPass, renderPass, modelDrawOptions});
+    expect(model.draw).toHaveBeenCalledWith(renderPass, modelDrawOptions);
     expect(model.setInstanceCount).toHaveBeenCalledWith(3);
     expect(model.shaderInputs.setProps.mock.lastCall![0].splat.mode).toBe(0);
-    // deck.gl's per-layer depth offset would pull later layers' shadow depth toward the light.
-    expect(layer.context.device.setParametersWebGL).toHaveBeenCalledWith({polygonOffset: [0, 0]});
   });
 
   it('skips the shadow pass on WebGPU', () => {
@@ -101,15 +118,46 @@ describe('SplatPrimitiveLayer shadow pass', () => {
     expect(model.draw).not.toHaveBeenCalled();
   });
 
-  it('projects and alpha-tests Gaussians in light space with the shadow module', () => {
-    const modules = [project32, picking as ShaderModule, phongMaterial, splatUniforms, shadow];
+  it('projects and alpha-tests Gaussians in light space with deck.gl 10 shadow maps', () => {
+    const modules = [
+      project32,
+      picking as ShaderModule,
+      phongMaterial,
+      splatUniforms,
+      deckShadowMapStandIn
+    ];
     const {vs, fs} = assembleGLSL(SPLAT_VERTEX, SPLAT_FRAGMENT, modules);
     // The footprint uses the light's matrix and is expanded after deck's position filter.
     expect(vs).toMatch(
-      /rowX = vec3\(light\[0\]\.x, light\[1\]\.x, light\[2\]\.x\) \* viewportSize\.x \* 0\.5;[\s\S]*DECKGL_FILTER_GL_POSITION\(gl_Position, geometry\);\n#ifdef MODULE_SHADOW\n {2}\/\/[^\n]*\n {2}if \(shadow\.drawShadowMap\) \{\n {4}gl_Position\.xy \+= offset/
+      /mat4 light = deckShadowMap\.matrix;[\s\S]*rowX = vec3\(light\[0\]\.x, light\[1\]\.x, light\[2\]\.x\) \* metresPerUnit[\s\S]*DECKGL_FILTER_GL_POSITION\(gl_Position, geometry\);[\s\S]*if \(deckShadowMap\.caster != 0\) \{\n {4}gl_Position\.xy \+= offset/
     );
     expect(fs).toMatch(
-      /if \(alpha <= splatShadowThreshold\) discard;\n {4}fragColor = shadow_filterShadowColor/
+      /if \(alpha <= splatShadowThreshold\) discard;\n {4}fragColor = vec4\(0\.0\);/
     );
+  });
+});
+
+describe('shadow caster pass detection', () => {
+  it('recognizes deck.gl 10 and deprecated-module caster passes', () => {
+    expect(isShadowCasterPass({deckShadowMap: {caster: 1}})).toBe(true);
+    expect(isShadowCasterPass({shadow: {drawToShadowMap: true}})).toBe(true);
+    expect(isShadowCasterPass({deckShadowMap: {caster: 0}, shadow: {drawToShadowMap: false}})).toBe(
+      false
+    );
+    expect(isShadowCasterPass(undefined)).toBe(false);
+  });
+
+  it('lets every crop cast under deck.gl 10, whatever its size or ground contact', () => {
+    const {vs} = getTreeCropShaders('fruit', 1);
+    expect(vs).toMatch(
+      /#if defined\(MODULE_DECKSHADOWMAP\)\n#define TREE_SHADOW_PASS \(deckShadowMap\.caster != 0\)/
+    );
+    // The size limits of each mesh level apply to the camera, not to the light.
+    expect(vs).toMatch(
+      /bool treeCropInLevel\(vec3 point\) \{[\s\S]{0,120}if \(TREE_SHADOW_PASS\) return true;/
+    );
+    // A contact patch is the crop's own soft ground shadow, and casts nothing.
+    expect(vs).toMatch(/picking\.isActive > 0\.5\) return;\n {4}if \(TREE_SHADOW_PASS\) return;/);
+    expect(vs).not.toMatch(/if \(shadow\.drawShadowMap\) return true;/);
   });
 });

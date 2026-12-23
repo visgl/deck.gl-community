@@ -9,9 +9,10 @@ import {
   type LayerContext,
   type LayerProps,
   type PickingInfo,
-  type UpdateParameters
+  type UpdateParameters,
+  type LayerDrawOptions
 } from '@deck.gl/core';
-import type {Buffer, RenderPass} from '@luma.gl/core';
+import type {Buffer} from '@luma.gl/core';
 import {Model} from '@luma.gl/engine';
 import {makeCityMesh, type CityFeature} from './city-data';
 
@@ -68,8 +69,10 @@ export class CityMeshLayer extends Layer<CityMeshLayerProps> {
   override getModels(): Model[] {
     return this.state.model ? [this.state.model] : [];
   }
-  override draw({renderPass}: {renderPass: RenderPass}): void {
-    this.state.model?.draw(renderPass);
+  override draw(opts: LayerDrawOptions): void {
+    const {renderPass} = opts;
+    if (this.state.model)
+      this.state.model.draw(renderPass, this.getModelDrawOptions(this.state.model, opts));
   }
   override getPickingInfo({info}: {info: PickingInfo}): PickingInfo {
     info.object = this.props.features[info.index];

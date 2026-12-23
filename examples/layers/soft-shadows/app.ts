@@ -102,6 +102,8 @@ export function createRiverfrontSoftShadowScene(
       enabled: atmosphereSettings.enabled ? 1 : 0,
       sunDirection: [...getRiverfrontSun(settings.hour).direction],
       haze: atmosphereSettings.haze,
+      // luma.gl 10.0.7 raised the atmosphere default exposure to 3; keep the scene's tone mapping.
+      exposure: 1,
       sunIntensity: 10 * getRiverfrontSkyLighting(settings.hour).sunlight.intensity,
       groundColor: features.find(feature => feature.kind === 'ground')!.color
     };

@@ -5,7 +5,7 @@
 import {expect, test, vi} from 'vitest';
 import {userEvent} from 'vitest/browser';
 import maplibre from 'maplibre-gl';
-import {MapboxOverlay} from '@deck.gl/mapbox';
+import {MapLibreOverlay} from '@deck.gl/maplibre';
 import {EditableGeoJsonLayer} from '../../src/editable-layers/editable-geojson-layer';
 import {SelectionLayer} from '../../src/editable-layers/selection-layer';
 import {DrawPolygonMode} from '../../src/edit-modes/draw-polygon-mode';
@@ -83,7 +83,7 @@ test.each([
     zoom: 3,
     pixelRatio: 1
   });
-  const overlay = new MapboxOverlay({interleaved});
+  const overlay = new MapLibreOverlay({interleaved});
   let data: any = {type: 'FeatureCollection', features: []};
   let layer: EditableGeoJsonLayer;
   let mode = DrawPolygonMode;
@@ -263,7 +263,7 @@ test('rectangle selection uses the map canvas in overlaid mode without panning t
     zoom: 3,
     pixelRatio: 1
   });
-  const overlay = new MapboxOverlay({interleaved: false});
+  const overlay = new MapLibreOverlay({interleaved: false});
   const target = new EditableGeoJsonLayer({
     id: 'target',
     data: {
@@ -345,7 +345,7 @@ test.each([
     zoom: 3,
     pixelRatio: 1
   });
-  const overlay = new MapboxOverlay({interleaved: false});
+  const overlay = new MapLibreOverlay({interleaved: false});
   const actions: string[] = [];
   try {
     await new Promise<void>((resolve, reject) => {

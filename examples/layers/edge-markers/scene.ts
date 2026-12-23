@@ -3,7 +3,7 @@
 // Copyright (c) vis.gl contributors
 
 import {
-  _GlobeView as GlobeView,
+  GlobeView,
   FirstPersonView,
   MapView,
   type Color,

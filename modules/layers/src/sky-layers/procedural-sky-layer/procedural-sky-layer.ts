@@ -13,6 +13,8 @@ import {Geometry, Model, ShaderInputs} from '@luma.gl/engine';
 import {Matrix4} from '@math.gl/core/matrix';
 import {isGlobeViewport} from '../../geo-layers/utils/is-globe-viewport';
 import {SKY_FS, SKY_VS, SKY_WGSL, skyUniforms} from './sky-layer-shaders';
+import {withPipelineParameters} from '../../utils/draw-options';
+import {isShadowCasterPass} from '../../utils/shadow-pass';
 
 type Direction = readonly [number, number, number];
 
@@ -158,8 +160,9 @@ export class ProceduralSkyLayer<ExtraProps extends {} = {}> extends Layer<
     });
   }
 
-  draw({renderPass, shaderModuleProps}: Parameters<Layer['draw']>[0]): void {
-    if (shaderModuleProps?.picking?.isActive || shaderModuleProps?.shadow?.drawToShadowMap) return;
+  draw(opts: Parameters<Layer['draw']>[0]): void {
+    const {renderPass, shaderModuleProps} = opts;
+    if (shaderModuleProps?.picking?.isActive || isShadowCasterPass(shaderModuleProps)) return;
     const {aerosolOpticalDepth, sunDirection, exposure, opacity} = this.props;
     const {model} = this.state;
     model.setParameters({...model.parameters, ...BACKGROUND_PARAMETERS});
@@ -173,6 +176,10 @@ export class ProceduralSkyLayer<ExtraProps extends {} = {}> extends Layer<
       }
     });
     model.setParameters({...model.parameters, ...BACKGROUND_PARAMETERS});
-    model.draw(renderPass);
+    // The sky's straight-alpha blend and depth state take precedence over deck's draw overrides.
+    model.draw(
+      renderPass,
+      withPipelineParameters(this.getModelDrawOptions(model, opts), BACKGROUND_PARAMETERS)
+    );
   }
 }

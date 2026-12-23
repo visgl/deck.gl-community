@@ -406,7 +406,7 @@ export class TreePhotorealWoodLayer<DataT = unknown> extends TreePhotorealPrimit
           }
         });
       }
-      model.draw(params.renderPass);
+      model.draw(params.renderPass, this.getModelDrawOptions(model, params));
     }
     if (originalInstances) model.setAttributes({instanceTreeRow: originalInstances});
   }

@@ -66,7 +66,8 @@ const fogPlugin = {
 #ifdef MODULE_PICKING
   if (picking.isActive < 0.5)
 #endif
-#ifdef MODULE_SHADOW
+// Legacy deck shadow passes only: luma.gl's shadow module, under deckShadowMap, also defines MODULE_SHADOW.
+#if defined(MODULE_SHADOW) && !defined(MODULE_DECKSHADOWMAP)
   if (!shadow.drawShadowMap)
 #endif
   if (distanceFog.density > 0.0) {

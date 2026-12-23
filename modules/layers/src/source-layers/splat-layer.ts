@@ -18,7 +18,8 @@ import {
   type LayerDataSource,
   type UpdateParameters,
   type Unit,
-  type Color
+  type Color,
+  type LayerDrawOptions
 } from '@deck.gl/core';
 import type {BufferLayout} from '@luma.gl/core';
 import {Geometry, Model} from '@luma.gl/engine';
@@ -676,7 +677,10 @@ class SplatPrimitiveLayer extends Layer<Required<SplatPrimitiveLayerProps>> {
       model.setVertexCount(4);
     }
     model.shaderInputs.setProps({splat: splatProps});
-    model.draw(this.context.renderPass);
+    model.draw(
+      this.context.renderPass,
+      this.getModelDrawOptions(model, options as LayerDrawOptions)
+    );
   }
 
   /** Applies attribute buffers while preserving the explicit WebGPU buffer layout. */

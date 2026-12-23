@@ -199,7 +199,7 @@ fn flameTrail_color(varyings: Varyings) -> vec4<f32> {
   var along: f32 = varyings.vTime * 0.34;
   var height: f32 = varyings.vFlame.x;
   var across: f32 = select(varyings.vPathPosition.x, varyings.vFlame.y, varyings.vFlame.z > 0.5);
-  var fuel: f32 = select(1.0, clamp(1.0 - age / max(trips.trailLength, 0.0001), 0.0, 1.0), trips.fadeTrail > 0.5);
+  var fuel: f32 = select(1.0, clamp(1.0 - age / max(trips.trailLength, 0.0001), 0.0, 1.0), trips.fadeTrail != 0);
 
   // Advect the noise upward. Two decorrelated fields curl and split the tongues
   // as they rise; the density genuinely varies across the depth of the volume.
@@ -273,7 +273,7 @@ export function getFlameInjectionsWGSL() {
         varyings.vPathPosition.y / max(varyings.vPathLength, 0.0001));
       varyings = flameTrail_vertex(attributes, widthPixels, varyings);
       varyings.flamePickingColor = geometry.pickingColor;
-      if (trips.fadeTrail > 0.5) {
+      if (trips.fadeTrail != 0) {
         varyings.vColor.a *= 1.0 - (trips.currentTime - varyings.vTime) / max(trips.trailLength, 0.0001);
       }
     `,
