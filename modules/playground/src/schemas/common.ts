@@ -62,6 +62,7 @@ export const StringAccessorSchema = createAccessorSchema(z.string());
 export const CallbackSchema = FunctionSchema.nullable().optional();
 /** Phong lighting coefficients, as luma.gl's `PhongMaterialProps`. */
 export const PhongMaterialSchema = z.strictObject({
+  unlit: z.boolean().optional(),
   ambient: z.number().optional(),
   diffuse: z.number().optional(),
   shininess: z.number().optional(),
