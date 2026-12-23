@@ -68,6 +68,15 @@ test('SkyLayer atmosphere options reach the globe layer and can be turned off', 
   expect(globe.props.nightDarkness).toBe(0.5);
   expect(globe.props.nightFade).toEqual([0, 0]);
 
+  const lit = new SkyLayer({id: 'sky', atmosphere: {sunDirection: [1, 0, 0]}});
+  lit.context = {viewport} as any;
+  const litGlobe = lit
+    .renderLayers()
+    .find((child): child is GlobeAtmosphereLayer => child instanceof GlobeAtmosphereLayer)!;
+  expect(litGlobe.props.sunDirection, 'an explicit sun overrides the computed one').toEqual([
+    1, 0, 0
+  ]);
+
   const disabled = new SkyLayer({id: 'sky', atmosphere: false});
   disabled.context = {viewport} as any;
   expect(disabled.renderLayers().some(child => child instanceof GlobeAtmosphereLayer)).toBe(false);

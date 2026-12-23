@@ -119,8 +119,9 @@ export class SkyLayer extends CompositeLayer<SkyLayerProps> {
       atmosphere && globe
         ? new GlobeAtmosphereLayer(
             this.getSubLayerProps({id: 'globe-atmosphere'}),
-            atmosphereProps,
-            {sunDirection}
+            // The computed sun is the default; an explicit `atmosphere.sunDirection` overrides it.
+            {sunDirection},
+            atmosphereProps
           )
         : null
     ];

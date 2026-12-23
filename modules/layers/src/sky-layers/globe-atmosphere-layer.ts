@@ -193,10 +193,20 @@ const SOURCE =
   if (discriminant <= 0.0) { discard; }
   let root = sqrt(discriminant);
   if (root - projected <= 0.0) { discard; }
-  let normal = normalize(camera + direction * max(-projected - root, 0.0));
+  var distance = -projected - root;
+  var limbScale = globeAtmosphere.limb;
+  if (dot(camera, camera) < radius * radius) {
+    // Inside the shell every ray starts in the atmosphere: shade only rays that reach the planet.
+    let ground = projected * projected - dot(camera, camera) + 1.0;
+    if (ground <= 0.0) { discard; }
+    distance = -projected - sqrt(ground);
+    if (distance <= 0.0) { discard; }
+    limbScale = 0.0;
+  }
+  let normal = normalize(camera + direction * distance);
   let light = smoothstep(-0.15, 0.25, dot(normal, normalize(globeAtmosphere.sunDirection)));
   let facing = clamp(dot(normal, -direction), 0.0, 1.0);
-  let limb = light * pow(1.0 - facing, 3.0) * globeAtmosphere.limb;
+  let limb = light * pow(1.0 - facing, 3.0) * limbScale;
   let night = clamp((1.0 - light) * globeAtmosphere.night, 0.0, 1.0);
   return vec4f(globeAtmosphere.color * limb, night) * skyView.opacity;
 }`;
@@ -213,10 +223,20 @@ void main() {
   if (discriminant <= 0.0) discard;
   float root = sqrt(discriminant);
   if (root - projected <= 0.0) discard;
-  vec3 normal = normalize(camera + rayDirection * max(-projected - root, 0.0));
+  float distance = -projected - root;
+  float limbScale = globeAtmosphere.limb;
+  if (dot(camera, camera) < radius * radius) {
+    // Inside the shell every ray starts in the atmosphere: shade only rays that reach the planet.
+    float ground = projected * projected - dot(camera, camera) + 1.0;
+    if (ground <= 0.0) discard;
+    distance = -projected - sqrt(ground);
+    if (distance <= 0.0) discard;
+    limbScale = 0.0;
+  }
+  vec3 normal = normalize(camera + rayDirection * distance);
   float light = smoothstep(-0.15, 0.25, dot(normal, normalize(globeAtmosphere.sunDirection)));
   float facing = clamp(dot(normal, -rayDirection), 0.0, 1.0);
-  float limb = light * pow(1.0 - facing, 3.0) * globeAtmosphere.limb;
+  float limb = light * pow(1.0 - facing, 3.0) * limbScale;
   float night = clamp((1.0 - light) * globeAtmosphere.night, 0.0, 1.0);
   fragColor = vec4(globeAtmosphere.color * limb, night) * skyView.opacity;
 }`;

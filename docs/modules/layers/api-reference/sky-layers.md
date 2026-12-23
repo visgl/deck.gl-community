@@ -69,7 +69,7 @@ Options are passed through `atmosphere`, for example
 
 | Prop | Default | Description |
 | --- | --- | --- |
-| `sunDirection` | from `SkyLayer` | Globe-centered unit vector toward the sun, from `skyDirectionToGlobe` |
+| `sunDirection` | from `SkyLayer` | Globe-centered unit vector toward the sun, from `skyDirectionToGlobe`. `SkyLayer` computes it from `timestamp`; an `atmosphere.sunDirection` overrides it for the atmosphere only |
 | `color` | `[0.4, 0.65, 1]` | Linear RGB color of the sunlit limb |
 | `intensity` | `1` | Limb glow multiplier |
 | `height` | `32000` | Displayed shell height in metres, about 1.005 Earth radii |
