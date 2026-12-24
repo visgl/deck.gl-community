@@ -19,3 +19,9 @@ export {
   type SceneShaderPassEffectProps,
   type SceneShaderPassContext
 } from './scene-shader-pass-effect';
+export {
+  ViewshedEffect,
+  type ViewshedEffectProps,
+  type ViewshedObserver,
+  type ViewshedStats
+} from './viewshed-effect/index';

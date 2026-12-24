@@ -80,6 +80,7 @@
               "modules/layers/api-reference/block-layer",
               "modules/layers/api-reference/fast-text-layer",
               "modules/layers/api-reference/effect-layers",
+              "modules/layers/api-reference/viewshed-effect",
               "modules/layers/api-reference/dependency-arrow-layer",
               "modules/layers/api-reference/path-marker-layer",
               "modules/layers/api-reference/pin-layer",

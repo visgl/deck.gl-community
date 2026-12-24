@@ -8,6 +8,9 @@ This page lists module additions and major changes in each release. For detailed
   `^5.0.10` and math.gl `^5.0.6`. See the [upgrade guide](./upgrade-guide.md#unreleased).
 - **layers:** `TreeLayer` casts and receives deck.gl 10's cascaded `LightingEffect` shadows on
   WebGL2 and WebGPU. `SplatLayer` casts them on WebGL2.
+- **layers:** experimental [ViewshedEffect](./modules/layers/api-reference/viewshed-effect.md) tints
+  what one to four observers can see, on WebGL2 and WebGPU. Import it from
+  `@deck.gl-community/layers/effects`.
 - **playground:** schemas cover the `autoDepthBias` and `shadowEnabled` layer props and the
   `TileLayer` `lodStrategy` and `_maxNewTilesPerFrame` props.
 
