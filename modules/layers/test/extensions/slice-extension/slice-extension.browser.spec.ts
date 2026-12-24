@@ -2,8 +2,16 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {Deck, GlobeView, MapView, OrbitView, type View} from '@deck.gl/core';
-import {ScatterplotLayer} from '@deck.gl/layers';
+import {
+  Deck,
+  GlobeView,
+  type Layer,
+  MapView,
+  OrbitView,
+  type View,
+  type Viewport
+} from '@deck.gl/core';
+import {ScatterplotLayer, SolidPolygonLayer} from '@deck.gl/layers';
 import {luma, type Device} from '@luma.gl/core';
 import {webgl2Adapter} from '@luma.gl/core/webgl';
 import {webgpuAdapter, type WebGPUDevice} from '@luma.gl/core/webgpu';
@@ -31,6 +39,8 @@ type SceneProps = {
   initialViewState: Record<string, unknown>;
   coordinateSystem: 'cartesian' | 'lnglat';
   sliceOrigin: Point;
+  /** Draws a different layer in place of the dots. */
+  makeLayer?: (slicePlanes: SlicePlane[]) => Layer;
 };
 
 async function createDevice(deviceType: DeviceType, container: HTMLElement): Promise<Device> {
@@ -51,7 +61,8 @@ async function mount({
   view,
   initialViewState,
   coordinateSystem,
-  sliceOrigin
+  sliceOrigin,
+  makeLayer
 }: SceneProps) {
   const container = document.createElement('div');
   document.body.append(container);
@@ -69,7 +80,7 @@ async function mount({
   const context2d = readBack.getContext('2d', {willReadFrequently: true})!;
 
   const extension = new SliceExtension();
-  const layer = (slicePlanes: SlicePlane[]) =>
+  const makeDots = (slicePlanes: SlicePlane[]) =>
     new ScatterplotLayer<Point, SliceExtensionProps>({
       id: 'dots',
       coordinateSystem,
@@ -87,6 +98,7 @@ async function mount({
       sliceOrigin,
       slicePlanes
     });
+  const layer = makeLayer || makeDots;
   const errors: string[] = [];
   let frame = 0;
   const deck = new Deck({
@@ -136,13 +148,18 @@ async function mount({
       }
       return objects;
     },
+    viewport: () => deck.getViewports()[0],
+    /** Red, green, blue and alpha of each canvas pixel. */
+    image: () => context2d.getImageData(0, 0, WIDTH, HEIGHT).data,
+    /** True when the layer is pickable at exactly this pixel. */
+    isPicked: async ([x, y]: number[]) => (await deck.pickObjectAsync({x, y}))?.index === 0,
     async render(slicePlanes: SlicePlane[]) {
       const before = frame;
       deck.setProps({layers: [layer(slicePlanes)]});
       await expect.poll(() => frame, {timeout: 20_000}).toBeGreaterThan(before);
       if (deviceType !== 'webgpu') return;
       // WebGPU builds pipelines asynchronously: draw again when every model is ready
-      const current = deck.props.layers[0] as ScatterplotLayer;
+      const current = deck.props.layers[0] as Layer;
       await expect
         .poll(
           () => current.getModels().every(model => model.pipeline && !model.pipeline.isPending),
@@ -322,4 +339,121 @@ describe.each(SCENES)('SliceExtension in $name', ({view, props, steps, expected}
     if (results.webgl) expect(colors).toEqual(results.webgl);
     expect(picks, 'A cut dot cannot be picked').toEqual(expectedPicks(props.rows, expected));
   }, 120_000);
+});
+
+/** Half the width and the height of an extruded box with its center at x = 0, y = 0. */
+const BOX = {half: 10, height: 12};
+/** A tilted plane that goes through the roof and the walls of the box. */
+const TILTED: Required<SlicePlane> = {normal: [2, -1, 2], offset: 3};
+
+/** Returns whether a camera ray through a pixel meets a part of the box that `plane` keeps. */
+function isBoxDrawn(viewport: Viewport, x: number, y: number, plane: Required<SlicePlane>) {
+  const {half, height} = BOX;
+  const start = viewport.unproject([x + 0.5, y + 0.5, 0]);
+  const end = viewport.unproject([x + 0.5, y + 0.5, 0.9]);
+  // Four walls and the roof. An extruded polygon has no floor.
+  const faces = [
+    [0, -half],
+    [0, half],
+    [1, -half],
+    [1, half],
+    [2, height]
+  ];
+  return faces.some(([axis, value]) => {
+    const t = (value - start[axis]) / (end[axis] - start[axis]);
+    const point = start.map((component, i) => component + t * (end[i] - component));
+    point[axis] = value;
+    const isOnFace =
+      Math.abs(point[0]) <= half &&
+      Math.abs(point[1]) <= half &&
+      point[2] >= 0 &&
+      point[2] <= height;
+    const distance =
+      point.reduce((sum, component, i) => sum + component * plane.normal[i], 0) /
+      Math.hypot(...plane.normal);
+    return isOnFace && distance <= plane.offset;
+  });
+}
+
+describe('SliceExtension on a 3D surface', () => {
+  it.for(['webgl', 'webgpu'] as const)(
+    'cuts an extruded polygon at a tilted plane on %s',
+    {timeout: 120_000},
+    async (deviceType, {skip}) => {
+      if (deviceType === 'webgpu') await requireWebGPUAdapter(skip);
+      const {half, height} = BOX;
+      const extension = new SliceExtension();
+      const scene = await mount({
+        deviceType,
+        rows: [],
+        view: new OrbitView({orbitAxis: 'Z'}),
+        initialViewState: {target: [0, 0, 6], rotationX: 30, rotationOrbit: 20, zoom: 2},
+        coordinateSystem: 'cartesian',
+        sliceOrigin: [0, 0, 0],
+        makeLayer: slicePlanes =>
+          new SolidPolygonLayer<Point[], SliceExtensionProps>({
+            id: 'box',
+            coordinateSystem: 'cartesian',
+            data: [
+              [
+                [-half, -half, 0],
+                [half, -half, 0],
+                [half, half, 0],
+                [-half, half, 0]
+              ]
+            ],
+            getPolygon: polygon => polygon,
+            extruded: true,
+            getElevation: height,
+            getFillColor: [200, 200, 200],
+            pickable: true,
+            extensions: [extension],
+            sliceOrigin: [0, 0, 0],
+            slicePlanes
+          })
+      });
+      try {
+        for (const planes of [[], [TILTED]]) {
+          await scene.render(planes);
+          const viewport = scene.viewport();
+          const image = scene.image();
+          const plane = planes[0] || {normal: [0, 0, 1], offset: Infinity};
+          const drawn = Array.from({length: WIDTH * HEIGHT}, (_, i) =>
+            isBoxDrawn(viewport, i % WIDTH, Math.floor(i / WIDTH), plane)
+          );
+          const inside: number[][] = [];
+          const cut: number[][] = [];
+          const wrong: number[][] = [];
+          for (let y = 1; y < HEIGHT - 1; y++) {
+            for (let x = 1; x < WIDTH - 1; x++) {
+              const i = y * WIDTH + x;
+              // An edge can fall on either side of a pixel center, so skip the pixels at an edge
+              const isEdge = [-1, 0, 1].some(dy =>
+                [-1, 0, 1].some(dx => drawn[i + dy * WIDTH + dx] !== drawn[i])
+              );
+              if (isEdge) continue; // eslint-disable-line no-continue
+              // The background is black. A WebGPU canvas is opaque, so alpha cannot tell them apart.
+              if (image[4 * i] > 30 !== drawn[i]) wrong.push([x, y]);
+              if (drawn[i]) inside.push([x, y]);
+              else if (isBoxDrawn(viewport, x, y, {normal: [0, 0, 1], offset: Infinity}))
+                cut.push([x, y]);
+            }
+          }
+          expect(wrong, `${planes.length} planes`).toEqual([]);
+          expect(inside.length, 'pixels of the box').toBeGreaterThan(1000);
+          expect(await scene.isPicked(inside[Math.floor(inside.length / 2)])).toBe(true);
+          if (planes.length === 0) {
+            expect(cut).toEqual([]);
+          } else {
+            expect(cut.length, 'pixels that the plane removes').toBeGreaterThan(500);
+            expect(await scene.isPicked(cut[Math.floor(cut.length / 2)])).toBe(false);
+          }
+        }
+        expect(scene.errors).toEqual([]);
+        expect(scene.validationErrors).toEqual([]);
+      } finally {
+        scene.finalize();
+      }
+    }
+  );
 });
