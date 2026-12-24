@@ -17,6 +17,7 @@ import {
 import {
   getFramePosition,
   getLayerFrameProps,
+  getLocalAxes,
   getObserverCone,
   getViewshedFrame,
   isFaceInCone
@@ -41,9 +42,10 @@ test('ViewshedEffect#frame positions are meters from the first observer', () => 
   const [x2] = getFramePosition(viewport, frame, [-73.999, 40.7, 0]);
   expect(x2).toBeGreaterThan(83);
   expect(x2).toBeLessThan(86);
-  expect(frame.east[0]).toBeCloseTo(1, 6);
-  expect(frame.north[1]).toBeCloseTo(1, 6);
-  expect(frame.up[2]).toBeCloseTo(1, 6);
+  const axes = getLocalAxes(viewport, [-74, 40.7, 0]);
+  expect(axes.east[0]).toBeCloseTo(1, 6);
+  expect(axes.north[1]).toBeCloseTo(1, 6);
+  expect(axes.up[2]).toBeCloseTo(1, 6);
 });
 
 test('ViewshedEffect#frame does not move with the camera', () => {
@@ -94,35 +96,55 @@ test('ViewshedEffect#frame on a globe has orthonormal local axes', () => {
     zoom: 15
   });
   const frame = getViewshedFrame(viewport, [-74, 40.7, 0]);
+  const axes = getLocalAxes(viewport, [-74, 40.7, 0]);
   const dot = (a: number[], b: number[]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-  for (const axis of [frame.east, frame.north, frame.up]) expect(dot(axis, axis)).toBeCloseTo(1, 6);
-  expect(dot(frame.east, frame.north)).toBeCloseTo(0, 6);
-  expect(dot(frame.east, frame.up)).toBeCloseTo(0, 6);
+  for (const axis of [axes.east, axes.north, axes.up]) expect(dot(axis, axis)).toBeCloseTo(1, 6);
+  expect(dot(axes.east, axes.north)).toBeCloseTo(0, 6);
+  expect(dot(axes.east, axes.up)).toBeCloseTo(0, 6);
   // A point 100 m north is about 100 m along `north`.
   const north = getFramePosition(viewport, frame, [-74, 40.7009, 0]);
-  expect(dot(north, frame.north)).toBeGreaterThan(99);
-  expect(dot(north, frame.north)).toBeLessThan(101);
+  expect(dot(north, axes.north)).toBeGreaterThan(99);
+  expect(dot(north, axes.north)).toBeLessThan(101);
   // 10 m up is 10 m along `up`
   const up = getFramePosition(viewport, frame, [-74, 40.7, 10]);
-  expect(dot(up, frame.up)).toBeCloseTo(10, 2);
+  expect(dot(up, axes.up)).toBeCloseTo(10, 2);
+});
+
+test('ViewshedEffect#view cones on a globe use the axes at each observer', () => {
+  const viewport = new GlobeViewport({
+    width: 800,
+    height: 600,
+    longitude: 0,
+    latitude: 0,
+    zoom: 4
+  });
+  const first: [number, number, number] = [0, 0, 0];
+  const second: [number, number, number] = [90, 0, 0];
+  const frame = getViewshedFrame(viewport, first);
+  const above = getFramePosition(viewport, frame, [90, 0, 1000]);
+  const ground = getFramePosition(viewport, frame, second);
+  const cone = getObserverCone(viewport, {position: second, elevation: 90, fieldOfView: 30});
+  [0, 1, 2].forEach(i => expect(cone[i]).toBeCloseTo((above[i] - ground[i]) / 1000, 3));
+  // A quarter turn along the equator: up at the second observer is east at the first one.
+  const {east} = getLocalAxes(viewport, first);
+  [0, 1, 2].forEach(i => expect(cone[i]).toBeCloseTo(east[i], 6));
 });
 
 test('ViewshedEffect#view cone', () => {
   const viewport = mercator(-74, 40.7);
-  const frame = getViewshedFrame(viewport, [-74, 40.7, 0]);
-  const all = getObserverCone(frame, {position: [-74, 40.7, 0]});
+  const all = getObserverCone(viewport, {position: [-74, 40.7, 0]});
   expect(all[3]).toBe(-2);
-  const east = getObserverCone(frame, {position: [-74, 40.7, 0], azimuth: 90, fieldOfView: 60});
+  const east = getObserverCone(viewport, {position: [-74, 40.7, 0], azimuth: 90, fieldOfView: 60});
   expect(east[0]).toBeCloseTo(1, 6);
   expect(east[3]).toBeCloseTo(Math.cos(Math.PI / 6), 6);
-  const up = getObserverCone(frame, {position: [-74, 40.7, 0], elevation: 90, fieldOfView: 30});
+  const up = getObserverCone(viewport, {position: [-74, 40.7, 0], elevation: 90, fieldOfView: 30});
   expect(up[2]).toBeCloseTo(1, 6);
   // A 60 degree cone to the east stays inside the +X face.
   expect(isFaceInCone('+X', east)).toBe(true);
   expect(isFaceInCone('-X', east)).toBe(false);
   expect(isFaceInCone('+Y', east)).toBe(false);
   // A 120 degree cone reaches into the neighbour faces.
-  const wide = getObserverCone(frame, {position: [-74, 40.7, 0], azimuth: 90, fieldOfView: 120});
+  const wide = getObserverCone(viewport, {position: [-74, 40.7, 0], azimuth: 90, fieldOfView: 120});
   expect(isFaceInCone('+Y', wide)).toBe(true);
   expect(isFaceInCone('-X', wide)).toBe(false);
   // A 30 degree cone straight up touches only +Z

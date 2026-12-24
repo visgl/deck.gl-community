@@ -12,6 +12,7 @@ fn treeIsShadowPass() -> bool { return false; }
 fn treeShadowPosition(clip: vec4<f32>, position: vec4<f32>) -> vec4<f32> { return clip; }
 fn treeShadowDepth(depth: f32) -> vec4<f32> { return vec4<f32>(0.0); }
 fn treeShadowDirect(light: i32, position: vec3<f32>, normal: vec3<f32>) -> f32 { return 1.0; }
+fn treeFilterDisplay(display: vec3<f32>, position: vec3<f32>, normal: vec3<f32>) -> vec3<f32> { return display; }
 `
 } satisfies ShaderModule;
 
@@ -65,9 +66,49 @@ fn treeShadowDirect(light: i32, position: vec3<f32>, normal: vec3<f32>) -> f32 {
   let factor = shadow_getDirectionalLightFactor(light, metres.xyz, surface, viewDepth);
   return 1.0 - (1.0 - factor) * deckShadowMap.color.a;
 }
+
+fn treeFilterDisplay(display: vec3<f32>, position: vec3<f32>, normal: vec3<f32>) -> vec3<f32> { return display; }
 `
   };
   DECK_SHADOW_MODULES.set(deckShadowMap, module);
+  return module;
+}
+
+const VIEWSHED_MODULES = new WeakMap<ShaderModule, ShaderModule>();
+
+/**
+ * The same entry points for `ViewshedEffect`, through the `viewshed` module its shader plugin adds.
+ * Casters draw through `viewshed.matrix`. The tint goes on the display color, as in
+ * `DECKGL_FILTER_COLOR`, and direct light has no shadow.
+ * @param viewshed The module of the `viewshed` plugin in the layer's shaders.
+ */
+export function getTreeViewshedWgsl(viewshed: ShaderModule): ShaderModule {
+  const cached = VIEWSHED_MODULES.get(viewshed);
+  if (cached) return cached;
+  const module: ShaderModule = {
+    name: 'treeViewshed',
+    dependencies: [viewshed],
+    source: /* wgsl */ `
+fn treeIsShadowPass() -> bool { return viewshed.caster != 0; }
+
+fn treeShadowPosition(clip: vec4<f32>, position: vec4<f32>) -> vec4<f32> {
+  if (!treeIsShadowPass()) { return clip; }
+  // A vertex without a common-space position must not cast in camera clip space.
+  if (position.w == 0.0 || viewshed.unitsPerMeter <= 0.0) { return vec4<f32>(0.0, 0.0, 2.0, 1.0); }
+  return viewshed.matrix * vec4<f32>(viewshed_getFramePosition(position.xyz), 1.0);
+}
+
+// The depth maps store depth only.
+fn treeShadowDepth(depth: f32) -> vec4<f32> { return vec4<f32>(0.0); }
+fn treeShadowDirect(light: i32, position: vec3<f32>, normal: vec3<f32>) -> f32 { return 1.0; }
+
+fn treeFilterDisplay(display: vec3<f32>, position: vec3<f32>, normal: vec3<f32>) -> vec3<f32> {
+  if (viewshed.unitsPerMeter <= 0.0) { return display; }
+  return viewshed_filterColor(display, viewshed_getFramePosition(position), normal);
+}
+`
+  };
+  VIEWSHED_MODULES.set(viewshed, module);
   return module;
 }
 
@@ -187,6 +228,8 @@ fn treeShadowDirect(light: i32, position: vec3<f32>, normal: vec3<f32>) -> f32 {
   }
   return 1.0 - shade * shadow.color.a;
 }
+
+fn treeFilterDisplay(display: vec3<f32>, position: vec3<f32>, normal: vec3<f32>) -> vec3<f32> { return display; }
 
 // This module shadows direct light in treeShadowDirect instead.
 `

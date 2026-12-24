@@ -30,7 +30,7 @@ struct Varyings {
  @location(2) normal: vec3<f32>,
  @location(3) commonPosition: vec3<f32>,
  @location(4) pickingColor: vec3<f32>,
- @location(5) coverageWeight: f32
+ @location(5) coverageWeight: f32,
 };
 @vertex fn vertexMain(attributes: Attributes) -> Varyings {
  var output: Varyings;

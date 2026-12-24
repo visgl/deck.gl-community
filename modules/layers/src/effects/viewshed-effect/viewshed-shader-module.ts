@@ -82,9 +82,37 @@ fn viewshed_getFramePosition(position: vec3f) -> vec3f {
   return (position + (layerOrigin - viewshed.commonOrigin)) / viewshed.unitsPerMeter +
     viewshed.originOffset;
 }
+
+// Tints a surface at a frame position by the number of observers that see it. Observers whose range
+// or cone does not include the surface do not count. Surfaces that no observer covers keep their color.
+fn viewshed_filterColor(color: vec3f, position: vec3f, surfaceNormal: vec3f) -> vec3f {
+  if (viewshed.enabled == 0 || viewshed.caster != 0) { return color; }
+  let normal = select(vec3f(0.0, 0.0, 1.0), surfaceNormal, dot(surfaceNormal, surfaceNormal) > 0.0);
+  var covered = 0;
+  var seen = 0.0;
+  for (var index = 0; index < shadow.pointLightCount; index++) {
+    let light = shadow.pointLights[index];
+    let fromObserver = position - light.position;
+    let distanceToObserver = length(fromObserver);
+    let cone = viewshed.cones[index];
+    if (distanceToObserver < light.range && distanceToObserver > light.nearPlane &&
+        dot(fromObserver / distanceToObserver, cone.xyz) >= cone.w) {
+      covered++;
+      seen += shadow_getPointFactor(index, position, normal);
+    }
+  }
+  if (covered == 0) { return color; }
+  let lower = i32(floor(seen));
+  let upper = min(lower + 1, ${MAX_VIEWSHED_OBSERVERS});
+  let tint = mix(viewshed.countColors[lower], viewshed.countColors[upper], seen - f32(lower));
+  return mix(color, tint.rgb, tint.a);
+}
 `;
 
 const UNIFORMS_GLSL = /* glsl */ `
+// Layers read MODULE_SHADOW as deck.gl's deprecated shadow module and then use its uniforms. Here
+// luma.gl's shadow module defines it, which has different uniforms.
+#undef MODULE_SHADOW
 layout(std140) uniform viewshedUniforms {
   highp int caster;
   highp int enabled;
@@ -115,6 +143,34 @@ vec3 viewshed_getFramePosition(vec3 position) {
 }
 `;
 
+// GLSL port of `viewshed_filterColor` in {@link SOURCE_WGSL}
+const FRAGMENT_GLSL = /* glsl */ `
+${UNIFORMS_GLSL}
+vec3 viewshed_filterColor(vec3 color, vec3 position, vec3 surfaceNormal) {
+  if (viewshed.enabled == 0 || viewshed.caster != 0) return color;
+  vec3 normal = dot(surfaceNormal, surfaceNormal) > 0.0 ? surfaceNormal : vec3(0.0, 0.0, 1.0);
+  int covered = 0;
+  float seen = 0.0;
+  for (int index = 0; index < ${MAX_VIEWSHED_OBSERVERS}; index++) {
+    if (index >= shadow.pointLightCount) break;
+    vec3 fromObserver = position - shadow.pointLights[index].position;
+    float distanceToObserver = length(fromObserver);
+    vec4 cone = viewshed.cones[index];
+    if (distanceToObserver < shadow.pointLights[index].range &&
+        distanceToObserver > shadow.pointLights[index].nearPlane &&
+        dot(fromObserver / distanceToObserver, cone.xyz) >= cone.w) {
+      covered++;
+      seen += shadow_getPointFactor(index, position, normal);
+    }
+  }
+  if (covered == 0) return color;
+  int lower = int(floor(seen));
+  int upper = min(lower + 1, ${MAX_VIEWSHED_OBSERVERS});
+  vec4 tint = mix(viewshed.countColors[lower], viewshed.countColors[upper], seen - float(lower));
+  return mix(color, tint.rgb, tint.a);
+}
+`;
+
 const DEFAULT_COLORS: Vec4[] = [
   [0.9, 0.1, 0.1, 0.45],
   [0.1, 0.9, 0.3, 0.55],
@@ -131,7 +187,7 @@ export const viewshed = {
   name: 'viewshed',
   source: SOURCE_WGSL,
   vs: VERTEX_GLSL,
-  fs: UNIFORMS_GLSL,
+  fs: FRAGMENT_GLSL,
   dependencies: [project, shadow],
   uniformTypes: {
     caster: 'i32',
@@ -162,63 +218,16 @@ export const viewshed = {
   }
 } as const satisfies ShaderModule<ViewshedModuleProps, ViewshedUniforms>;
 
-/**
- * Counts the observers that see the surface, and tints toward the color for that count.
- * Observers whose range or cone does not include the surface do not count. Surfaces that no
- * observer covers keep their color.
- */
 const RECEIVER_WGSL = /* wgsl */ `
-if (viewshed.enabled != 0 && viewshed.caster == 0 && viewshed_position.w > 0.0 && shadow.pointLightCount > 0) {
-  let position = viewshed_position.xyz;
-  let normal = select(vec3f(0.0, 0.0, 1.0), viewshed_normal,
-    dot(viewshed_normal, viewshed_normal) > 0.0);
-  var covered = 0;
-  var seen = 0.0;
-  for (var index = 0; index < shadow.pointLightCount; index++) {
-    let light = shadow.pointLights[index];
-    let fromObserver = position - light.position;
-    let distanceToObserver = length(fromObserver);
-    let cone = viewshed.cones[index];
-    if (distanceToObserver < light.range && distanceToObserver > light.nearPlane &&
-        dot(fromObserver / distanceToObserver, cone.xyz) >= cone.w) {
-      covered++;
-      seen += shadow_getPointFactor(index, position, normal);
-    }
-  }
-  if (covered > 0) {
-    let lower = i32(floor(seen));
-    let upper = min(lower + 1, ${MAX_VIEWSHED_OBSERVERS});
-    let tint = mix(viewshed.countColors[lower], viewshed.countColors[upper], seen - f32(lower));
-    (*color) = vec4f(mix((*color).rgb, tint.rgb, tint.a), (*color).a);
-  }
+if (viewshed_position.w > 0.0) {
+  let tinted = viewshed_filterColor((*color).rgb, viewshed_position.xyz, viewshed_normal);
+  (*color) = vec4f(tinted, (*color).a);
 }
 `;
 
 const RECEIVER_GLSL = /* glsl */ `
-if (viewshed.enabled != 0 && viewshed.caster == 0 && viewshed_position.w > 0.0 && shadow.pointLightCount > 0) {
-  vec3 position = viewshed_position.xyz;
-  vec3 normal = dot(viewshed_normal, viewshed_normal) > 0.0
-    ? viewshed_normal : vec3(0.0, 0.0, 1.0);
-  int covered = 0;
-  float seen = 0.0;
-  for (int index = 0; index < ${MAX_VIEWSHED_OBSERVERS}; index++) {
-    if (index >= shadow.pointLightCount) break;
-    vec3 fromObserver = position - shadow.pointLights[index].position;
-    float distanceToObserver = length(fromObserver);
-    vec4 cone = viewshed.cones[index];
-    if (distanceToObserver < shadow.pointLights[index].range &&
-        distanceToObserver > shadow.pointLights[index].nearPlane &&
-        dot(fromObserver / distanceToObserver, cone.xyz) >= cone.w) {
-      covered++;
-      seen += shadow_getPointFactor(index, position, normal);
-    }
-  }
-  if (covered > 0) {
-    int lower = int(floor(seen));
-    int upper = min(lower + 1, ${MAX_VIEWSHED_OBSERVERS});
-    vec4 tint = mix(viewshed.countColors[lower], viewshed.countColors[upper], seen - float(lower));
-    color = vec4(mix(color.rgb, tint.rgb, tint.a), color.a);
-  }
+if (viewshed_position.w > 0.0) {
+  color.rgb = viewshed_filterColor(color.rgb, viewshed_position.xyz, viewshed_normal);
 }
 `;
 

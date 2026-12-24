@@ -189,7 +189,7 @@ export class StarfieldLayer extends Layer<StarfieldLayerProps> {
 }
 const SOURCE = /* wgsl */ `
 struct StarVertex { @builtin(position) position: vec4f,
-  @location(0) coordinate: vec2f, @location(1) color: vec4f };
+  @location(0) coordinate: vec2f, @location(1) color: vec4f, };
 @vertex fn vertexMain(@location(0) corner: vec2f, @location(1) direction: vec3f,
   @location(2) radius: f32, @location(3) color: vec4f) -> StarVertex {
   let clip = starfield.projection * vec4f(direction, 0.0);

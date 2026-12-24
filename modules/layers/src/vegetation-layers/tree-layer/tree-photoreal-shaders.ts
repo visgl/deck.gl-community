@@ -345,9 +345,12 @@ const TREE_WIND_COMB_SETTLED = 0.15;
  */
 export const TREE_PHOTOREAL_VERTEX_CHUNK = /* glsl */ `
 #ifndef TREE_SHADOW_PASS
-// Whether this draw renders shadow casters: deck.gl 10's LightingEffect, or the deprecated module.
+// Whether this draw renders shadow casters: deck.gl 10's LightingEffect, ViewshedEffect, or the
+// deprecated module.
 #if defined(MODULE_DECKSHADOWMAP)
 #define TREE_SHADOW_PASS (deckShadowMap.caster != 0)
+#elif defined(MODULE_VIEWSHED)
+#define TREE_SHADOW_PASS (viewshed.caster != 0)
 #elif defined(MODULE_SHADOW)
 #define TREE_SHADOW_PASS shadow.drawShadowMap
 #else
@@ -1109,9 +1112,12 @@ ${TREE_PICKING_FRAGMENT_GLSL}
  */
 export const TREE_PHOTOREAL_FRAGMENT_CHUNK = /* glsl */ `
 #ifndef TREE_SHADOW_PASS
-// Whether this draw renders shadow casters: deck.gl 10's LightingEffect, or the deprecated module.
+// Whether this draw renders shadow casters: deck.gl 10's LightingEffect, ViewshedEffect, or the
+// deprecated module.
 #if defined(MODULE_DECKSHADOWMAP)
 #define TREE_SHADOW_PASS (deckShadowMap.caster != 0)
+#elif defined(MODULE_VIEWSHED)
+#define TREE_SHADOW_PASS (viewshed.caster != 0)
 #elif defined(MODULE_SHADOW)
 #define TREE_SHADOW_PASS shadow.drawShadowMap
 #else
@@ -2425,9 +2431,9 @@ ${
   if (material.unlit || lighting.enabled == 0) color = base;
 
   fragColor = vec4(treeFilmic(color), layer.opacity);
-  // Opaque wood has no extensions to filter its color, but deck.gl's shadow map plugin tints
-  // receivers here.
-#if !defined(TREE_WOOD_OPAQUE) || defined(MODULE_DECKSHADOWMAP)
+  // Opaque wood has no extensions to filter its color, but the plugins of deck.gl's shadow maps and
+  // of ViewshedEffect tint receivers here.
+#if !defined(TREE_WOOD_OPAQUE) || defined(MODULE_DECKSHADOWMAP) || defined(MODULE_VIEWSHED)
   DECKGL_FILTER_COLOR(fragColor, geometry);
 #endif
 }

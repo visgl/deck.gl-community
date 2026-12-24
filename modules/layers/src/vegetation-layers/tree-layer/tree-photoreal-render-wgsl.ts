@@ -286,15 +286,17 @@ fn treeShadeFoliage(color: vec3<f32>, normal: vec3<f32>, position: vec3<f32>, op
   return color * dot(light, vec3<f32>(0.3, 0.55, 0.15));
 }
 
-fn treeOutput(color: vec3<f32>, alpha: f32, pickColor: vec3<f32>) -> vec4<f32> {
-  return treeOutputDisplay(color, alpha, pickColor, false);
+fn treeOutput(color: vec3<f32>, alpha: f32, pickColor: vec3<f32>, position: vec3<f32>, normal: vec3<f32>) -> vec4<f32> {
+  return treeOutputDisplay(color, alpha, pickColor, position, normal, false);
 }
 
-fn treeFoliageOutput(color: vec3<f32>, alpha: f32, pickColor: vec3<f32>) -> vec4<f32> {
-  return treeOutputDisplay(color, alpha, pickColor, treeCanopyColorAuthored > 0.5);
+fn treeFoliageOutput(color: vec3<f32>, alpha: f32, pickColor: vec3<f32>, position: vec3<f32>, normal: vec3<f32>) -> vec4<f32> {
+  return treeOutputDisplay(color, alpha, pickColor, position, normal, treeCanopyColorAuthored > 0.5);
 }
 
-fn treeOutputDisplay(color: vec3<f32>, alpha: f32, pickColor: vec3<f32>, authored: bool) -> vec4<f32> {
+fn treeOutputDisplay(
+  color: vec3<f32>, alpha: f32, pickColor: vec3<f32>, position: vec3<f32>, normal: vec3<f32>, authored: bool
+) -> vec4<f32> {
   if (picking.isActive > 0.5) {
     if (!picking_isColorValid(pickColor)) { discard; }
     return vec4<f32>(pickColor, 1.0);
@@ -307,6 +309,7 @@ fn treeOutputDisplay(color: vec3<f32>, alpha: f32, pickColor: vec3<f32>, authore
   if (picking.isHighlightActive > 0.5 && picking_isColorZero(abs(pickColor - picking_normalizeColor(picking.highlightedObjectColor)))) {
     display = mix(display, picking.highlightColor.rgb, picking.highlightColor.a);
   }
+  display = treeFilterDisplay(display, position, normal);
   // Deck's WebGPU color pass blends premultiplied output. Straight RGB would add too
   // much light through overlapping translucent shells and leaves, clipping their hue.
   return vec4<f32>(display * alpha, alpha);

@@ -3,6 +3,7 @@
 // Copyright (c) vis.gl contributors
 
 import {
+  type CompositeLayer,
   Deck,
   GlobeView,
   type Layer,
@@ -11,7 +12,7 @@ import {
   OrbitView,
   WebMercatorViewport
 } from '@deck.gl/core';
-import {SolidPolygonLayer} from '@deck.gl/layers';
+import {ColumnLayer, PolygonLayer, SolidPolygonLayer} from '@deck.gl/layers';
 import {ViewshedEffect} from '@deck.gl-community/layers/effects';
 import {FogExtension} from '@deck.gl-community/layers/extensions';
 import {Buffer, type Device, type Framebuffer, luma, Texture} from '@luma.gl/core';
@@ -20,6 +21,14 @@ import {type WebGLDevice, webgl2Adapter} from '@luma.gl/core/webgl';
 import {type WebGPUDevice, webgpuAdapter} from '@luma.gl/core/webgpu';
 import {afterEach, beforeEach, describe, expect, it, test} from 'vitest';
 import {requireWebGPUAdapter} from '../common-layers/webgpu-test-utils';
+import {SplatLayer, TreeLayer, type TreeSpec} from '../../src';
+import {
+  AtmosphereLayer,
+  CloudLayer,
+  MoonLayer,
+  StarfieldLayer,
+  SunLayer
+} from '../../src/sky-layers';
 import {CasterSceneTracker} from '../../src/effects/viewshed-effect/viewshed-effect';
 
 test('ViewshedEffect#scene tracker', async () => {
@@ -42,12 +51,16 @@ test('ViewshedEffect#scene tracker', async () => {
       height: 10
     }
   ];
+  let polygonReads = 0;
   const makeLayer = (height = 10, extra = {}) =>
     new SolidPolygonLayer({
       id: 'buildings',
       data,
       extruded: true,
-      getPolygon: d => d.polygon,
+      getPolygon: d => {
+        polygonReads++;
+        return d.polygon;
+      },
       getElevation: height,
       ...extra
     });
@@ -69,6 +82,19 @@ test('ViewshedEffect#scene tracker', async () => {
   expect(tracker.update(layerManager.getLayers()), 'same update trigger').toBe(false);
   layerManager.setLayers([makeLayer(20, trigger(2))]);
   expect(tracker.update(layerManager.getLayers()), 'new update trigger').toBe(true);
+  const triggerList = (...values: number[]) => ({updateTriggers: {getPolygon: values}});
+  layerManager.setLayers([makeLayer(20, triggerList(1, 2))]);
+  expect(tracker.update(layerManager.getLayers()), 'trigger is a list').toBe(true);
+  layerManager.setLayers([makeLayer(20, triggerList(1))]);
+  expect(tracker.update(layerManager.getLayers()), 'shorter trigger list').toBe(true);
+  // deck.gl does not update a layer when a trigger name is removed, so the maps stay correct.
+  const readsBefore = polygonReads;
+  expect(readsBefore).toBeGreaterThan(0);
+  layerManager.setLayers([makeLayer(20)]);
+  expect(polygonReads, 'deck.gl keeps the geometry').toBe(readsBefore);
+  expect(tracker.update(layerManager.getLayers()), 'removed trigger name').toBe(false);
+  layerManager.setLayers([makeLayer(20, trigger(2))]);
+  expect(tracker.update(layerManager.getLayers()), 'trigger name added').toBe(true);
   layerManager.setLayers([makeLayer(20, {...trigger(2), extensions: [new FogExtension()]})]);
   expect(tracker.update(layerManager.getLayers()), 'extension added').toBe(true);
   layerManager.setLayers([makeLayer(20, {...trigger(2), extensions: [new FogExtension()]})]);
@@ -177,6 +203,14 @@ async function readFrame(): Promise<Uint8Array> {
   }
 }
 
+function withSubLayers(layers: Layer[]): Layer[] {
+  return layers.flatMap(layer =>
+    layer.isComposite
+      ? [layer, ...withSubLayers((layer as unknown as CompositeLayer).getSubLayers())]
+      : [layer]
+  );
+}
+
 /** Renders until the layers and pipelines are ready, then reads the frame. */
 function renderFrame(
   effect: ViewshedEffect | null,
@@ -196,7 +230,7 @@ function renderFrame(
           : Promise.resolve();
       done.then(() => {
         if (captured || !device) return;
-        const pending = layers.some(
+        const pending = withSubLayers(layers).some(
           layer =>
             !layer.isLoaded ||
             (device!.type === 'webgpu' && layer.getModels().some(model => model.pipeline.isPending))
@@ -326,6 +360,15 @@ const GEO_SCENES = [
   {name: 'GlobeView at zoom 12 (globe)', view: () => new GlobeView(), zoom: 12, scale: 16}
 ];
 
+/** Local meters times `scale` around ORIGIN to a geospatial position. */
+const toGeoPosition =
+  (scale = 1) =>
+  ([x, y, z = 0]: number[]): [number, number, number] => [
+    ORIGIN[0] + (x * scale) / METERS_PER_DEGREE_LNG,
+    ORIGIN[1] + (y * scale) / METERS_PER_DEGREE_LAT,
+    z * scale
+  ];
+
 const MARKER_CENTER = [-76, -76];
 const MARKER_DATA = [square([-80, -80], [-72, -72])];
 
@@ -423,14 +466,10 @@ describe.each(['webgl', 'webgpu'] as const)('ViewshedEffect %s rendering', {
 
   it.each(GEO_SCENES)('agrees with a CPU line of sight in $name', async ({view, zoom, scale}) => {
     // The orbit scene in local meters times `scale`, around ORIGIN.
-    const toPosition = ([x, y, z = 0]: number[]) => [
-      ORIGIN[0] + (x * scale) / METERS_PER_DEGREE_LNG,
-      ORIGIN[1] + (y * scale) / METERS_PER_DEGREE_LAT,
-      z * scale
-    ];
+    const toPosition = toGeoPosition(scale);
     const layers = makeGeoLayers(toPosition, scale);
     const effect = new ViewshedEffect({
-      observers: [{position: toPosition(OBSERVER) as [number, number, number]}],
+      observers: [{position: toPosition(OBSERVER)}],
       range: 150 * scale,
       nearPlane: scale,
       normalBias: 0.5 * scale,
@@ -535,5 +574,218 @@ describe.each(['webgl', 'webgpu'] as const)('ViewshedEffect %s rendering', {
     // Next to each observer, the wall hides the other one.
     expect(color([0, 0, 0]), 'west only').toEqual([255, 255, 0]);
     expect(color([60, 0, 0]), 'east only').toEqual([255, 255, 0]);
+  });
+
+  it('does not change picking', async () => {
+    const boxes = [
+      square([-60, -20], [-20, 20]),
+      square([60, -20], [100, 20]),
+      square([60, 80], [100, 110])
+    ];
+    const columns = [
+      [-80, 60, 0],
+      [60, 40, 0],
+      [0, -80, 0]
+    ];
+    const makePickable = () => [
+      ...makeLayers(),
+      new SolidPolygonLayer<number[][]>({
+        id: 'boxes',
+        data: boxes,
+        coordinateSystem: 'cartesian',
+        extruded: true,
+        getPolygon: d => d,
+        getElevation: 2,
+        getFillColor: [128, 128, 128],
+        pickable: true
+      }),
+      new ColumnLayer<number[]>({
+        id: 'columns',
+        data: columns,
+        coordinateSystem: 'cartesian',
+        diskResolution: 12,
+        radius: 10,
+        extruded: true,
+        getPosition: d => d as [number, number, number],
+        getElevation: 4,
+        getFillColor: [128, 128, 128],
+        pickable: true
+      })
+    ];
+    const targets = [
+      ...boxes.map(([[x0, y0], , [x1, y1]]) => [(x0 + x1) / 2, (y0 + y1) / 2]),
+      ...columns.map(([x, y]) => [x, y])
+    ];
+    const pickAll = async () => {
+      const picks: (string | null)[] = [];
+      for (const target of targets) {
+        const [x, y] = toScenePixel(target);
+        const pick = await deck!.pickObjectAsync({x, y});
+        picks.push(pick && `${pick.layer!.id} ${pick.index}`);
+      }
+      return picks;
+    };
+    await renderFrame(null, makePickable());
+    const expected = await pickAll();
+    expect(expected.slice(0, 3)).toEqual(['boxes 0', 'boxes 1', 'boxes 2']);
+    const effect = new ViewshedEffect({
+      observers: [{position: OBSERVER}],
+      range: 150,
+      mapSize: 256,
+      hiddenColor: HIDDEN,
+      visibleColor: VISIBLE
+    });
+    const pixels = await renderFrame(effect, makePickable());
+    expect(classify(pixelAt(pixels, targets[0])), 'visible box').toBe('visible');
+    expect(classify(pixelAt(pixels, targets[1])), 'hidden box').toBe('hidden');
+    expect(await pickAll()).toEqual(expected);
+    // New maps replace the bound ones before the next frame.
+    effect.setProps({...effect.props, mapSize: 128});
+    expect(await pickAll()).toEqual(expected);
+  });
+
+  it('keeps the color of a composite layer with viewshedEnabled: false', async () => {
+    const makePatch = (viewshedEnabled: boolean) =>
+      new PolygonLayer<number[][], {viewshedEnabled: boolean}>({
+        id: `patch-${viewshedEnabled}`,
+        data: WALL_DATA,
+        coordinateSystem: 'cartesian',
+        extruded: true,
+        getPolygon: d => d,
+        getElevation: 1,
+        getFillColor: [0, 0, 255],
+        material: false,
+        viewshedEnabled
+      });
+    const effect = new ViewshedEffect({
+      observers: [{position: OBSERVER}],
+      range: 150,
+      mapSize: 256,
+      hiddenColor: HIDDEN,
+      visibleColor: VISIBLE
+    });
+    const [ground] = makeLayers();
+    const tinted = await renderFrame(effect, [ground, makePatch(true)]);
+    expect(classify(pixelAt(tinted, [25, 0, 0]))).toBe('visible');
+    const [nextGround] = makeLayers();
+    const kept = await renderFrame(effect, [nextGround, makePatch(false)]);
+    expect(pixelAt(kept, [25, 0, 0])).toEqual([0, 0, 255]);
+    expect(classify(pixelAt(kept, [-20, 0, 0]))).toBe('visible');
+  });
+
+  describe('with layers that have their own shadow shaders', () => {
+    const toPosition = toGeoPosition();
+    /** West of the tree at mid-crown height, so the ground behind the crown is hidden. */
+    const eye = [-15, 0, 12];
+    const geoView = {
+      view: new MapView(),
+      viewState: {longitude: ORIGIN[0], latitude: ORIGIN[1], zoom: 18.5}
+    };
+    const makeEffect = () =>
+      new ViewshedEffect({
+        observers: [{position: toPosition(eye)}],
+        range: 60,
+        mapSize: 1024,
+        normalBias: 0.1,
+        hiddenColor: HIDDEN,
+        visibleColor: VISIBLE
+      });
+    const makeGround = (extra = {}) =>
+      new SolidPolygonLayer<number[][]>({
+        id: 'ground',
+        data: [square([-40, -40], [40, 40]).map(toPosition)],
+        getPolygon: d => d,
+        getFillColor: [128, 128, 128],
+        ...extra
+      });
+    /** Share of `state` in the pixels of a rectangle in local meters. */
+    const share = (pixels: Uint8Array, min: number[], max: number[], state: string) => {
+      const toPixel = (point: number[]) => deck!.getViewports()[0].project(toPosition(point));
+      let count = 0;
+      let total = 0;
+      for (let x = min[0]; x <= max[0]; x += 0.25) {
+        for (let y = min[1]; y <= max[1]; y += 0.25) {
+          total++;
+          if (classify(pixelAt(pixels, [x, y, 0], toPixel)).startsWith(state)) count++;
+        }
+      }
+      return count / total;
+    };
+
+    const OAK: TreeSpec = {
+      species: 'oak',
+      position: toPosition([0, 0, 0]),
+      height: 10,
+      crownRadius: 4,
+      trunkRadius: 0.35
+    };
+    const makeTrees = (extra = {}) =>
+      new TreeLayer<TreeSpec>({
+        id: 'trees',
+        data: [OAK],
+        getTree: (row: TreeSpec) => row,
+        ...extra
+      });
+
+    it('blocks the view with trees and tints them', async () => {
+      const behind = [
+        [12, -1, 0],
+        [15, 1, 0]
+      ];
+      const crown = [
+        [-2, -2, 0],
+        [2, 2, 0]
+      ];
+      const effect = makeEffect();
+      const plain = await renderFrame(null, [makeGround(), makeTrees()], 0, geoView);
+      expect(share(plain, crown[0], crown[1], 'untinted'), 'no effect').toBe(1);
+      const pixels = await renderFrame(effect, [makeGround(), makeTrees()], 0, geoView);
+      expect(share(pixels, behind[0], behind[1], 'hidden'), 'behind the crown').toBeGreaterThan(
+        0.7
+      );
+      expect(share(pixels, [12, 12, 0], [15, 14, 0], 'visible'), 'next to it').toBe(1);
+      expect(share(pixels, crown[0], crown[1], 'untinted'), 'tinted crown').toBeLessThan(0.1);
+      const open = await renderFrame(
+        effect,
+        [makeGround(), makeTrees({shadowEnabled: false, viewshedEnabled: false})],
+        0,
+        geoView
+      );
+      expect(share(open, behind[0], behind[1], 'visible'), 'no caster').toBe(1);
+      expect(share(open, crown[0], crown[1], 'untinted'), 'crown color').toBeGreaterThan(0.6);
+    });
+
+    it('draws splats and fog', async () => {
+      const splats = new SplatLayer({
+        id: 'splats',
+        data: [{position: [0, 0, 0]}],
+        getSource: {
+          positions: new Float32Array([0, 0, 0]),
+          scales: new Float32Array([1, 1, 1]),
+          rotations: new Float32Array([1, 0, 0, 0]),
+          colors: new Uint8Array([255, 255, 255, 255]),
+          opacities: new Float32Array([0.8])
+        },
+        coordinateSystem: 'meter-offsets',
+        coordinateOrigin: toPosition([0, 0, 0]),
+        getTranslation: [0, 0, 2]
+      } as any);
+      const ground = makeGround({extensions: [new FogExtension()], fogDensity: 0});
+      const pixels = await renderFrame(makeEffect(), [ground, splats], 0, geoView);
+      expect(share(pixels, [12, 12, 0], [15, 14, 0], 'visible')).toBe(1);
+    });
+
+    it('draws sky layers', async () => {
+      const direction: [number, number, number] = [0.3, 0.8, 0.5];
+      const sky = [
+        new AtmosphereLayer({id: 'atmosphere', sunDirection: direction}),
+        new StarfieldLayer({id: 'stars'}),
+        new SunLayer({id: 'sun', direction}),
+        new MoonLayer({id: 'moon', direction}),
+        new CloudLayer({id: 'clouds', sunDirection: direction})
+      ];
+      const pixels = await renderFrame(makeEffect(), [...sky, makeGround({})], 0, geoView);
+      expect(share(pixels, [12, 12, 0], [15, 14, 0], 'visible')).toBe(1);
+    });
   });
 });

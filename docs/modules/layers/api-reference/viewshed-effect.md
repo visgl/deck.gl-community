@@ -57,10 +57,20 @@ new props, as it does for `LightingEffect`.
 
 ## Layers
 
-All layers block the view and get the tint. Two layer props change that:
+The core deck.gl layers block the view and get the tint. Two layer props change that. On a composite
+layer, they also apply to its sublayers:
 
 - `shadowEnabled: false`: the layer does not block the view, for example a marker or a label.
 - `viewshedEnabled: false`: the layer keeps its own color.
+
+Some community layers are different:
+
+- `TreeLayer` blocks the view and gets the tint.
+- `SplatLayer` does not block the view.
+- Sky layers do not block the view.
+
+On WebGPU, a custom layer blocks the view and gets the tint only if its shader calls the deck.gl
+functions `DECKGL_FILTER_GL_POSITION` and `DECKGL_FILTER_COLOR`.
 
 ## Rendering
 
@@ -83,5 +93,6 @@ the cache.
 - The effect works with one viewport. With more viewports, it does not tint.
 - Picking does not include the visibility.
 - The cache does not detect geometry that changes only with the zoom, such as lines with a width
-  in pixels, or an Arrow column that changes while `data` stays the same. For these layers, set
-  `cacheMaps: false`, change `updateTrigger`, or set `shadowEnabled: false` on the layer.
+  in pixels, or an Arrow column that changes while `data` stays the same. It also does not detect
+  trees that move in the wind. For these layers, set `cacheMaps: false`, change `updateTrigger`, or
+  set `shadowEnabled: false` on the layer.

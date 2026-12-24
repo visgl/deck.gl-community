@@ -39,11 +39,10 @@ export type ViewshedFrame = {
   originLngLat: Vec3;
   /** Common units per meter at the first observer. */
   unitsPerMeter: number;
-  /** Unit vectors of local east, north and up, in frame coordinates. */
-  east: Vec3;
-  north: Vec3;
-  up: Vec3;
 };
+
+/** Unit vectors of east, north and up at one position, in frame coordinates. */
+export type LocalAxes = {east: Vec3; north: Vec3; up: Vec3};
 
 /** Value of `PROJECTION_MODE_GLOBE_METER_OFFSETS` in the shaders of the `project` module. */
 const GLOBE_METER_OFFSETS = 6;
@@ -70,23 +69,25 @@ export function getViewshedFrame(
   const unitsPerMeter = viewport.isGeospatial
     ? viewport.getDistanceScales([x, y]).unitsPerMeter[2]
     : viewport.getDistanceScales().unitsPerMeter[2];
+  return {commonOrigin: commonOrigin as Vec3, originLngLat: [x, y, 0], unitsPerMeter};
+}
+
+/** Returns the local axes at `position`. On a globe, they are different at each position. */
+export function getLocalAxes(
+  viewport: Viewport,
+  position: Readonly<[number, number, number]>
+): LocalAxes {
+  const [x, y] = position;
+  const origin = viewport.projectPosition([x, y, 0]);
   // Finite differences give the local axes in any projection, also on a globe.
   const step = viewport.isGeospatial ? 1e-4 : 1;
-  const toFrame = (position: number[]): Vec3 => {
-    const common = viewport.projectPosition(position);
-    return [0, 1, 2].map(i => common[i] - commonOrigin[i]) as Vec3;
+  const getOffset = (target: number[]): Vec3 => {
+    const common = viewport.projectPosition(target);
+    return [0, 1, 2].map(i => common[i] - origin[i]) as Vec3;
   };
-  const up = normalize(toFrame([x, y, viewport.isGeospatial ? 1 : step]));
-  const north = normalize(orthogonalize(toFrame([x, y + step, 0]), up));
-  const east = normalize(cross(north, up));
-  return {
-    commonOrigin: commonOrigin as Vec3,
-    originLngLat: [x, y, 0],
-    unitsPerMeter,
-    east,
-    north,
-    up
-  };
+  const up = normalize(getOffset([x, y, 1]));
+  const north = normalize(orthogonalize(getOffset([x, y + step, 0]), up));
+  return {east: normalize(cross(north, up)), north, up};
 }
 
 /** Returns `position` in the frame: meters from the frame origin. */
@@ -104,17 +105,18 @@ export function getFramePosition(
  * The cosine is -2 for an observer that sees in all directions.
  */
 export function getObserverCone(
-  frame: ViewshedFrame,
+  viewport: Viewport,
   observer: ViewshedObserver
 ): [number, number, number, number] {
+  const {east, north, up} = getLocalAxes(viewport, observer.position);
   const fieldOfView = observer.fieldOfView ?? 360;
   const azimuth = ((observer.azimuth ?? 0) * Math.PI) / 180;
   const elevation = ((observer.elevation ?? 0) * Math.PI) / 180;
   const horizontal = Math.cos(elevation);
   const direction = [0, 1, 2].map(
     i =>
-      horizontal * (Math.sin(azimuth) * frame.east[i] + Math.cos(azimuth) * frame.north[i]) +
-      Math.sin(elevation) * frame.up[i]
+      horizontal * (Math.sin(azimuth) * east[i] + Math.cos(azimuth) * north[i]) +
+      Math.sin(elevation) * up[i]
   );
   const cosHalfAngle = fieldOfView >= 360 ? -2 : Math.cos(((fieldOfView / 2) * Math.PI) / 180);
   return [direction[0], direction[1], direction[2], cosHalfAngle];

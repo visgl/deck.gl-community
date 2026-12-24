@@ -116,7 +116,8 @@ type MapState = {
  */
 export class ViewshedEffect implements Effect {
   readonly id = 'viewshed';
-  readonly useInPicking = false;
+  /** Picking passes then draw without the tint, and do not use the uniforms of the last frame. */
+  readonly useInPicking = true;
   readonly stats: ViewshedStats = {mapRenders: 0, cacheHits: 0, facesDrawn: 0, facesSkipped: 0};
   private renderer?: ShadowMapRenderer;
   /** Owns the 1-pixel maps of `emptyShadowProps`, which layers bind when there is no viewshed. */
@@ -150,8 +151,9 @@ export class ViewshedEffect implements Effect {
   }
 
   setProps(props: ViewshedEffectProps): void {
+    // preRender gives the props to the renderer. A new map size destroys the present maps, so
+    // that must not occur before the next maps are drawn.
     this.props = props;
-    this.renderer?.setProps(getRendererProps(props));
   }
 
   preRender(options: PreRenderOptions): void {
@@ -174,7 +176,7 @@ export class ViewshedEffect implements Effect {
       normalBias: this.props.normalBias ?? 0.5
     };
     const lights = observers.map(observer => getObserverLight(viewport, frame, observer, defaults));
-    const cones = observers.map(observer => getObserverCone(frame, observer));
+    const cones = observers.map(observer => getObserverCone(viewport, observer));
     const key = getMapKey(frame, lights, cones, this.props, viewport);
     const sceneChanged = this.sceneTracker.update(options.layers);
 
@@ -186,6 +188,7 @@ export class ViewshedEffect implements Effect {
 
     const {device} = this.renderer;
     const casterPass = this.casterPass!;
+    this.renderer.setProps(getRendererProps(this.props));
     const shadow = this.renderer.render({
       camera: UNUSED_CAMERA,
       pointLights: lights,
@@ -220,9 +223,7 @@ export class ViewshedEffect implements Effect {
     otherShaderModuleProps: Record<string, unknown>,
     pass = 'screen'
   ) {
-    // Layers with `viewshedEnabled: false` keep their own colors, for example markers.
-    const receives = (layer.props as {viewshedEnabled?: boolean}).viewshedEnabled !== false;
-    const maps = pass === 'screen' && receives ? this.current : undefined;
+    const maps = pass === 'screen' && isReceiver(layer) ? this.current : undefined;
     const project = otherShaderModuleProps.project as ProjectProps | undefined;
     const frameProps =
       maps && project?.viewport
@@ -369,6 +370,17 @@ function isCaster(layer: Layer): boolean {
   );
 }
 
+/**
+ * Layers with `viewshedEnabled: false` keep their own colors, for example markers. Composite layers
+ * do not pass this prop to their sublayers, so the parents are read too.
+ */
+function isReceiver(layer: Layer): boolean {
+  for (let current: Layer | null = layer; current; current = current.parent) {
+    if ((current.props as {viewshedEnabled?: boolean}).viewshedEnabled === false) return false;
+  }
+  return true;
+}
+
 function hasLayerChanged(layer: Layer, last: CasterEntry): boolean {
   if (layer.hasUniformTransition() || hasAttributeTransition(layer)) return true;
   // Asynchronous props, such as a mesh, resolve without new props. Draw again while they load
@@ -390,6 +402,7 @@ function hasLayerChanged(layer: Layer, last: CasterEntry): boolean {
   );
 }
 
+/** Reads the new trigger names only, as deck.gl does: a removed name does not update the layer. */
 function haveUpdateTriggersChanged(
   triggers: Layer['props']['updateTriggers'],
   last: Layer['props']['updateTriggers']
