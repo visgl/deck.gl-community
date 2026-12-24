@@ -226,13 +226,7 @@ export class SharedTile2DLayer<DataT = any, ExtraPropsT extends {} = {}> extends
 
   /** Finalizes owned resources and detaches from any shared tileset. */
   finalizeState(): void {
-    this.state.unsubscribeTilesetEvents?.();
-    for (const tilesetView of this.state.tilesetViews.values()) {
-      tilesetView.finalize();
-    }
-    if (this.state.ownsTileset) {
-      this.state.tileset?.finalize();
-    }
+    this._releaseTileset(this.state.tileset, this.state.ownsTileset);
   }
 
   /** Returns whether all visible sub-layers for all tracked views are loaded. */
@@ -326,12 +320,19 @@ export class SharedTile2DLayer<DataT = any, ExtraPropsT extends {} = {}> extends
 
   /** Tears down subscriptions and per-view state for the outgoing tileset. */
   private _releaseTileset(tileset: SharedTileset2D<DataT, any> | null, ownsTileset: boolean): void {
-    this.state.unsubscribeTilesetEvents?.();
     for (const tilesetView of this.state.tilesetViews.values()) {
       tilesetView.finalize();
     }
+    // Finalize an owned tileset before unsubscribing, so that `onTileUnload` sees its tiles.
     if (ownsTileset) {
       tileset?.finalize();
+    }
+    this.state.unsubscribeTilesetEvents?.();
+    // A `getTileData` that ignores its abort signal can still return data after the release.
+    // The tileset then unloads that tile. Forward only these unloads to the prop, and do not change
+    // the layer state, which can belong to a new tileset now.
+    if (ownsTileset) {
+      tileset?.subscribe({onTileUnload: tile => this.props.onTileUnload(tile)});
     }
   }
 
