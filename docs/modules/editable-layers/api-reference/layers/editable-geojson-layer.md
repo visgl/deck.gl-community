@@ -9,7 +9,7 @@ import LayerLiveExample from '@site/src/components/docs/layer-live-example';
 The Editable GeoJSON layer accepts a [GeoJSON](http://geojson.org) `FeatureCollection` and renders the features as editable polygons, lines, and points.
 
 ```js
-import DeckGL from '@deck.gl/react/legacy';
+import {DeckGL} from '@deck.gl/react';
 import { EditableGeoJsonLayer, DrawPolygonMode } from '@deck.gl-community/editable-layers';
 
 const myFeatureCollection = {
@@ -40,7 +40,8 @@ class App extends React.Component {
       },
     });
 
-    return <DeckGL {...this.props.viewport} layers={[layer]} />;
+    // Editing picks synchronously, which deck.gl supports only on WebGL.
+    return <DeckGL {...this.props.viewport} deviceProps={{type: 'webgl'}} layers={[layer]} />;
   }
 }
 ```
@@ -93,7 +94,7 @@ manage gesture propagation yourself.
   also contains child base maps)
 
 The input element when it differs from deck.gl's own. For overlaid
-`MapboxOverlay`, use `map.getCanvas()` and keep it aligned with the rendered viewport.
+`MapLibreOverlay` or `MapboxOverlay`, use `map.getCanvas()` and keep it aligned with the rendered viewport.
 
 ```ts
 new EditableGeoJsonLayer({

@@ -105,7 +105,7 @@ test.for([
         ...options,
         inputBuffer: swapBuffer,
         swapBuffer: inputBuffer,
-        target: outputBuffer
+        framebuffer: outputBuffer
       })
     ).toBe(outputBuffer);
     expect(Array.from(await readPixel(outputBuffer.colorAttachments[0].texture))).toEqual([
@@ -139,7 +139,7 @@ test.for([
     expect(activeTextures.count).toBeLessThan(warmedTextureCount);
     // A removed effect can be installed again without retaining its old renderer or size.
     first.setup({device});
-    expect(first.postRender({...options, effects: [first], target: outputBuffer})).toBe(
+    expect(first.postRender({...options, effects: [first], framebuffer: outputBuffer})).toBe(
       outputBuffer
     );
     expect(Array.from(await readPixel(outputBuffer.colorAttachments[0].texture))).toEqual([

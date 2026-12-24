@@ -88,6 +88,13 @@ const VIEW_STATE: MapViewState = {
   bearing: 24,
   zoom: METER_ZOOM + Math.log2(STAGE_WIDTH / 12)
 };
+const GL_DRAW_CALLS = [
+  'drawArrays',
+  'drawElements',
+  'drawArraysInstanced',
+  'drawElementsInstanced',
+  'drawRangeElements'
+] as const;
 
 it('keeps mixed canopy passes bounded without destroying models during camera refinement', async () => {
   const parent = document.createElement('div');
@@ -111,6 +118,11 @@ it('keeps mixed canopy passes bounded without destroying models during camera re
     if (isCanopyModel(this.id)) destroyed++;
     return originalDestroy.call(this);
   });
+  // Only the passes are measured, so models still bind and link but rasterize nothing. The grove
+  // submits about 8 million vertices a frame, which takes minutes on CI's software rasterizer.
+  const glDraws = GL_DRAW_CALLS.map(name =>
+    vi.spyOn(WebGL2RenderingContext.prototype, name).mockImplementation(() => {})
+  );
   const trees = new TreeLayer<TreeSpec>({
     id: 'mixed-trees',
     data: forest,
@@ -173,5 +185,6 @@ it('keeps mixed canopy passes bounded without destroying models during camera re
     parent.remove();
     draw.mockRestore();
     destroy.mockRestore();
+    for (const glDraw of glDraws) glDraw.mockRestore();
   }
 }, 180_000);

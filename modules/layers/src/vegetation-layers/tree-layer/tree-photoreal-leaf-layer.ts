@@ -34,6 +34,7 @@ import {
   type TreeLeafBlade,
   type TreePhotorealUniforms
 } from './tree-photoreal-shaders';
+import {isShadowCasterPass} from '../../utils/shadow-pass';
 
 /** @internal Color-only pulse hooks retain leaf geometry and instance identity. */
 export function supportsTreeLeafOptimizations(extensions: readonly LayerExtension[]): boolean {
@@ -246,7 +247,7 @@ export class TreePhotorealLeafLayer<DataT = unknown> extends TreePhotorealPrimit
       !matureModel ||
       this.props.windDirection ||
       params.shaderModuleProps?.picking?.isActive ||
-      params.shaderModuleProps?.shadow?.drawToShadowMap
+      isShadowCasterPass(params.shaderModuleProps)
     ) {
       return model;
     }

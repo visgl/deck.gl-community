@@ -2,8 +2,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {createWindField, sampleWindField} from '@deck.gl-community/layers/wind-layers';
-import {getWindVelocity} from '@deck.gl-community/layers';
+import {
+  createWindField,
+  getWindVelocity,
+  sampleWindField
+} from '@deck.gl-community/layers/wind-layers';
 import {describe, expect, it} from 'vitest';
 import {
   GARDEN_CENTER,

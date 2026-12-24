@@ -344,6 +344,16 @@ const TREE_WIND_COMB_SETTLED = 0.15;
  * `treeLoadLife` and `treeLoadPlace`, then moves its points and directions through these functions.
  */
 export const TREE_PHOTOREAL_VERTEX_CHUNK = /* glsl */ `
+#ifndef TREE_SHADOW_PASS
+// Whether this draw renders shadow casters: deck.gl 10's LightingEffect, or the deprecated module.
+#if defined(MODULE_DECKSHADOWMAP)
+#define TREE_SHADOW_PASS (deckShadowMap.caster != 0)
+#elif defined(MODULE_SHADOW)
+#define TREE_SHADOW_PASS shadow.drawShadowMap
+#else
+#define TREE_SHADOW_PASS false
+#endif
+#endif
 #ifndef TREE_CANOPY_MODE_VARYING
 #define TREE_CANOPY_MODE_VARYING
 #ifdef SHADER_TYPE_VERTEX
@@ -1079,7 +1089,10 @@ export const TREE_PICKING_FRAGMENT_GLSL = /* glsl */ `  if (picking.isActive > 0
     return;
   }`;
 
-export const TREE_SHADOW_FRAGMENT_GLSL = /* glsl */ `#ifdef MODULE_SHADOW
+// deck.gl's shadow map module depends on luma.gl's `shadow` module, which also defines
+// MODULE_SHADOW. The guards below test for deck's legacy `shadow` module, which has the
+// drawShadowMap uniforms, so they exclude MODULE_DECKSHADOWMAP.
+export const TREE_SHADOW_FRAGMENT_GLSL = /* glsl */ `#if defined(MODULE_SHADOW) && !defined(MODULE_DECKSHADOWMAP)
   if (shadow.drawShadowMap) {
     fragColor = shadow_filterShadowColor(vec4(0.0));
     return;
@@ -1095,6 +1108,16 @@ ${TREE_PICKING_FRAGMENT_GLSL}
  * filmic curve. Everything is in linear space until `treeFilmic`.
  */
 export const TREE_PHOTOREAL_FRAGMENT_CHUNK = /* glsl */ `
+#ifndef TREE_SHADOW_PASS
+// Whether this draw renders shadow casters: deck.gl 10's LightingEffect, or the deprecated module.
+#if defined(MODULE_DECKSHADOWMAP)
+#define TREE_SHADOW_PASS (deckShadowMap.caster != 0)
+#elif defined(MODULE_SHADOW)
+#define TREE_SHADOW_PASS shadow.drawShadowMap
+#else
+#define TREE_SHADOW_PASS false
+#endif
+#endif
 #ifndef TREE_CANOPY_MODE_VARYING
 #define TREE_CANOPY_MODE_VARYING
 #ifdef SHADER_TYPE_VERTEX
@@ -1197,7 +1220,7 @@ float treeNoise(vec3 p) {
  * fragment, the largest single cost of a shadowed frame. They bind the maps here instead.
  */
 const TREE_SHADOW_SAMPLERS = /* glsl */ `
-#ifdef MODULE_SHADOW
+#if defined(MODULE_SHADOW) && !defined(MODULE_DECKSHADOWMAP)
 uniform sampler2D treeShadowMap0;
 uniform sampler2D treeShadowMap1;
 // deck.gl packs depth into RGBA; each fetched texel unpacks with this.
@@ -1207,7 +1230,7 @@ const vec4 TREE_SHADOW_UNPACK = vec4(1.0, 1.0 / 255.0, 1.0 / 65025.0, 1.0 / 1658
 
 /** Metres per shadow texel, and shadow-map depth per metre for each light. */
 const TREE_SHADOW_VERTEX_COMMON = /* glsl */ `
-#ifdef MODULE_SHADOW
+#if defined(MODULE_SHADOW) && !defined(MODULE_DECKSHADOWMAP)
 vec3 treeShadowScale() {
   mat4 light0 = shadow.viewProjectionMatrix0;
   mat4 light1 = shadow.viewProjectionMatrix1;
@@ -1233,7 +1256,7 @@ vec3 treeShadowPosition(vec4 commonPosition, mat4 light, vec4 center) {
  * at texel centers.
  */
 const TREE_SHADOW_PIXEL_VERTEX = /* glsl */ `
-#ifdef MODULE_SHADOW
+#if defined(MODULE_SHADOW) && !defined(MODULE_DECKSHADOWMAP)
 // Common units per metre.
 out float vTreeShadowMetre;
 out vec3 vTreeShadowPosition0;
@@ -1268,7 +1291,7 @@ function getTreeShadowDisc(count: number): string {
 function getTreeShadowPixelFragment(requestedTaps: number): string {
   const taps = Math.max(4, Math.ceil(requestedTaps * 0.6));
   return /* glsl */ `
-#ifdef MODULE_SHADOW
+#if defined(MODULE_SHADOW) && !defined(MODULE_DECKSHADOWMAP)
 in float vTreeShadowMetre;
 in vec3 vTreeShadowPosition0;
 in vec3 vTreeShadowPosition1;
@@ -1367,7 +1390,7 @@ float treeDirectionalVisibility(int index, float biasMetres) {
  * pixel, and without a dither there is no noise for far crowns to shimmer with.
  */
 const TREE_SHADOW_VERTEX_VERTEX = /* glsl */ `
-#ifdef MODULE_SHADOW
+#if defined(MODULE_SHADOW) && !defined(MODULE_DECKSHADOWMAP)
 out vec2 vTreeLit;
 
 float treeShadowCorner(sampler2D map, vec3 position, float depth, vec2 offset) {
@@ -1412,7 +1435,7 @@ void treeShadowWrite(vec4 commonPosition, float seed, float biasMetres) {
 
 const TREE_SHADOW_VERTEX_FRAGMENT = /* glsl */ `
 vec3 treeShadowNormal = vec3(0.0);
-#ifdef MODULE_SHADOW
+#if defined(MODULE_SHADOW) && !defined(MODULE_DECKSHADOWMAP)
 in vec2 vTreeLit;
 float treeDirectionalVisibility(int index, float biasMetres) {
   return index > 1 ? 1.0 : index == 0 ? vTreeLit.x : vTreeLit.y;
@@ -1653,7 +1676,7 @@ ${
     : ''
 }
   vFate = vec4(tree.decay, tree.coverage * tint.a, fract(float(innerLimb) * 0.61803399), graft);
-#ifdef MODULE_SHADOW
+#if defined(MODULE_SHADOW) && !defined(MODULE_DECKSHADOWMAP)
   if (shadow.drawShadowMap) return;
   treeShadowWrite(commonPosition, treeShade.z, 0.12);
 #endif
@@ -2362,7 +2385,7 @@ ${
   float openSky = vCrown.y;
   gNormal = normal;
   gShininess = max(material.shininess, 1.0);
-#ifndef MODULE_SHADOW
+#if !defined(MODULE_SHADOW) || defined(MODULE_DECKSHADOWMAP)
   {
     float occlusion = vWood.x;
     treeOcclusionLight = ${TREE_UNSHADOWED_LIGHT};
@@ -2402,7 +2425,9 @@ ${
   if (material.unlit || lighting.enabled == 0) color = base;
 
   fragColor = vec4(treeFilmic(color), layer.opacity);
-#ifndef TREE_WOOD_OPAQUE
+  // Opaque wood has no extensions to filter its color, but deck.gl's shadow map plugin tints
+  // receivers here.
+#if !defined(TREE_WOOD_OPAQUE) || defined(MODULE_DECKSHADOWMAP)
   DECKGL_FILTER_COLOR(fragColor, geometry);
 #endif
 }
@@ -2971,9 +2996,7 @@ ${
   float closed = tree.lean <= 0.0 && tree.damage <= 0.0 && tree.decay <= 0.0
     ? smoothstep(0.82, 0.97, tree.foliage) * smoothstep(0.5, 0.7, g) * (1.0 - smoothstep(0.12, 0.3, tree.windFlex))
     : 0.0;
-#ifdef MODULE_SHADOW
-  if (shadow.drawShadowMap) closed = 0.0;
-#endif
+  if (TREE_SHADOW_PASS) closed = 0.0;
   // Which of them stand for the others, and how much larger they grow for that.
   float hiddenThin = fract(seed * 127.31);
   float hiddenScale = 1.0;
@@ -2985,10 +3008,8 @@ ${
 }
 
   float presenceTail = count * 0.25 * clamp((1.0 - leafDetail) * 10.0 + treePhotoreal.look.w, 0.0, 1.0);
-#ifdef MODULE_SHADOW
   // Grow the last caster in from zero as its prefix changes with camera distance and LOD.
-  if (shadow.drawShadowMap) presenceTail = max(presenceTail, 1.0);
-#endif
+  if (TREE_SHADOW_PASS) presenceTail = max(presenceTail, 1.0);
   float presence = presenceTail > 0.0 ? 1.0 - smoothstep(count - presenceTail, count, index) : 1.0;
 
   // Foliage: attached while seed < foliage. Past that, a leaf flies; some stay as litter.
@@ -3020,10 +3041,8 @@ ${
     if (litter) {
       presence *= mix(1.0, smoothstep(0.0, 0.02, passed), settled);
       presence *= 1.0 - smoothstep(0.02, 0.45, tree.decay);
-#ifdef MODULE_SHADOW
       // What lies on the ground casts nothing that a map could draw.
-      if (shadow.drawShadowMap && flight >= 1.0) return;
-#endif
+      if (TREE_SHADOW_PASS && flight >= 1.0) return;
     } else {
       // A tree stripped all at once would be hidden in a cloud of its own leaves, so as many go on into the air as
       // the eye can follow, and the others are gone as they leave the twig.
@@ -3074,9 +3093,7 @@ ${
 }  // A tree at full detail is near enough to reach out of the view, or a leaf on a list to be behind the camera.
   if (leafDetail >= 1.0 && flight <= 0.0 && tree.damage <= 0.0 && tree.decay <= 0.0 &&
     tree.lean < 0.5 && tree.growth >= 0.012
-#ifdef MODULE_SHADOW
-    && !shadow.drawShadowMap
-#endif
+    && !(TREE_SHADOW_PASS)
   ) {
     vec4 place = project_common_position_to_clipspace(vec4(anchorCommon + tree.frame * project_size(treeLeanPoint(rest)), 1.0));
     mat4 view = project.viewProjectionMatrix;
@@ -3292,9 +3309,7 @@ ${
   float nearness = 0.0;`
   }
   if (${air ? 'false && ' : ''}leafDetail >= 1.0 && finePixels > 0.0 && (flight <= 0.0 || lyingListed)
-#ifdef MODULE_SHADOW
-    && !shadow.drawShadowMap
-#endif
+    && !(TREE_SHADOW_PASS)
   ) {
     float metre = project_size(1.0);
     float pixelsAtMetre = natural * treePhotoreal.leafBlades.z * metre;
@@ -3448,7 +3463,9 @@ ${
   DECKGL_FILTER_GL_POSITION(gl_Position, geometry);
 `
 }
-#ifdef MODULE_SHADOW
+#if defined(MODULE_SHADOW) && !defined(MODULE_DECKSHADOWMAP)
+  // The deprecated pass writes packed depth before the fragment reads any of these. deck.gl 10's
+  // caster pass runs the whole fragment shader, alpha tests included, so it needs them.
   if (shadow.drawShadowMap) return;
 #endif
   ${shellTransition ? `vShellRetention = treeStateTexel(row, ${CROP_DROPPED}).z;` : ''}
@@ -3519,7 +3536,7 @@ ${
 ${
   coarse
     ? /* glsl */ `
-#ifdef MODULE_SHADOW
+#if defined(MODULE_SHADOW) && !defined(MODULE_DECKSHADOWMAP)
   treeLeafLit = treeShadowRead(commonPosition, seed, shadowBias);
 #endif
   vec3 bladeNormal = normalize(treeToCommonDirection(${
@@ -3542,7 +3559,7 @@ ${
     shadowBias
   );`
     : /* glsl */ `
-#ifdef MODULE_SHADOW
+#if defined(MODULE_SHADOW) && !defined(MODULE_DECKSHADOWMAP)
   treeShadowWrite(commonPosition, seed, shadowBias);
 #endif
   vPosition = commonPosition.xyz;
@@ -3626,9 +3643,7 @@ void main(void) {
   geometry.uv = vec2(0.0);
   // A leaf in the air is not for picking, and casts nothing.
   if (picking.isActive > 0.5) discard;
-#ifdef MODULE_SHADOW
-  if (shadow.drawShadowMap) discard;
-#endif
+  if (TREE_SHADOW_PASS) discard;
   vec2 q = mat2(vAirFrame.xy, vAirFrame.zw) * vAirPixel;
   vec2 way = vAirMotion.xy;
   float arcs = vAirMotion.z;
@@ -3667,9 +3682,7 @@ ${TREE_SHELL_COVERAGE_GLSL}`
     : '';
   const applyShellCoverage = shellTransition
     ? /* glsl */ `
-#ifdef MODULE_SHADOW
-  if (!shadow.drawShadowMap)
-#endif
+  if (!(TREE_SHADOW_PASS))
   {
     if (vShellRetention > 0.0 && treeShellCoversPixel(gl_FragCoord.xy, vShellRetention)) discard;
   }`
@@ -4040,10 +4053,8 @@ float treeCropPixelsPerMetre(float w) {
 // Whether a crop at this point belongs to this level of detail, by the radius of its slot. Every level decides
 // alike, so each crop is drawn by exactly one of them, however its instances are shared out.
 bool treeCropInLevel(vec3 point) {
-#ifdef MODULE_SHADOW
   // Light sees all of them, whatever their size in its map.
-  if (shadow.drawShadowMap) return true;
-#endif
+  if (TREE_SHADOW_PASS) return true;
   float pixels = crop.y * treeCropPixelsPerMetre(treeCropClipW(point));
   return pixels >= treePhotoreal.clock.y && pixels < treePhotoreal.clock.z;
 }
@@ -4364,7 +4375,7 @@ void treeCropLitLoad(vec3 point, vec4 crown, float sunShare) {
     litDirections[i] = normalize(-light.direction);
     vec3 color = treeCropLitColor(light.color);
     if (i == 0) passedOn += color * (0.3 + 0.7 * sqrt(crown.x));
-#ifdef MODULE_SHADOW
+#if defined(MODULE_SHADOW) && !defined(MODULE_DECKSHADOWMAP)
     float visibility = i == 0 ? vTreeLit.x : vTreeLit.y;
 #else
     float visibility = 1.0;
@@ -4407,7 +4418,7 @@ const TREE_CROP_PROJECT_GLSL = /* glsl */ `  point.z = max(point.z, TREE_GROUND)
   vec4 commonPosition = treeCropProject(point);
   DECKGL_FILTER_GL_POSITION(gl_Position, geometry);`;
 
-const TREE_CROP_VARYINGS_GLSL = /* glsl */ `#ifdef MODULE_SHADOW
+const TREE_CROP_VARYINGS_GLSL = /* glsl */ `#if defined(MODULE_SHADOW) && !defined(MODULE_DECKSHADOWMAP)
   if (shadow.drawShadowMap) return;
   treeShadowWrite(commonPosition, seed, shadowBias);
 #endif
@@ -4620,9 +4631,7 @@ void main(void) {
   if (isContact) {
     // It is not the crop, for anything that asks.
     if (picking.isActive > 0.5) return;
-#ifdef MODULE_SHADOW
-    if (shadow.drawShadowMap) return;
-#endif
+    if (TREE_SHADOW_PASS) return;
     contact = 1.0 - smoothstep(0.0, restHeight * radius * 3.0 + 0.02, center.z - restZ);
     if (contact <= 0.0) return;
     if (lighting.directionalLightCount > 0 && treePhotoreal.clock.w < 0.5) {
@@ -4635,10 +4644,8 @@ void main(void) {
     center.xy -= sunward * radius * restHeight * 0.5;
 #endif
   }
-#ifdef MODULE_SHADOW
   // On the ground the patch is its shadow, softer than a map's texels could draw it.
-  if (shadow.drawShadowMap && progress >= 1.0) return;
-#endif
+  if (TREE_SHADOW_PASS && progress >= 1.0) return;
   vec4 contactPlace = vec4(0.0);
 #ifdef TREE_CROP_DOT
   vec3 point = center;
@@ -5318,7 +5325,7 @@ ${
     float under = vInfo.x * 0.62 * falloff * falloff;
     vec3 shadowColor = vec3(0.0);
     float shadowAlpha = 0.45;
-#ifdef MODULE_SHADOW
+#if defined(MODULE_SHADOW) && !defined(MODULE_DECKSHADOWMAP)
     if (treePhotoreal.look.z > 0.0) {
       shadowColor = shadow.color.rgb;
       shadowAlpha = shadow.color.a;

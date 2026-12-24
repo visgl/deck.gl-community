@@ -9,7 +9,8 @@ import {
   type Color,
   type DefaultProps,
   type LayerProps,
-  type UpdateParameters
+  type UpdateParameters,
+  type LayerDrawOptions
 } from '@deck.gl/core';
 import {Model} from '@luma.gl/engine';
 import type {ShaderModule} from '@luma.gl/shaders';
@@ -168,7 +169,7 @@ export class GpuParticlePointLayer extends Layer<Required<GpuParticlePointLayerP
     model.setAttributes({particlePosition: simulation.targetBuffer});
   }
 
-  draw(): void {
+  draw(opts: LayerDrawOptions): void {
     const {model} = this.state;
     if (!model) {
       return;
@@ -182,6 +183,6 @@ export class GpuParticlePointLayer extends Layer<Required<GpuParticlePointLayerP
         pointSize: Math.max(1, pointRadiusPixels * 2)
       } satisfies GpuParticlePointUniforms
     });
-    model.draw(this.context.renderPass);
+    model.draw(this.context.renderPass, this.getModelDrawOptions(model, opts));
   }
 }

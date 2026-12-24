@@ -16,6 +16,7 @@ import {
   Vector2Schema,
   Vector3Schema,
   MaterialSchema,
+  PhongMaterialSchema,
   Vector4Schema,
   defineLayer
 } from './common';
@@ -284,6 +285,9 @@ const TreeTransitionKeySchema = z.enum([
 /** JSON props for the canonical TreeLayer, including constants and serialized accessors. */
 export const TreeLayerPropsSchema = CompositeLayerPropsSchema.extend({
   transitions: z.partialRecord(TreeTransitionKeySchema, TreeTransitionSchema).nullable().optional(),
+  woodMaterial: PhongMaterialSchema.nullable().optional(),
+  foliageMaterial: PhongMaterialSchema.nullable().optional(),
+  cropMaterial: PhongMaterialSchema.nullable().optional(),
   getTree: createAccessorSchema(TreeSpecSchema).optional(),
   getPosition: PositionAccessorSchema.optional(),
   getElevation: NumberAccessorSchema.optional(),

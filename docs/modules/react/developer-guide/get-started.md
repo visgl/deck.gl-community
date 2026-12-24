@@ -32,9 +32,9 @@ such as `SidebarPanelContainer`, to change how the panel is mounted.
 
 Import the legacy `Panel` to render a panel definition in a React layout or
 MDX page. This entry point also provides `useReactPanel` for
-React-owned content. For the classic wrapper, import
-`DeckGL` from `@deck.gl/react/legacy` and the DOM panel components from
-`@deck.gl-community/react/legacy`.
+React-owned content. deck.gl 10 has no classic `DeckGL` wrapper: to show these DOM
+panels beside a map, create a `Deck` yourself and render the panel components from
+`@deck.gl-community/react/legacy` next to its canvas.
 
 ```tsx
 import {Panel} from '@deck.gl-community/react/legacy';
@@ -82,7 +82,7 @@ HTML overlays from this package have moved to the **@deck.gl-community/widgets**
 run inside deck.gl's widget system. Use the widget equivalents with Preact-rendered items:
 
 ```tsx
-import DeckGL from '@deck.gl/react/legacy';
+import {DeckGL} from '@deck.gl/react';
 import {h} from 'preact';
 import {HtmlOverlayItem, HtmlOverlayWidget} from '@deck.gl-community/widgets';
 

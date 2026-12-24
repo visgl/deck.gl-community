@@ -7,6 +7,8 @@ import type {Color, DefaultProps, LayerProps, Position, UpdateParameters} from '
 import type {RenderPipelineParameters} from '@luma.gl/core';
 import {Model} from '@luma.gl/engine';
 import {rainUniforms, RAIN_FS, RAIN_VS, RAIN_WGSL} from './rain-layer-shaders';
+import {withPipelineParameters} from '../../utils/draw-options';
+import {isShadowCasterPass} from '../../utils/shadow-pass';
 
 type _RainLayerProps = {
   /** Center of the rain volume in the layer's coordinate system. */
@@ -102,12 +104,13 @@ export class RainLayer extends Layer<Required<_RainLayerProps>> {
     return false;
   }
 
-  draw({renderPass, shaderModuleProps}: Parameters<Layer['draw']>[0]): void {
+  draw(opts: Parameters<Layer['draw']>[0]): void {
+    const {renderPass, shaderModuleProps} = opts;
     const {model} = this.state;
     const {position, size, velocity, exposure, streakWidth, color, time, seed} = this.props;
     if (
       !model ||
-      shaderModuleProps?.shadow?.drawToShadowMap ||
+      isShadowCasterPass(shaderModuleProps) ||
       !this.getNumInstances() ||
       !(exposure > 0 && Number.isFinite(exposure)) ||
       !(streakWidth > 0 && Number.isFinite(streakWidth)) ||
@@ -133,6 +136,10 @@ export class RainLayer extends Layer<Required<_RainLayerProps>> {
     });
     // Deck applies its pass defaults before draw, including WebGPU depth writes.
     model.setParameters({...model.parameters, ...RAIN_PARAMETERS});
-    model.draw(renderPass);
+    // Streaks are double-sided, so view overrides such as GlobeView's culling must not apply.
+    model.draw(
+      renderPass,
+      withPipelineParameters(this.getModelDrawOptions(model, opts), RAIN_PARAMETERS)
+    );
   }
 }

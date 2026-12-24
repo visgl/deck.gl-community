@@ -111,7 +111,8 @@ export function createTreeFrameReader(size: number, glErrors: number[], staticFr
   let frames = 0;
   let readFrame = !staticFrames;
   return {
-    onAfterRender({gl}: {gl: WebGL2RenderingContext}) {
+    onAfterRender({device}) {
+      const gl = device.handle as WebGL2RenderingContext;
       if (readFrame) {
         pixels = new Uint8Array(size * size * 4);
         gl.readPixels(0, 0, size, size, gl.RGBA, gl.UNSIGNED_BYTE, pixels);

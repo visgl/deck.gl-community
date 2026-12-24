@@ -104,7 +104,8 @@ export class GrassLayer<DataT = {position: Position}> extends Layer<
     }
   }
 
-  draw({renderPass}: Parameters<Layer['draw']>[0]): void {
+  draw(opts: Parameters<Layer['draw']>[0]): void {
+    const {renderPass} = opts;
     const {model} = this.state;
     if (!model) return;
 
@@ -120,7 +121,7 @@ export class GrassLayer<DataT = {position: Position}> extends Layer<
       }
     });
     model.setVertexCount(blades * VERTICES_PER_BLADE);
-    model.draw(renderPass);
+    model.draw(renderPass, this.getModelDrawOptions(model, opts));
     if (effect && effect.strength > 0 && effect.props.time === null) this.setNeedsRedraw();
   }
 }

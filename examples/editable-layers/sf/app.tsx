@@ -3,7 +3,7 @@
 // Copyright (c) vis.gl contributors
 
 import {EXAMPLE_PANEL_STYLE} from '../../utils/panel-theme';
-import {MapboxOverlay} from '@deck.gl/mapbox';
+import {MapLibreOverlay} from '@deck.gl/maplibre';
 import {
   ViewMode,
   ModifyMode,
@@ -180,7 +180,7 @@ export function mountSfExample(container: HTMLElement): () => void {
   }
 
   function createDeckOverlay() {
-    return new MapboxOverlay({
+    return new MapLibreOverlay({
       interleaved: state.interleaved,
       layers: buildLayers(
         state,

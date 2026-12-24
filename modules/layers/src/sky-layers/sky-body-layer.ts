@@ -9,9 +9,10 @@ import {
   type DefaultProps,
   type LayerContext,
   type LayerProps,
-  type Viewport
+  type Viewport,
+  type LayerDrawOptions
 } from '@deck.gl/core';
-import type {Buffer, RenderPass} from '@luma.gl/core';
+import type {Buffer} from '@luma.gl/core';
 import {Model} from '@luma.gl/engine';
 import {pointGlow, type ShaderModule} from '@luma.gl/shaders';
 import {type NumberArray3, type NumberArray4} from '@math.gl/core/matrix';
@@ -145,7 +146,8 @@ export class SkyBodyLayer<Props extends SkyBodyLayerProps> extends Layer<Props> 
   override getModels(): Model[] {
     return this.state.model ? [this.state.model] : [];
   }
-  override draw({renderPass}: {renderPass: RenderPass}): void {
+  override draw(opts: LayerDrawOptions): void {
+    const {renderPass} = opts;
     const center = getSkyBodyClipPosition(
       this.context.viewport,
       this.getBodyDirection(),
@@ -172,7 +174,7 @@ export class SkyBodyLayer<Props extends SkyBodyLayerProps> extends Layer<Props> 
       },
       pointGlow: {coreRadius: 0, coreIntensity: 0, haloIntensity: settings.halo, falloff: 6}
     });
-    this.state.model.draw(renderPass);
+    this.state.model.draw(renderPass, this.getModelDrawOptions(this.state.model, opts));
   }
   override finalizeState(context: LayerContext): void {
     this.state.model?.destroy();

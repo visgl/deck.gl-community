@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {Deck, MapView, _GlobeView as GlobeView} from '@deck.gl/core';
+import {Deck, MapView, GlobeView} from '@deck.gl/core';
 import {parse} from '@loaders.gl/core';
 import {MVTLoader} from '@loaders.gl/tiles/mvt';
 import {webgl2Adapter} from '@luma.gl/core/webgl';

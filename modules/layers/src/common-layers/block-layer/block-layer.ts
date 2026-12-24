@@ -16,7 +16,8 @@ import {
   project32,
   UNIT,
   Unit,
-  UpdateParameters
+  UpdateParameters,
+  type LayerDrawOptions
 } from '@deck.gl/core';
 import {Geometry, Model} from '@luma.gl/engine';
 
@@ -231,7 +232,7 @@ export class BlockLayer<DataT = any, ExtraPropsT extends {} = {}> extends Layer<
     }
   }
 
-  override draw() {
+  override draw(opts: LayerDrawOptions) {
     const {
       sizeUnits,
       widthMinPixels,
@@ -261,7 +262,7 @@ export class BlockLayer<DataT = any, ExtraPropsT extends {} = {}> extends Layer<
       ]
     };
     model.shaderInputs.setProps({blockLayer: blockProps});
-    model.draw(this.context.renderPass);
+    model.draw(this.context.renderPass, this.getModelDrawOptions(model, opts));
   }
 
   protected _getModel(): Model {

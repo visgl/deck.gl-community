@@ -197,7 +197,8 @@ export class RiverReflectionEffect implements Effect {
     this.presenter.predraw(commandEncoder);
     // This example installs one final postprocess effect. Single-canvas Deck does not
     // pass a target here, so resolve the current canvas explicitly.
-    const outputFramebuffer = options.target ?? device.getCanvasContext().getCurrentFramebuffer();
+    const outputFramebuffer =
+      options.framebuffer ?? device.getCanvasContext().getCurrentFramebuffer();
     const compositePass = commandEncoder.beginRenderPass({
       id: 'city-reflection-composite',
       framebuffer: outputFramebuffer,

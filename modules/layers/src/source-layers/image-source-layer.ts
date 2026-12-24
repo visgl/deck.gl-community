@@ -96,7 +96,6 @@ const defaultProps: DefaultProps<ImageSourceLayerProps> = {
   onImageLoad: {type: 'function', value: () => {}},
   onImageLoadError: {
     type: 'function',
-    compare: false,
     value: (requestId: number, error: Error) => {
       loaderLog.error(String(error), requestId)();
     }

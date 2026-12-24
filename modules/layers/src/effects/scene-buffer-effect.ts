@@ -17,7 +17,7 @@ import {
   type Parameters,
   type TextureFormatColor
 } from '@luma.gl/core';
-import {GBuffer} from '@luma.gl/anari';
+import {GBuffer} from '@luma.gl/anari/api';
 import {Matrix4} from '@math.gl/core/matrix';
 import {getSceneBufferCamera} from './scene-buffer-camera';
 import {SceneVelocityModel} from './scene-velocity-model';
@@ -198,7 +198,7 @@ export class SceneBufferEffect implements Effect {
         this.capturePass.render({
           ...viewOptions,
           pass: `${this.id}-opaque`,
-          target: target.colorFramebuffer,
+          framebuffer: target.colorFramebuffer,
           clearCanvas: true,
           clearColor: this.props.clearColor ?? [0, 0, 0, 0]
         });
@@ -206,7 +206,7 @@ export class SceneBufferEffect implements Effect {
         this.capturePass.render({
           ...viewOptions,
           pass: `${this.id}-normal`,
-          target: target.normalFramebuffer,
+          framebuffer: target.normalFramebuffer,
           clearCanvas: false,
           clearColor: [0.5, 0.5, 1, 1]
         });
@@ -215,7 +215,7 @@ export class SceneBufferEffect implements Effect {
           this.capturePass.render({
             ...viewOptions,
             pass: `${this.id}-selection`,
-            target: target.selectionFramebuffer,
+            framebuffer: target.selectionFramebuffer,
             clearCanvas: false,
             clearColor: [0, 0, 0, 0]
           });
@@ -231,7 +231,7 @@ export class SceneBufferEffect implements Effect {
           this.capturePass.render({
             ...viewOptions,
             pass: `${this.id}-velocity`,
-            target: target.velocityFramebuffer,
+            framebuffer: target.velocityFramebuffer,
             clearCanvas: false,
             clearColor: undefined
           });
@@ -240,7 +240,7 @@ export class SceneBufferEffect implements Effect {
         this.capturePass.render({
           ...viewOptions,
           pass: `${this.id}-transparent`,
-          target: target.colorFramebuffer,
+          framebuffer: target.colorFramebuffer,
           clearCanvas: false
         });
       } finally {

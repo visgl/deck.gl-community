@@ -466,6 +466,9 @@ export function mountSharedTile2DLayerExample(
 
   const deck = new Deck({
     parent: root,
+    // deck.gl 10.0.0-rc.2 cannot clear views on WebGPU: the clear pass begins while the layer
+    // pass is open. Remove once deck.gl clears views outside the layer pass.
+    deviceProps: {type: 'webgl'},
     width: '100%',
     height: '100%',
     views: createViews(mode, state.themeMode),

@@ -125,7 +125,6 @@ export class DeviceManagerController {
       devicePromise = luma.createDevice({
         adapters: [webgl2Adapter, webgpuAdapter],
         type,
-        debugGPUTime: true,
         optionalFeatures: this.options.optionalFeatures,
         createCanvasContext: {
           container: this.getHiddenCanvasParent(),

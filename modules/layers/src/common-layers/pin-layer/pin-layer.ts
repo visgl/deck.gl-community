@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {CompositeLayer, _GlobeViewport as GlobeViewport} from '@deck.gl/core';
+import {CompositeLayer, GlobeViewport} from '@deck.gl/core';
 import {SimpleMeshLayer} from '@deck.gl/mesh-layers';
 import type {
   AccessorContext,

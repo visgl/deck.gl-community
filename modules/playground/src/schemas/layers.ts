@@ -10,7 +10,6 @@ import {
   ColorSchema,
   ColorAccessorSchema as color,
   NumberAccessorSchema as number,
-  NumberAccessorSchema,
   PositionAccessorSchema as position,
   Vector2AccessorSchema as offset,
   StringAccessorSchema as string,
@@ -108,10 +107,7 @@ export const ScatterplotLayerPropsSchema = BaseLayerPropsSchema.extend({
   getFillColor: color.optional(),
   getLineColor: color.optional(),
   getLineWidth: number.optional(),
-  getPixelOffset: offset.optional(),
-  strokeWidth: z.number().optional(),
-  outline: z.boolean().optional(),
-  getColor: color.optional()
+  getPixelOffset: offset.optional()
 });
 /** JSON-safe props for ColumnLayer; compose or extend with Zod. */
 export const ColumnLayerPropsSchema = BaseLayerPropsSchema.extend({
@@ -136,7 +132,6 @@ export const ColumnLayerPropsSchema = BaseLayerPropsSchema.extend({
   radiusUnits: UnitSchema.optional(),
   material: MaterialSchema.optional(),
   getPosition: position.optional(),
-  getColor: color.optional(),
   getFillColor: color.optional(),
   getLineColor: color.optional(),
   getElevation: number.optional(),
@@ -159,8 +154,7 @@ export const PathLayerPropsSchema = BaseLayerPropsSchema.extend({
   _pathType: z.enum(['loop', 'open']).nullable().optional(),
   getPath: createAccessorSchema(path).optional(),
   getColor: createAccessorSchema(z.union([ColorSchema, z.array(ColorSchema)])).optional(),
-  getWidth: createAccessorSchema(z.union([z.number(), z.array(z.number())])).optional(),
-  rounded: z.boolean().optional()
+  getWidth: createAccessorSchema(z.union([z.number(), z.array(z.number())])).optional()
 });
 /** JSON-safe props for SolidPolygonLayer; compose or extend with Zod. */
 export const SolidPolygonLayerPropsSchema = BaseLayerPropsSchema.extend({
@@ -187,8 +181,7 @@ export const PolygonLayerPropsSchema = CompositeLayerPropsSchema.extend({
   lineMiterLimit: nonnegative.optional(),
   lineAntialiasing: z.boolean().optional(),
   lineDashJustified: z.boolean().optional(),
-  getLineWidth: number.optional(),
-  getLineDashArray: NumberAccessorSchema.nullable().optional()
+  getLineWidth: number.optional()
 });
 /** JSON-safe props for PointCloudLayer; compose or extend with Zod. */
 export const PointCloudLayerPropsSchema = BaseLayerPropsSchema.extend({
@@ -198,7 +191,6 @@ export const PointCloudLayerPropsSchema = BaseLayerPropsSchema.extend({
   sizeUnits: UnitSchema.optional(),
   pointSize: nonnegative.optional(),
   antialiasing: z.boolean().optional(),
-  radiusPixels: z.number().optional(),
   material: MaterialSchema.optional(),
   getPosition: position.optional(),
   getNormal: createAccessorSchema(Vector3Schema).optional(),
@@ -320,7 +312,6 @@ export const TextLayerPropsSchema = BaseLayerPropsSchema.extend({
   getTextAnchor: createAccessorSchema(z.enum(['start', 'middle', 'end'])).optional(),
   getAlignmentBaseline: createAccessorSchema(z.enum(['top', 'center', 'bottom'])).optional(),
   getPixelOffset: offset.optional(),
-  backgroundColor: ColorSchema.optional(),
   _getFontRenderer: FunctionSchema.optional()
 });
 /** JSON-safe props for MultiIconLayer; compose or extend with Zod. */
@@ -375,7 +366,6 @@ export const GeoJsonLayerPropsSchema = CompositeLayerPropsSchema.extend({
   elevationScale: nonnegative.optional(),
   material: MaterialSchema.optional(),
   getPointRadius: number.optional(),
-  getRadius: number.optional(),
   pointRadiusUnits: UnitSchema.optional(),
   pointRadiusScale: nonnegative.optional(),
   pointRadiusMinPixels: nonnegative.optional(),

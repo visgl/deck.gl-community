@@ -6,13 +6,20 @@ import {load} from '@loaders.gl/core';
 import {TextureCubeLoader} from '@loaders.gl/images/texture';
 import type {TextureCubeLoaderOptions, TextureCubeManifest} from '@loaders.gl/images/api';
 import {Layer} from '@deck.gl/core';
-import type {DefaultProps, LayerContext, LayerProps, UpdateParameters} from '@deck.gl/core';
+import type {
+  DefaultProps,
+  LayerContext,
+  LayerProps,
+  UpdateParameters,
+  LayerDrawOptions
+} from '@deck.gl/core';
 import type {Device, RenderPipelineParameters} from '@luma.gl/core';
 import {CubeGeometry, DynamicTexture, Model, ShaderInputs} from '@luma.gl/engine';
 import type {TextureCubeData} from '@luma.gl/engine';
 import type {ShaderModule} from '@luma.gl/shaders';
 import {convertLoadedCubemapToTextureData, createCubemapLoadOptions} from './cubemap-utils';
 import {getSkyModelRotation, getSkyProjectionProps, skyProjection} from './sky-projection';
+import {withPipelineParameters} from '../../utils/draw-options';
 
 const SKYBOX_PARAMETERS: RenderPipelineParameters = {
   // The camera is inside the cube, so cull the faces that point toward it.
@@ -124,7 +131,7 @@ export class SkyboxLayer<
   }
 
   /** Draws the skybox cube for the current viewport. */
-  draw(): void {
+  draw(opts: LayerDrawOptions): void {
     const {model, cubemapTexture, shaderInputs} = this.state;
     if (!model || !cubemapTexture || !shaderInputs) {
       return;
@@ -138,14 +145,16 @@ export class SkyboxLayer<
       })
     });
 
-    // Deck updates model parameters before draw, so restore the background's depth and cull state.
     // The cull mode follows the current modelMatrix, so a runtime reflection takes effect here.
+    // Deck's draw overrides, such as GlobeView's back-face culling, would cull the inside of the
+    // cube, so the background's depth and cull state take precedence over them.
     const {mirrored} = getSkyModelRotation(this.props.modelMatrix);
-    model.setParameters({
-      ...model.parameters,
-      ...(mirrored ? MIRRORED_SKYBOX_PARAMETERS : SKYBOX_PARAMETERS)
-    });
-    model.draw(this.context.renderPass);
+    const skyboxParameters = mirrored ? MIRRORED_SKYBOX_PARAMETERS : SKYBOX_PARAMETERS;
+    model.setParameters({...model.parameters, ...skyboxParameters});
+    model.draw(
+      this.context.renderPass,
+      withPipelineParameters(this.getModelDrawOptions(model, opts), skyboxParameters)
+    );
   }
 
   /** Creates the luma.gl model used to render the skybox cube. */

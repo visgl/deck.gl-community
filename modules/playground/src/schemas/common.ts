@@ -60,15 +60,16 @@ export const Vector3AccessorSchema = createAccessorSchema(Vector3Schema);
 export const StringAccessorSchema = createAccessorSchema(z.string());
 /** Optional callback represented as a registered reference or expression. */
 export const CallbackSchema = FunctionSchema.nullable().optional();
-export const MaterialSchema = z.union([
-  z.boolean(),
-  z.strictObject({
-    ambient: z.number().optional(),
-    diffuse: z.number().optional(),
-    shininess: z.number().optional(),
-    specularColor: ColorSchema.optional()
-  })
-]);
+/** Phong lighting coefficients, as luma.gl's `PhongMaterialProps`. */
+export const PhongMaterialSchema = z.strictObject({
+  unlit: z.boolean().optional(),
+  ambient: z.number().optional(),
+  diffuse: z.number().optional(),
+  shininess: z.number().optional(),
+  specularColor: ColorSchema.optional()
+});
+/** A layer `material`: `true` or `false` toggles the default lighting. */
+export const MaterialSchema = z.union([z.boolean(), PhongMaterialSchema]);
 /** GPU parameters are an opaque JSON escape hatch owned by luma.gl, not this catalog. */
 export const ParametersSchema = JsonObjectSchema.describe(
   'luma.gl GPU parameters; backend-specific keys are not validated.'
@@ -175,6 +176,8 @@ export const BaseLayerPropsSchema = z
     loaders: z.array(ConstantSchema).optional(),
     loadOptions: JsonObjectSchema.optional(),
     getPolygonOffset: CallbackSchema,
+    autoDepthBias: z.boolean().optional(),
+    shadowEnabled: z.boolean().optional(),
     autoHighlight: z.boolean().optional(),
     highlightedObjectIndex: z.number().int().nullable().optional(),
     highlightColor: ColorAccessorSchema.optional(),

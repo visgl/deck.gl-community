@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {_GlobeViewport as GlobeViewport, WebMercatorViewport} from '@deck.gl/core';
+import {GlobeViewport, WebMercatorViewport} from '@deck.gl/core';
 import type {AccessorFunction, Position} from '@deck.gl/core';
 import {expect, it} from 'vitest';
 import {PinLayer} from '../../../src/common-layers/pin-layer/pin-layer';

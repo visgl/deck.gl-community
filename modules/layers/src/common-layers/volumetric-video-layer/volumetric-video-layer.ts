@@ -3,7 +3,7 @@
 // Copyright (c) vis.gl contributors
 
 import {Layer, project32} from '@deck.gl/core';
-import type {DefaultProps, LayerProps, UpdateParameters} from '@deck.gl/core';
+import type {DefaultProps, LayerProps, UpdateParameters, LayerDrawOptions} from '@deck.gl/core';
 import {Geometry, Model} from '@luma.gl/engine';
 import type {ShaderModule} from '@luma.gl/shaders';
 import {
@@ -295,7 +295,7 @@ export class VolumetricVideoLayer<
     this.state.rasterModel?.destroy();
   }
 
-  draw(): void {
+  draw(opts: LayerDrawOptions): void {
     const {frames, source} = this.state;
     const raster = this.usesRaster() && this.state.rasterModel;
     const model = raster || this.state.model;
@@ -368,7 +368,7 @@ export class VolumetricVideoLayer<
       // instanced path. WebGPU's firstInstance advances the builtin instance index
       // without mutating a uniform buffer while deck's render pass is active.
       model.setInstanceCount(1);
-      drawn = model.draw(this.context.renderPass);
+      drawn = model.draw(this.context.renderPass, this.getModelDrawOptions(model, opts));
       if (drawn) {
         for (let firstInstance = 1; firstInstance < window.frameCount; firstInstance++) {
           drawn =
@@ -383,7 +383,7 @@ export class VolumetricVideoLayer<
       model.setInstanceCount(
         raster ? window.frameCount : frames.width * frames.height * window.frameCount
       );
-      drawn = model.draw(this.context.renderPass);
+      drawn = model.draw(this.context.renderPass, this.getModelDrawOptions(model, opts));
     }
     if (this.state.filterError === frames) {
       if (!drawn) {

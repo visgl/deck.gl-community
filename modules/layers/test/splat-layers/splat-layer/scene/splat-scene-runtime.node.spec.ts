@@ -250,7 +250,7 @@ it('keeps scene layers out of deck.gl shadow-map passes', () => {
   layer.draw({
     renderPass: {},
     parameters: {},
-    shaderModuleProps: {shadow: {drawToShadowMap: true}}
+    shaderModuleProps: {deckShadowMap: {caster: 1}}
   } as never);
   expect(draw).not.toHaveBeenCalled();
   layer.draw({renderPass: {}, parameters: {}, shaderModuleProps: {}} as never);

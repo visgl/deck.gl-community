@@ -4,6 +4,54 @@ Modules in `@deck.gl-community` are independently maintained, so this page will 
 
 Please refer the documentation of each module for detailed upgrade guides.
 
+## Unreleased
+
+Update deck.gl to `10.0.0-rc.2`, luma.gl to `^10.0.6`, loaders.gl to `^5.0.10` and
+math.gl to `^5.0.6`. See the deck.gl v10 upgrade guide for the framework changes. Changes
+that affect `@deck.gl-community` code:
+
+- Custom layers pass layer parameters to their models with
+  `model.draw(renderPass, this.getModelDrawOptions(model, opts))`. deck.gl no longer applies
+  `parameters` globally on WebGL, and it ignores WebGL parameter names such as `depthTest`,
+  `depthMask` and `blendFunc`. Use luma.gl names such as `depthCompare`,
+  `depthWriteEnabled` and `blendColorSrcFactor`.
+- Deck, view and layer `parameters` now override the parameters a layer sets on its model.
+  A layer that needs its own state, such as `SkyboxLayer`'s front-face culling under
+  `GlobeView`'s default `cullMode: 'back'`, merges it into the draw options'
+  `pipelineParameters`.
+- Effects receive the output framebuffer as `framebuffer` instead of `target`.
+- `parameters: {clearColor}` has no effect on WebGPU. Set a CSS background with `style`
+  instead.
+- luma.gl 10.0.7 raised the atmosphere module's default `exposure` from 1 to 3.
+  `AtmosphereLayer` and `SkyLayer` keep `exposure: 1` as their default. Code that uses the
+  luma.gl `atmosphere` module directly can pass `exposure: 1` to keep its previous look.
+- Use `castShadows` on `DirectionalLight` instead of `_shadow`.
+- `LightingEffect` now renders shadows with deck.gl's cascaded shadow maps (`deckShadowMap`)
+  instead of the deprecated `shadow` module. `TreeLayer` and `SplatLayer` cast into these maps,
+  and trees receive them. On WebGL2 trees tint toward the effect's `shadowColor`, like deck.gl's
+  own layers; on WebGPU they lose direct light by the alpha of `shadowColor`.
+  Tree shadows no longer use their own soft-edged filter or blend between map sizes. A
+  transparent layer no longer catches shadows, because deck.gl 10 keeps the receiver's alpha
+  ([visgl/deck.gl#11826](https://github.com/visgl/deck.gl/issues/11826)).
+- deck.gl now creates a WebGPU device when the browser supports one. Editable layers pick
+  synchronously, which needs WebGL, so pass `deviceProps: {type: 'webgl'}` to a `Deck` or
+  `DeckGL` that draws them. On WebGPU, `DeckPanel` canvases are opaque in this release, so
+  pass the same option where the page should show through a panel. The Leaflet
+  `DeckOverlay` defaults to WebGL for its synchronous pick methods; pass `deviceProps` to
+  choose another device.
+- deck.gl removes `@deck.gl/react/legacy`. `DeckGL` from `@deck.gl/react` is now a React
+  renderer whose children are deck.gl elements; see deck.gl's
+  [migration guide](https://github.com/visgl/deck.gl/blob/master/docs/developer-guide/react/migrate-from-deckgl-react.md).
+  The React snippets in these docs import `{DeckGL}` from `@deck.gl/react`, and put
+  react-map-gl maps in `<Html behind>`.
+- With a MapLibre map, use `MapLibreOverlay` from `@deck.gl/maplibre`. `MapboxOverlay` now
+  throws on MapLibre maps. The examples and docs use `MapLibreOverlay`.
+- Use `GlobeView` instead of `_GlobeView`. In playground JSON, use `"@@type": "GlobeView"`;
+  `_GlobeView` still loads but is deprecated.
+- The playground no longer has a `GreatCircleLayer` schema, because deck.gl removed the layer.
+  Use `ArcLayer` with `greatCircle: true`. The playground also dropped deprecated props that
+  deck.gl removed, such as `ScatterplotLayer` `outline` and `TextLayer` `backgroundColor`.
+
 ## v10.0.0-alpha.4
 
 Update deck.gl to `10.0.0-alpha.3`, luma.gl to `^10.0.0`, loaders.gl to
@@ -108,7 +156,8 @@ deck.gl's [migration guide](https://github.com/visgl/deck.gl/blob/master/docs/de
 The root of `@deck.gl-community/react` now exports a JSX `Panel` component for the
 upstream Fiber renderer. Update existing imports for the DOM `Panel` and `useReactPanel` to
 `@deck.gl-community/react/legacy`. Import `DeckCanvas` from `@deck.gl-community/react`.
-Apps using the classic `DeckGL` wrapper can import it from `@deck.gl/react/legacy`.
+deck.gl 10 has no classic `DeckGL` wrapper: import `{DeckGL}` from `@deck.gl/react`, which needs
+React 19.
 
 The React `Button`, `Icon`, `LongPressButton`, `Modal`, and `ReactPanel` exports are removed.
 Use `useReactPanel` with the DOM `Panel` for React content and `ModalPanelContainer`

@@ -49,7 +49,8 @@ function mount<ViewsT extends OrbitView | MapView>(
     initialViewState,
     layers: [layer(0)],
     onError: error => errors.push(error.message),
-    onAfterRender({gl}) {
+    onAfterRender({device}) {
+      const gl = device.handle as WebGL2RenderingContext;
       gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
       frame++;
     }

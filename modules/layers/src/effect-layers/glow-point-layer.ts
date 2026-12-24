@@ -8,9 +8,10 @@ import {
   project32,
   type LayerContext,
   type LayerProps,
-  type UpdateParameters
+  type UpdateParameters,
+  type LayerDrawOptions
 } from '@deck.gl/core';
-import type {Buffer, RenderPass} from '@luma.gl/core';
+import type {Buffer} from '@luma.gl/core';
 import {Model} from '@luma.gl/engine';
 import {
   pointGlow,
@@ -142,7 +143,8 @@ export class GlowPointLayer extends Layer<GlowPointLayerProps> {
   override getModels(): Model[] {
     return this.state.model ? [this.state.model] : [];
   }
-  override draw({renderPass}: {renderPass: RenderPass}): void {
+  override draw(opts: LayerDrawOptions): void {
+    const {renderPass} = opts;
     this.state.model.shaderInputs.setProps({
       pointGlow: pointGlow.getUniforms?.(this.props.style) ?? {},
       firefly: {
@@ -157,7 +159,7 @@ export class GlowPointLayer extends Layer<GlowPointLayerProps> {
         opacity: this.props.opacity
       }
     });
-    this.state.model.draw(renderPass);
+    this.state.model.draw(renderPass, this.getModelDrawOptions(this.state.model, opts));
   }
   override finalizeState(context: LayerContext): void {
     this.state.model?.destroy();

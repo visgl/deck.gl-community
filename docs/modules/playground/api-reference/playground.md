@@ -39,7 +39,7 @@ Use `{type, schema}` for custom layers, schema extensions, or aliases. For examp
 without colliding with deck.gl's aggregation `GridLayer`. Schemas are bundled independently of
 constructors; importing the playground does not enable or import the full layer catalog.
 
-The five core views (`MapView`, `OrthographicView`, `OrbitView`, `FirstPersonView`, and `_GlobeView`)
+The five core views (`MapView`, `OrthographicView`, `OrbitView`, `FirstPersonView`, and `GlobeView`)
 are available by default. `registry.views` adds constructors with matching schemas; custom views
 currently use the built-in camera-state schemas.
 

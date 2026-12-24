@@ -10,7 +10,7 @@ import {
   type ShadowCamera,
   type ShadowRenderView,
   type ShadowShaderProps
-} from '@luma.gl/anari';
+} from '@luma.gl/anari/api';
 import type {ShaderModule} from '@luma.gl/shaders';
 import {Matrix4} from '@math.gl/core/matrix';
 import {

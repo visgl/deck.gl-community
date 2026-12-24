@@ -6,7 +6,7 @@ import {describe, expect, it} from 'vitest';
 import {
   FirstPersonViewport,
   WebMercatorViewport,
-  _GlobeViewport as GlobeViewport,
+  GlobeViewport,
   type Viewport
 } from '@deck.gl/core';
 import {

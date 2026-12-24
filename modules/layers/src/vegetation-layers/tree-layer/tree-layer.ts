@@ -416,7 +416,7 @@ type _TreeLayerProps<DataT> = {
   /** Optical coverage used by streaming transitions; does not rebuild owner geometry. @default 1 */
   getCoverageWeight?: Accessor<DataT, number>;
   /**
-   * Cast shadows from a `LightingEffect` light with `_shadow: true`: wood, crops and foliage
+   * Cast shadows from a `LightingEffect` light with `castShadows: true`: wood, crops and foliage
    * draw into deck.gl's shadow map. Trees receive shadows either way.
    * @default true
    */

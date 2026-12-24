@@ -9,9 +9,10 @@ import {
   type LayerContext,
   type LayerProps,
   type PickingInfo,
-  type UpdateParameters
+  type UpdateParameters,
+  type LayerDrawOptions
 } from '@deck.gl/core';
-import type {Buffer, RenderPass} from '@luma.gl/core';
+import type {Buffer} from '@luma.gl/core';
 import {
   Model,
   makeStrokeGeometry,
@@ -194,7 +195,8 @@ export class StrokeMeshLayer extends Layer<StrokeMeshLayerProps> {
   override getModels(): Model[] {
     return this.state.model ? [this.state.model] : [];
   }
-  override draw({renderPass}: {renderPass: RenderPass}): void {
+  override draw(opts: LayerDrawOptions): void {
+    const {renderPass} = opts;
     const width = this.props.geometryOptions.width ?? 1;
     const cap = this.props.geometryOptions.cap ?? 'butt';
     this.state.model?.shaderInputs.setProps({
@@ -218,7 +220,8 @@ export class StrokeMeshLayer extends Layer<StrokeMeshLayerProps> {
         intensity: this.props.glowIntensity
       }
     });
-    this.state.model?.draw(renderPass);
+    if (this.state.model)
+      this.state.model.draw(renderPass, this.getModelDrawOptions(this.state.model, opts));
   }
   override getPickingInfo({info}: {info: PickingInfo}): PickingInfo {
     info.object = this.props.routes[info.index];

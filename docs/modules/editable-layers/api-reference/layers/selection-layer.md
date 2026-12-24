@@ -11,12 +11,10 @@ This layer can be used to select deck.gl objects using mouse drawing.
 ```js
 import * as React from 'react';
 import ReactDOM from 'react-dom';
-import DeckGL from '@deck.gl/react/legacy';
+import {DeckGL, Html} from '@deck.gl/react';
 import { ScatterplotLayer } from '@deck.gl/layers';
 import { SelectionLayer } from '@deck.gl-community/editable-layers';
-import { StaticMap } from 'react-map-gl';
-
-const MAPBOX_ACCESS_TOKEN = ''; // add your mapbox token here
+import { Map } from 'react-map-gl/maplibre';
 
 const initialViewState = {
   longitude: -73.986022,
@@ -62,8 +60,16 @@ const App = function () {
   ];
 
   return (
-    <DeckGL initialViewState={initialViewState} controller={true} layers={layers}>
-      <StaticMap mapboxApiAccessToken={MAPBOX_ACCESS_TOKEN} />
+    // SelectionLayer picks synchronously, which deck.gl supports only on WebGL.
+    <DeckGL
+      deviceProps={{ type: 'webgl' }}
+      initialViewState={initialViewState}
+      controller={true}
+      layers={layers}
+    >
+      <Html behind>
+        <Map mapStyle="https://tiles.openfreemap.org/styles/positron" />
+      </Html>
     </DeckGL>
   );
 };
@@ -95,7 +101,7 @@ SelectionLayer's internal `EditableGeoJsonLayer`; inactive selection uses `ViewM
 
 - Default: `null`
 
-Element receiving selection gestures. For overlaid `MapboxOverlay`, use `map.getCanvas()`.
+Element receiving selection gestures. For an overlaid `MapLibreOverlay` or `MapboxOverlay`, use `map.getCanvas()`.
 
 #### `onSelect` (Function, required)
 

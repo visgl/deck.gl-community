@@ -123,7 +123,7 @@ async function checkCanopyHandoff(type: 'webgl' | 'webgpu'): Promise<void> {
           color: [255, 246, 221],
           intensity: 2,
           direction: [-1, -2, -3],
-          _shadow: true
+          castShadows: true
         })
       })
     ],
@@ -468,7 +468,7 @@ describe('TreeLayer graphics backend compatibility', () => {
     await renderTreeLayer('webgpu', [
       new LightingEffect({
         ambient: new AmbientLight({intensity: 0.6}),
-        sun: new DirectionalLight({direction: [1, 0, -1], intensity: 0.8, _shadow: true})
+        sun: new DirectionalLight({direction: [1, 0, -1], intensity: 0.8, castShadows: true})
       })
     ]);
   }, 60_000);

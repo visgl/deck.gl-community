@@ -38,7 +38,8 @@ import type {
   LayerProps,
   Position,
   Unit,
-  UpdateParameters
+  UpdateParameters,
+  LayerDrawOptions
 } from '@deck.gl/core';
 import type {ShaderModule} from '@luma.gl/shaders';
 
@@ -203,7 +204,7 @@ export class FastTextLayer<DataT = any, ExtraPropsT extends {} = {}> extends Lay
   }
 
   /** Draw the glyph model when atlas texture and glyph buffers are ready. */
-  override draw(): void {
+  override draw(opts: LayerDrawOptions): void {
     const {atlasTexture, glyphData, model, fontSize} = this.state;
     if (!model || !atlasTexture || !glyphData || glyphData.length === 0 || !fontSize) {
       return;
@@ -233,7 +234,7 @@ export class FastTextLayer<DataT = any, ExtraPropsT extends {} = {}> extends Lay
         flipY: Boolean((this.context.viewport as {flipY?: boolean}).flipY)
       }
     });
-    model.draw(this.context.renderPass);
+    model.draw(this.context.renderPass, this.getModelDrawOptions(model, opts));
   }
 
   /** Release GPU buffers, atlas texture, and the luma model. */

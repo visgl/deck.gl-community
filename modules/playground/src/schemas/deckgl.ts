@@ -45,7 +45,6 @@ export const DeckGLLayerSchemas = {
   HeatmapLayer: aggregation.HeatmapLayerSchema,
   A5Layer: geo.A5LayerSchema,
   WMSLayer: geo.WMSLayerSchema,
-  GreatCircleLayer: geo.GreatCircleLayerSchema,
   S2Layer: geo.S2LayerSchema,
   QuadkeyLayer: geo.QuadkeyLayerSchema,
   TileLayer: geo.TileLayerSchema,

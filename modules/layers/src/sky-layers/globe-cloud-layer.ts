@@ -2,8 +2,14 @@
 // SPDX-License-Identifier: MIT
 // SPDX-FileCopyrightText: Copyright (c) vis.gl contributors
 
-import {Layer, picking, GlobeViewport, type LayerContext, type LayerProps} from '@deck.gl/core';
-import type {RenderPass} from '@luma.gl/core';
+import {
+  Layer,
+  picking,
+  GlobeViewport,
+  type LayerContext,
+  type LayerProps,
+  type LayerDrawOptions
+} from '@deck.gl/core';
 import {Model} from '@luma.gl/engine';
 import {Matrix4, type NumberArray3} from '@math.gl/core/matrix';
 import {
@@ -111,7 +117,8 @@ export class GlobeCloudLayer extends Layer<GlobeCloudLayerProps> {
   override getModels(): Model[] {
     return this.state.model ? [this.state.model] : [];
   }
-  override draw({renderPass}: {renderPass: RenderPass}): void {
+  override draw(opts: LayerDrawOptions): void {
+    const {renderPass} = opts;
     const viewport = this.context.viewport;
     if (
       !(viewport instanceof GlobeViewport) ||
@@ -136,7 +143,7 @@ export class GlobeCloudLayer extends Layer<GlobeCloudLayerProps> {
       skyView: {...view, opacity: this.props.opacity},
       globeView: {viewProjectionMatrix: view.viewProjectionMatrix}
     });
-    this.state.model.draw(renderPass);
+    this.state.model.draw(renderPass, this.getModelDrawOptions(this.state.model, opts));
   }
   override finalizeState(context: LayerContext): void {
     this.state.model?.destroy();

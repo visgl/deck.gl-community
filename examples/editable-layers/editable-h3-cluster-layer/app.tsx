@@ -3,7 +3,7 @@
 // Copyright (c) vis.gl contributors
 
 import {EXAMPLE_PANEL_STYLE} from '../../utils/panel-theme';
-import {MapboxOverlay} from '@deck.gl/mapbox';
+import {MapLibreOverlay} from '@deck.gl/maplibre';
 import {
   EditableH3ClusterLayer,
   DrawPointMode,
@@ -119,7 +119,7 @@ export function mountEditableH3ClusterLayerExample(container: HTMLElement): () =
     collapsible: false
   });
 
-  const deckOverlay = new MapboxOverlay({
+  const deckOverlay = new MapLibreOverlay({
     interleaved: true,
     layers: buildLayers(state, handleEdit),
     widgets: [trayWidget, toolbarWidget, infoWidget],

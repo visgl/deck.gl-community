@@ -48,7 +48,7 @@ export interface SelectionLayerProps<_DataT> extends CompositeLayerProps {
   selectionType: string | null;
   /**
    * Element receiving selection input when it differs from deck.gl's own input element.
-   * For an overlaid MapboxOverlay, pass the base map's public getCanvas() result.
+   * For an overlaid MapLibreOverlay or MapboxOverlay, pass the base map's public getCanvas() result.
    */
   eventTarget?: HTMLElement | null;
   /**

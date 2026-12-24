@@ -41,7 +41,15 @@ const PACKAGES = {
   '@deck.gl-community/layers': communityLayers,
   '@deck.gl-community/layers/timeline-layers': timeline
 };
-const ABSTRACT_LAYERS = new Set(['_AggregationLayer', '_GeoCellLayer']);
+const UNREGISTERED_LAYERS = new Set([
+  // Abstract upstream bases are exported for subclassing, not standalone rendering.
+  '_AggregationLayer',
+  '_GeoCellLayer',
+  // Experimental in deck.gl 10.0.0-rc.2; no playground schemas yet.
+  '_Tile2DLayer',
+  '_MVT2DLayer',
+  '_Terrain2DLayer'
+]);
 
 test('gallery examples use distinct document names to reset state on selection', () => {
   const names = new Set<string>();
@@ -75,7 +83,7 @@ test('registers every concrete public layer from each package without losing nam
   for (const [packageName, exports] of Object.entries(PACKAGES)) {
     for (const [name, constructor] of Object.entries(exports)) {
       if (typeof constructor !== 'function' || !(constructor.prototype instanceof Layer)) continue;
-      if (ABSTRACT_LAYERS.has(name)) {
+      if (UNREGISTERED_LAYERS.has(name)) {
         expect(registry.layers).not.toHaveProperty(name);
         continue;
       }
@@ -121,10 +129,15 @@ test('workspace layer exports cannot be added without a website registration', (
 
 test('editor schema discriminators cover exactly the registered layer and view names', () => {
   const types = new Set<string>();
+  // zod moves a discriminated union's literals into $defs, so follow references to them.
+  const definitions = (resolver.jsonSchema.$defs ?? {}) as Record<string, {const?: unknown}>;
+  type SchemaNode = {const?: unknown; $ref?: string};
+  const dereference = (schema?: SchemaNode) =>
+    schema?.$ref?.startsWith('#/$defs/') ? definitions[schema.$ref.slice(8)] : schema;
   function visit(value: unknown) {
     if (!value || typeof value !== 'object') return;
-    const node = value as {properties?: Record<string, {const?: unknown}>};
-    const discriminator = node.properties?.['@@type']?.const;
+    const node = value as {properties?: Record<string, SchemaNode>};
+    const discriminator = dereference(node.properties?.['@@type'])?.const;
     if (typeof discriminator === 'string') types.add(discriminator);
     for (const child of Object.values(node)) visit(child);
   }
@@ -133,6 +146,7 @@ test('editor schema discriminators cover exactly the registered layer and view n
     [
       ...Object.keys(registry.layers),
       'MapView',
+      'GlobeView',
       '_GlobeView',
       'OrbitView',
       'OrthographicView',

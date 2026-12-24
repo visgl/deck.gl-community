@@ -232,7 +232,7 @@ export class CORTAOEffect implements Effect {
     this.capturePass.render({
       ...options,
       pass: `${this.id}-capture`,
-      target: targets.framebuffer,
+      framebuffer: targets.framebuffer,
       canvasContext,
       effects: options.effects?.filter(effect => effect !== this),
       // View clears would start a nested render pass. The capture target is cleared once instead.
@@ -318,8 +318,9 @@ export class CORTAOEffect implements Effect {
     const {passes, targets, camera} = this;
     // As in the deck.gl PostProcessEffect: `undefined` means "not the last effect", and `null` is
     // the default framebuffer.
-    const output = (options.target !== undefined ? options.target : options.swapBuffer) ?? null;
-    const clearCanvas = options.target === undefined || Boolean(options.clearCanvas);
+    const output =
+      (options.framebuffer !== undefined ? options.framebuffer : options.swapBuffer) ?? null;
+    const clearCanvas = options.framebuffer === undefined || Boolean(options.clearCanvas);
     if (!passes) {
       return output;
     }

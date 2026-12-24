@@ -28,6 +28,7 @@ import {
   treePhotoreal,
   type TreePhotorealUniforms
 } from './tree-photoreal-shaders';
+import {isShadowCasterPass} from '../../utils/shadow-pass';
 
 /**
  * Levels of detail of a crop bucket: the mesh it draws, and how thin its crops are. Thinned crops are drawn
@@ -318,7 +319,7 @@ export class TreePhotorealCropLayer<DataT = unknown> extends TreePhotorealPrimit
   draw(params: Parameters<TreePhotorealPrimitiveLayer<DataT>['draw']>[0]): void {
     // A level that has held crops keeps its model, and a view may leave many of them empty.
     if (!this.getNumInstances()) return;
-    const shadowPass = Boolean(params.shaderModuleProps?.shadow?.drawToShadowMap);
+    const shadowPass = isShadowCasterPass(params.shaderModuleProps);
     if (shadowPass && !castsShadow(this.getKind(), this.getMesh(), this.getNumInstances())) return;
     super.draw(params);
   }

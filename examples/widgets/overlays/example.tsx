@@ -3,7 +3,7 @@
 // Copyright (c) vis.gl contributors
 
 import {EXAMPLE_PANEL_STYLE} from '../../utils/panel-theme';
-import {MapboxOverlay} from '@deck.gl/mapbox';
+import {MapLibreOverlay} from '@deck.gl/maplibre';
 import maplibregl from 'maplibre-gl';
 import {h} from 'preact';
 import {MarkdownPanel} from '@deck.gl-community/panels';
@@ -72,7 +72,7 @@ export function mountOverlaysExample(container: HTMLElement): () => void {
       ].join('\n')
     })
   });
-  const deckOverlay = new MapboxOverlay({
+  const deckOverlay = new MapLibreOverlay({
     interleaved: false,
     widgets: [overlayWidget, infoWidget]
   });
