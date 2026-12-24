@@ -1654,6 +1654,8 @@ void main(void) {
 
   vec4 commonPosition = treeProject(point, anchorCommon);
   vPosition = commonPosition.xyz;
+  vNormal = treeToCommonDirection(radial);
+  geometry.normal = vNormal;
   DECKGL_FILTER_GL_POSITION(gl_Position, geometry);
 
   // What the shadow pass also needs: rot, coverage and torn rings.
@@ -1688,11 +1690,10 @@ ${
 #endif
 
   vCamera = project.cameraPosition;
-  vNormal = treeToCommonDirection(radial);
   vRest = vec4(rest, treeRadial.z);
-  geometry.normal = vNormal;
   // Wood far under a pixel wide falls between a pixel's samples and breaks into dashes, so it keeps a little width.
-  if (ring > 0.0 && !isHidden) {
+  // A depth map has its own projection, so casters keep their width.
+  if (ring > 0.0 && !isHidden && !(TREE_SHADOW_PASS)) {
     mat4 viewProjection = project.viewProjectionMatrix;
     float pixelsPerUnit = length(vec3(viewProjection[0].y, viewProjection[1].y, viewProjection[2].y)) *
       project.viewportSize.y * 0.5 / max(gl_Position.w, 1e-6);
@@ -2832,6 +2833,12 @@ function getTreeLeafVertex(
   // those in the air, each as a quad on screen around the way it went in the last moment.
   const coarse = blade === 'far' || blade === 'coarse';
   const corners = air ? TREE_LEAF_AIR_CORNERS : getTreeLeafCorners(blade);
+  // Set before DECKGL_FILTER_GL_POSITION, because shader plugins read the normal there.
+  const leafNormal = !coarse
+    ? 'treeToCommonDirection(axisZ)'
+    : `normalize(treeToCommonDirection(${
+        air ? 'axisZ' : 'axisZ - axisY * (fold - 0.42) * blade.z + axisX * 2.0 * droop * t'
+      }))`;
   return /* glsl */ `#version 300 es
 #define SHADER_NAME tree-photoreal-leaf-${air ? 'air-' : ''}vs
 ${TREE_SAMPLER_PRECISION_GLSL}
@@ -3415,6 +3422,7 @@ ${
   float sideOf = corner == 0 || corner == 3 ? -1.0 : 1.0;
   vec2 cornerPixels = (corner >= 2 ? way * reachAlong : -motion - way * reachAlong) + aside * (reachAside * sideOf);
   gl_Position = vec4((middlePixels + cornerPixels) / halfView * now.w, now.z, now.w);
+  geometry.normal = ${leafNormal};
   DECKGL_FILTER_GL_POSITION(gl_Position, geometry);
   vAirPixel = cornerPixels;
   vAirFrame = vec4(toLeaf[0], toLeaf[1]);
@@ -3466,6 +3474,7 @@ ${
   vec4 commonPosition;
   gl_Position = splatProjectOffset(anchorCommon, tree.frame, project_size(point), commonPosition);
   geometry.position = commonPosition;
+  geometry.normal = ${leafNormal};
   DECKGL_FILTER_GL_POSITION(gl_Position, geometry);
 `
 }
@@ -3545,10 +3554,7 @@ ${
 #if defined(MODULE_SHADOW) && !defined(MODULE_DECKSHADOWMAP)
   treeLeafLit = treeShadowRead(commonPosition, seed, shadowBias);
 #endif
-  vec3 bladeNormal = normalize(treeToCommonDirection(${
-    air ? 'axisZ' : 'axisZ - axisY * (fold - 0.42) * blade.z + axisX * 2.0 * droop * t'
-  }));
-  geometry.normal = bladeNormal;
+  vec3 bladeNormal = geometry.normal;
   vec3 view = normalize(project.cameraPosition - commonPosition.xyz);
   vec3 outwardCommon = normalize(treeToCommonDirection(outward));
   vColor = treeLeafShade(
@@ -3573,10 +3579,9 @@ ${
   vOutward = treeToCommonDirection(outward);
   vBlade = vec3(t, across, blade.z);
   vAxisX = treeToCommonDirection(axisX);
-  vAxisZ = treeToCommonDirection(axisZ);
+  vAxisZ = geometry.normal;
   vFold = vec3(fold, droop, twist);
   geometry.uv = vBlade.xy;
-  geometry.normal = vAxisZ;
   vLook = look;
   vCrown = crown;
   vInfo = vec3(seed, dead, shadowBias);
@@ -4422,6 +4427,10 @@ vec3 treeCropLitTone(vec3 x) {
 const TREE_CROP_PROJECT_GLSL = /* glsl */ `  point.z = max(point.z, TREE_GROUND);
 
   vec4 commonPosition = treeCropProject(point);
+#ifndef TREE_CROP_DOT
+  vNormal = treeToCommonDirection(normal);
+  geometry.normal = vNormal;
+#endif
   DECKGL_FILTER_GL_POSITION(gl_Position, geometry);`;
 
 const TREE_CROP_VARYINGS_GLSL = /* glsl */ `#if defined(MODULE_SHADOW) && !defined(MODULE_DECKSHADOWMAP)
@@ -4429,9 +4438,7 @@ const TREE_CROP_VARYINGS_GLSL = /* glsl */ `#if defined(MODULE_SHADOW) && !defin
   treeShadowWrite(commonPosition, seed, shadowBias);
 #endif
 #ifndef TREE_CROP_DOT
-  vCamera = project.cameraPosition;
-  vNormal = treeToCommonDirection(normal);
-  geometry.normal = vNormal;`;
+  vCamera = project.cameraPosition;`;
 
 const TREE_CROP_TINT_GLSL = /* glsl */ `  float early = hashE * 0.38;
   float ripeness = smoothstep(early, early + 0.62, crop.z);

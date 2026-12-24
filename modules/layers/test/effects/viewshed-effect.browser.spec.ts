@@ -755,6 +755,33 @@ describe.each(['webgl', 'webgpu'] as const)('ViewshedEffect %s rendering', {
       expect(share(open, crown[0], crown[1], 'untinted'), 'crown color').toBeGreaterThan(0.6);
     });
 
+    it('shows leaves that face the observer as visible', async () => {
+      // The camera and the observer are both west of the tree. Only the tree has the tint.
+      const [longitude, latitude] = toPosition([0, 0, 0]);
+      const sideView = {
+        view: new MapView(),
+        viewState: {longitude, latitude, zoom: 19, pitch: 60, bearing: 90}
+      };
+      // With large texels, leaves hide themselves if the bias does not use their normals.
+      const effect = new ViewshedEffect({
+        observers: [{position: toPosition([-15, 0, 6])}],
+        range: 60,
+        mapSize: 128,
+        normalBias: 0.5,
+        hiddenColor: HIDDEN,
+        visibleColor: VISIBLE
+      });
+      const layers = [makeGround({viewshedEnabled: false}), makeTrees()];
+      const pixels = await renderFrame(effect, layers, 0, sideView);
+      const count = {visible: 0, hidden: 0};
+      for (let i = 0; i < pixels.length; i += 4) {
+        const state = classify([pixels[i], pixels[i + 1], pixels[i + 2]]);
+        if (state === 'visible' || state === 'hidden') count[state]++;
+      }
+      expect(count.visible, 'tinted tree').toBeGreaterThan(1000);
+      expect(count.hidden / (count.visible + count.hidden), 'hidden share').toBeLessThan(0.28);
+    });
+
     it('draws splats and fog', async () => {
       const splats = new SplatLayer({
         id: 'splats',
