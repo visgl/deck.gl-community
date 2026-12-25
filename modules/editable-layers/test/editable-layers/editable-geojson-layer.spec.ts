@@ -581,6 +581,46 @@ test('queued WebGPU edits use the settings at input time and the current layer c
   expect(onEdit).toHaveBeenCalledOnce();
 });
 
+test('WebGPU keeps a second rectangle queued before the first drawing readback', async () => {
+  const {layer: base} = createGestureLayer();
+  const layer = base.clone({
+    data: {type: 'FeatureCollection', features: []},
+    mode: DrawRectangleMode,
+    modeConfig: {dragToDraw: true},
+    onEdit: ({updatedData}) => {
+      const next = current.clone({data: updatedData});
+      next.context = current.context;
+      next.state = current.state;
+      current = next;
+    }
+  });
+  let current = layer;
+  layer.state = {...base.state, mode: new DrawRectangleMode()};
+  layer.context = base.context;
+  Object.assign(layer.context, {device: {type: 'webgpu'}});
+  Object.assign(layer.context.deck, {pickObjectAsync: vi.fn().mockResolvedValue(null)});
+  vi.spyOn(layer, 'getCurrentLayer').mockImplementation(() => current);
+
+  // Queue both drags before the first pick promise settles.
+  for (const x of [10, 30]) {
+    const gesture = {offsetCenter: {x, y: 20}, deltaX: 4, deltaY: 5};
+    layer._onpanstart({...createGestureEvent({buttons: 1}), ...gesture, type: 'panstart'});
+    layer._onpanend({...createGestureEvent({buttons: 0}), ...gesture, type: 'panend'});
+  }
+  await vi.waitFor(() => expect(current.props.data.features).toHaveLength(2));
+  expect(current.props.data.features.map(feature => feature.geometry.coordinates)).toEqual(
+    [10, 30].map(x => [
+      [
+        [x - 4, 15],
+        [x, 15],
+        [x, 20],
+        [x - 4, 20],
+        [x - 4, 15]
+      ]
+    ])
+  );
+});
+
 test.each([
   ['different id', false],
   ['anonymous replacement', false],

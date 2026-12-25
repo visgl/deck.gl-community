@@ -54,7 +54,7 @@ function getEditableRows(data: unknown): unknown[] | undefined {
 }
 
 /** A queued delete can shift another feature into the clicked row before picking starts. */
-function hasSameClickTargets(
+function hasSamePickTargets(
   picks: BasePointerEvent['picks'],
   inputData: unknown,
   pickData: unknown
@@ -64,19 +64,22 @@ function hasSameClickTargets(
   const after = getEditableRows(pickData);
   if (!before || !after) return false;
 
-  let hasDataHit = false;
+  let hasTarget = false;
   for (const {isGuide, index, object} of picks) {
     if (isGuide) {
       // A guide index belongs to the generated handles, not the feature collection.
       // Its owner may differ from the feature underneath it when shapes overlap.
       const owner = object?.properties?.featureIndex;
-      if (owner >= 0 && (!before[owner] || before[owner] !== after[owner])) return false;
+      if (Number.isInteger(owner) && owner >= 0) {
+        if (!before[owner] || before[owner] !== after[owner]) return false;
+        hasTarget = true;
+      }
     } else {
       if (!object || before[index] !== object || after[index] !== object) return false;
-      hasDataHit = true;
+      hasTarget = true;
     }
   }
-  return hasDataHit;
+  return hasTarget;
 }
 
 type TouchActionLease = {
@@ -629,16 +632,22 @@ export abstract class EditableLayer<
             if (down) down.picks = [];
           }
           const stalePick = pickData !== current.props.data;
-          // Reject an outdated press before it becomes the drag anchor. Once established,
-          // the drag must survive the app applying its own edits on each move.
+          // Back-to-back drawings may consume the previous queued edit. A press on a
+          // feature must still identify the same row, even when that edit shifted rows.
           if (press && (data !== pickData || stalePick)) {
-            current._cancelDrag();
-            return;
+            const followsEdit = queue.latestEdit && queue.latestEdit === current.props.data;
+            if (
+              !followsEdit ||
+              (down?.picks.length && (stalePick || !hasSamePickTargets(down.picks, data, pickData)))
+            ) {
+              current._cancelDrag();
+              return;
+            }
           }
           if (
             isClick &&
             pointer?.picks.length &&
-            (stalePick || !hasSameClickTargets(pointer.picks, data, pickData))
+            (stalePick || !hasSamePickTargets(pointer.picks, data, pickData))
           ) {
             return;
           }

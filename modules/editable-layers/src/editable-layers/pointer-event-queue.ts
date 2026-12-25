@@ -11,6 +11,8 @@ type PendingInput = {
 export class PointerEventQueue {
   private inputs: PendingInput[] = [];
   private active = false;
+  /** Last data object emitted during this batch, for presses already waiting behind that edit. */
+  latestEdit?: object;
 
   enqueue(input: PendingInput) {
     const kind = input.coalesce;
@@ -33,6 +35,7 @@ export class PointerEventQueue {
   cancel() {
     // Changing the array invalidates the in-flight read as well as the remaining inputs.
     this.inputs = [];
+    this.latestEdit = undefined;
     this.active = false;
   }
 
@@ -45,7 +48,10 @@ export class PointerEventQueue {
         await inputs.shift()!.run(isCurrent);
       }
     } finally {
-      if (isCurrent()) this.active = false;
+      if (isCurrent()) {
+        this.latestEdit = undefined;
+        this.active = false;
+      }
     }
   }
 }
