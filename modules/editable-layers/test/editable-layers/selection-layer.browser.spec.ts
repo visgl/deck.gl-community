@@ -6,6 +6,7 @@ import {Deck} from '@deck.gl/core';
 import type {PickingInfo} from '@deck.gl/core';
 import {GeoJsonLayer, PathLayer, ScatterplotLayer} from '@deck.gl/layers';
 import {expect, test, vi} from 'vitest';
+import {requireWebGPUAdapter} from '../../../layers/test/common-layers/webgpu-test-utils';
 import {SelectionLayer} from '../../src/editable-layers/selection-layer';
 import {EditableGeoJsonLayer} from '../../src/editable-layers/editable-geojson-layer';
 import {ModifyMode} from '../../src/edit-modes/modify-mode';
@@ -104,7 +105,9 @@ test.each([
   }
 }, 15000);
 
-async function withTarget(target, run, {size = 600, zoom = 4} = {}) {
+async function withTarget(target, run, backend: 'webgl' | 'webgpu' = 'webgl') {
+  const size = 600;
+  const zoom = 4;
   const onSelect = vi.fn();
   const selection = new SelectionLayer({
     id: 'selection',
@@ -118,7 +121,7 @@ async function withTarget(target, run, {size = 600, zoom = 4} = {}) {
   const onError = vi.fn();
   const deck = new Deck({
     parent: host,
-    deviceProps: {type: 'webgl'},
+    deviceProps: {type: backend},
     width: size,
     height: size,
     useDevicePixels: false,
@@ -130,7 +133,8 @@ async function withTarget(target, run, {size = 600, zoom = 4} = {}) {
     await vi.waitFor(() => expect(target.isLoaded && selection.isLoaded).toBe(true), {
       timeout: 10000
     });
-    await run({selection, onSelect, deck});
+    expect(selection.context.device.type).toBe(backend);
+    await run({selection, onSelect, deck, target});
     expect(onError).not.toHaveBeenCalled();
   } finally {
     deck.finalize();
@@ -357,3 +361,67 @@ test('completing DrawPolygonMode emits the GPU selection through onEdit', async 
     }
   );
 }, 15000);
+
+test('WebGPU selects visible pins with rectangle and repeated lasso masks', async ({skip}) => {
+  await requireWebGPUAdapter(skip);
+  const data = [{position: [0, 0.5]}, {position: [-7, 0]}, {position: [5, -5]}];
+  await withTarget(
+    new ScatterplotLayer({
+      id: 'points',
+      data,
+      getPosition: object => object.position,
+      getRadius: 6,
+      radiusUnits: 'pixels',
+      pickable: true
+    }),
+    async ({selection, onSelect, deck, target}) => {
+      const syncPick = vi.spyOn(deck, 'pickObjects');
+      const results = () =>
+        onSelect.mock.calls.map(([{pickingInfos}]) => pickingInfos.map(info => info.object));
+
+      const canvas = deck.getCanvas();
+      const rect = canvas.getBoundingClientRect();
+      const clientPoint = (coordinate: number[]) => {
+        const [x, y] = deck.getViewports()[0].project(coordinate);
+        return {clientX: x + rect.left, clientY: y + rect.top, bubbles: true};
+      };
+      // Queue each complete lasso before any asynchronous click can resolve.
+      const drawLasso = (coordinates: number[][][]) => {
+        for (const coordinate of coordinates[0]) {
+          canvas.dispatchEvent(new MouseEvent('click', clientPoint(coordinate)));
+        }
+      };
+      drawLasso(DIAGONAL_LASSO);
+      expect(onSelect).not.toHaveBeenCalled();
+      await expect.poll(results, {timeout: 15000}).toEqual([[data[0]]]);
+      expect(selection.state.isSelecting).toBe(false);
+
+      // Both lassos start at the same pixel. An old edit handle would swallow this click.
+      drawLasso(CONCAVE_LASSO);
+      await expect.poll(results, {timeout: 15000}).toEqual([[data[0]], [data[1]]]);
+
+      const rectangle = selection.clone({selectionType: 'rectangle'});
+      deck.setProps({layers: [target, rectangle]});
+      deck.layerManager.updateLayers();
+      const drag = (type: string, coordinate: number[]) => {
+        const event = new PointerEvent(type, {
+          ...clientPoint(coordinate),
+          pointerId: 1,
+          pointerType: 'mouse',
+          isPrimary: true,
+          buttons: type === 'pointerup' ? 0 : 1,
+          button: type === 'pointermove' ? -1 : 0
+        });
+        (type === 'pointerdown' ? canvas : window).dispatchEvent(event);
+      };
+      drag('pointerdown', [4, -4]);
+      drag('pointermove', [4.4, -4.4]);
+      // Only the release position expands the rectangle to include the pin at [5, -5].
+      drag('pointermove', [4.5, -4.5]);
+      drag('pointerup', [6, -6]);
+      await expect.poll(results, {timeout: 15000}).toEqual([[data[0]], [data[1]], [data[2]]]);
+      expect(syncPick).not.toHaveBeenCalled();
+    },
+    'webgpu'
+  );
+}, 60000);

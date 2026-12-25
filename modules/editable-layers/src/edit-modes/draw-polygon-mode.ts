@@ -257,8 +257,10 @@ export class DrawPolygonMode extends GeoJsonEditMode implements SnappableEditMod
       },
       props
     );
-    if (editAction) props.onEdit(editAction);
+    // SelectionLayer can synchronously render its picking mask in onEdit. Clear
+    // the finished handles first so they cannot capture the next lasso's first click.
     this.resetClickSequence();
+    if (editAction) props.onEdit(editAction);
     return;
   }
 

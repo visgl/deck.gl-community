@@ -277,3 +277,103 @@ test('selection forwards the application interaction override to its editable su
   const editable = layer.renderLayers()[0];
   expect(editable.props.autoPreventMapInteractions).toBe(false);
 });
+
+function makeWebGPUSelectionLayer() {
+  const scene = makeSelectionLayer();
+  const {layer} = scene;
+  const pickObjectsAsync = vi.fn<() => Promise<unknown[]>>().mockResolvedValue([]);
+  const getCurrentLayer = vi.spyOn(layer, 'getCurrentLayer').mockReturnValue(layer);
+  Object.assign(layer.context, {device: {type: 'webgpu'}});
+  Object.assign(layer.context.deck, {pickObjectsAsync});
+  return {...scene, pickObjectsAsync, getCurrentLayer};
+}
+
+test('WebGPU submits the lasso once and clears the mask before readback finishes', async () => {
+  const {layer, onSelect, pickObjects, pickObjectsAsync, updateLayers} = makeWebGPUSelectionLayer();
+  const feature = {object: {name: 'selected'}, layer: {id: 'points'}, index: 2};
+  pickObjectsAsync.mockImplementation(async () => {
+    expect(layer.state.isSelecting).toBe(true);
+    expect(updateLayers).toHaveBeenCalledOnce();
+    return [feature, {layer}, {...feature}, {isGuide: true}];
+  });
+  const pending = layer._selectPolygonObjects(COORDINATES);
+  expect(layer.state.isSelecting).toBe(false);
+  expect(updateLayers).toHaveBeenCalledTimes(2);
+  expect(pickObjects).not.toHaveBeenCalled();
+  expect(pickObjectsAsync).toHaveBeenCalledExactlyOnceWith({
+    x: 10,
+    y: 10,
+    width: 70,
+    height: 80,
+    layerIds: ['selection-selection-blocker', 'points']
+  });
+  expect(onSelect).not.toHaveBeenCalled();
+  await pending;
+  expect(onSelect).toHaveBeenCalledExactlyOnceWith({
+    pickingInfos: [feature],
+    selection: {type: 'polygon', geometry: {type: 'Polygon', coordinates: COORDINATES}}
+  });
+});
+
+test('WebGPU supersedes stale results and delivers only to the current callback', async () => {
+  const {layer, onSelect, pickObjectsAsync, getCurrentLayer} = makeWebGPUSelectionLayer();
+  let finishFirst: (result: unknown[]) => void;
+  pickObjectsAsync.mockReturnValueOnce(
+    new Promise(resolve => {
+      finishFirst = resolve;
+    })
+  );
+  const first = layer._selectPolygonObjects(COORDINATES);
+  const second = layer._selectRectangleObjects(COORDINATES);
+  expect(pickObjectsAsync).toHaveBeenLastCalledWith({
+    x: 10,
+    y: 10,
+    width: 70,
+    height: 80,
+    layerIds: ['points']
+  });
+  const currentSelect = vi.fn();
+  const replacement = layer.clone({onSelect: currentSelect});
+  replacement.state = layer.state;
+  getCurrentLayer.mockReturnValue(replacement);
+  await second;
+  finishFirst!([{object: {name: 'stale'}}]);
+  await first;
+  expect(onSelect).not.toHaveBeenCalled();
+  expect(currentSelect).toHaveBeenCalledExactlyOnceWith({
+    pickingInfos: [],
+    selection: {type: 'rectangle', geometry: {type: 'Polygon', coordinates: COORDINATES}}
+  });
+});
+
+test('WebGPU drops results after removal or selection configuration changes', async () => {
+  const {layer, onSelect, getCurrentLayer} = makeWebGPUSelectionLayer();
+  const pending = layer._selectPolygonObjects(COORDINATES);
+  const replacement = layer.clone({layerIds: ['other']});
+  replacement.state = layer.state;
+  getCurrentLayer.mockReturnValue(replacement);
+  replacement.updateState({
+    props: replacement.props,
+    oldProps: layer.props,
+    changeFlags: {}
+  } as Parameters<typeof layer.updateState>[0]);
+  await pending;
+  const finalPick = layer._selectRectangleObjects(COORDINATES);
+  getCurrentLayer.mockReturnValue(null);
+  await finalPick;
+  expect(onSelect).not.toHaveBeenCalled();
+});
+
+test('WebGPU releases the mask and reports readback errors through deck.gl', async () => {
+  const {layer, onSelect, pickObjectsAsync} = makeWebGPUSelectionLayer();
+  const onError = vi.fn();
+  layer.context.onError = onError;
+  const failure = new Error('readback failed');
+  pickObjectsAsync.mockRejectedValueOnce(failure);
+  await layer._selectPolygonObjects(COORDINATES);
+  expect(layer.state.isSelecting).toBe(false);
+  expect(onSelect).not.toHaveBeenCalled();
+  expect(onError).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({cause: failure}), layer);
+  await layer._selectPolygonObjects(COORDINATES);
+  expect(onSelect).toHaveBeenCalledOnce();
+});

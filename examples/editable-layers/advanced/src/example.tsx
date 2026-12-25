@@ -1274,8 +1274,6 @@ export function Example() {
     });
     const deck = new Deck({
       parent: deckHost.current!,
-      // Editable layers pick synchronously, which deck.gl supports only on WebGL.
-      deviceProps: {type: 'webgl'},
       initialViewState: initialViewport,
       views: new MapView({
         id: 'basemap',

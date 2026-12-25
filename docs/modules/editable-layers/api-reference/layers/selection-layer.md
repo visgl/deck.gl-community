@@ -60,9 +60,7 @@ const App = function () {
   ];
 
   return (
-    // SelectionLayer picks synchronously, which deck.gl supports only on WebGL.
     <DeckGL
-      deviceProps={{ type: 'webgl' }}
       initialViewState={initialViewState}
       controller={true}
       layers={layers}
@@ -117,7 +115,11 @@ including the selected object, source layer, and object index.
 Edit guides are excluded using the picking info's `isGuide` marker. Application feature
 properties, including `guideType`, do not exclude features from selection.
 
-Both selection modes use deck.gl's WebGL GPU picking. Polygon selection masks pixels outside
+Both selection modes use deck.gl picking. WebGL returns results synchronously. On WebGPU,
+`onSelect` runs after readback. Starting a newer selection query, changing the target layers
+or selection mode, or removing the layer discards the pending result.
+
+Polygon selection masks pixels outside
 the drawn lasso, including for wide, diagonal, and concave lassos. Objects are selected when visible rendered
 pixels intersect the selection; overlapping objects hidden behind another object are not included.
 The layer does not scan target data or require a `getPosition` accessor. To select by position
