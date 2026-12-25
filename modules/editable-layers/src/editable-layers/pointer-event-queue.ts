@@ -11,8 +11,19 @@ type PendingInput = {
 export class PointerEventQueue {
   private inputs: PendingInput[] = [];
   private active = false;
-  /** Last data object emitted during this batch, for presses already waiting behind that edit. */
+  private sources?: WeakSet<object>;
   latestEdit?: object;
+
+  /** Only successive edits of the same collection can carry a queued gesture forward. */
+  recordEdit(source: object, result: object) {
+    if (!this.sources || source !== this.latestEdit) this.sources = new WeakSet();
+    if (source && typeof source === 'object') this.sources.add(source);
+    this.latestEdit = result;
+  }
+
+  followsEdit(source: unknown, result: unknown) {
+    return result === this.latestEdit && this.sources?.has(source as object);
+  }
 
   enqueue(input: PendingInput) {
     const kind = input.coalesce;
@@ -35,7 +46,12 @@ export class PointerEventQueue {
   cancel() {
     // Changing the array invalidates the in-flight read as well as the remaining inputs.
     this.inputs = [];
+    this.finish();
+  }
+
+  private finish() {
     this.latestEdit = undefined;
+    this.sources = undefined;
     this.active = false;
   }
 
@@ -48,10 +64,7 @@ export class PointerEventQueue {
         await inputs.shift()!.run(isCurrent);
       }
     } finally {
-      if (isCurrent()) {
-        this.latestEdit = undefined;
-        this.active = false;
-      }
+      if (isCurrent()) this.finish();
     }
   }
 }

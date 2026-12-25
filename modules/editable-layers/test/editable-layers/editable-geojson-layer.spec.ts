@@ -581,7 +581,7 @@ test('queued WebGPU edits use the settings at input time and the current layer c
   expect(onEdit).toHaveBeenCalledOnce();
 });
 
-test('WebGPU keeps a second rectangle queued before the first drawing readback', async () => {
+test.each([false, true])('WebGPU keeps two queued rectangle drags (overlap: %s)', async overlap => {
   const {layer: base} = createGestureLayer();
   let pending = base;
   const layer = base.clone({
@@ -599,7 +599,13 @@ test('WebGPU keeps a second rectangle queued before the first drawing readback',
   layer.state = {...base.state, mode: new DrawRectangleMode()};
   layer.context = base.context;
   Object.assign(layer.context, {device: {type: 'webgpu'}});
-  Object.assign(layer.context.deck, {pickObjectAsync: vi.fn().mockResolvedValue(null)});
+  const endX = overlap ? 12 : 30;
+  Object.assign(layer.context.deck, {
+    pickObjectAsync: async ({x}) => {
+      const object = current.props.data.features[0];
+      return object && x === 8 ? {index: 0, object} : null;
+    }
+  });
   // Deck applies setProps on its next layer update, even when the app responds immediately.
   Object.assign(layer.context.layerManager, {
     updateLayers: () => {
@@ -609,14 +615,14 @@ test('WebGPU keeps a second rectangle queued before the first drawing readback',
   vi.spyOn(layer, 'getCurrentLayer').mockImplementation(() => current);
 
   // Queue both drags before the first pick promise settles.
-  for (const x of [10, 30]) {
+  for (const x of [10, endX]) {
     const gesture = {offsetCenter: {x, y: 20}, deltaX: 4, deltaY: 5};
     layer._onpanstart({...createGestureEvent({buttons: 1}), ...gesture, type: 'panstart'});
     layer._onpanend({...createGestureEvent({buttons: 0}), ...gesture, type: 'panend'});
   }
   await vi.waitFor(() => expect(current.props.data.features).toHaveLength(2));
   expect(current.props.data.features.map(feature => feature.geometry.coordinates)).toEqual(
-    [10, 30].map(x => [
+    [10, endX].map(x => [
       [
         [x - 4, 15],
         [x, 15],
@@ -626,6 +632,25 @@ test('WebGPU keeps a second rectangle queued before the first drawing readback',
       ]
     ])
   );
+});
+
+test('a tentative hover cannot authorize a queued WebGPU drag on external data', async () => {
+  const {layer, mode} = createGestureLayer();
+  Object.assign(layer.context, {device: {type: 'webgpu'}});
+  Object.assign(layer.context.deck, {pickObjectAsync: vi.fn().mockResolvedValue(null)});
+  const replacement = layer.clone({data: createFeatureCollection()});
+  replacement.state = layer.state;
+  replacement.context = layer.context;
+  mode.handlePointerMove.mockImplementation((_event, props) =>
+    props.onEdit({editType: 'updateTentativeFeature', updatedData: props.data})
+  );
+  layer._onpointermove(createGestureEvent());
+  layer._onpanstart(createGestureEvent({buttons: 1}));
+  layer._onkeyup({srcEvent: {key: 'Enter'}} as any);
+  vi.spyOn(layer, 'getCurrentLayer').mockReturnValue(replacement);
+  await vi.waitFor(() => expect(mode.handleKeyUp).toHaveBeenCalledOnce());
+  expect(mode.handlePointerMove).toHaveBeenCalledOnce();
+  expect(mode.handleStartDragging).not.toHaveBeenCalled();
 });
 
 test.each([

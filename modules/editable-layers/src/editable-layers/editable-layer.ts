@@ -643,16 +643,17 @@ export abstract class EditableLayer<
             if (down) down.picks = [];
           }
           const stalePick = pickData !== current.props.data;
-          // Back-to-back drawings may consume the previous queued edit. A press on a
-          // feature must still identify the same row, even when that edit shifted rows.
           if (press && (data !== pickData || stalePick)) {
-            const followsEdit = queue.latestEdit && queue.latestEdit === current.props.data;
-            if (
-              !followsEdit ||
-              (down?.picks.length && (stalePick || !hasSamePickTargets(down.picks, data, pickData)))
-            ) {
+            if (!queue.followsEdit(data, current.props.data)) {
               current._cancelDrag();
               return;
+            }
+            // A drawing can start over the preceding drawing. Keep the original location
+            // but never treat a newly added or shifted feature as the pressed target.
+            for (const sample of [down, pointer]) {
+              if (sample && (stalePick || !hasSamePickTargets(sample.picks, data, pickData))) {
+                sample.picks = [];
+              }
             }
           }
           if (

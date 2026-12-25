@@ -133,7 +133,7 @@ test('WebGPU draws and drags a polygon vertex without moving the camera', async 
     const rectangles = makeLayer();
     deck.setProps({layers: [rectangles]});
     await expect.poll(() => rectangles.state?.mode).toBeInstanceOf(DrawRectangleMode);
-    for (const x of [40, 160]) {
+    for (const x of [40, 72]) {
       send('pointerdown', x, 40);
       send('pointermove', x + 20, 60);
       send('pointermove', x + 40, 80);
@@ -142,7 +142,7 @@ test('WebGPU draws and drags a polygon vertex without moving the camera', async 
     await expect.poll(() => data.features.length, {timeout: 15000}).toBe(2);
     expect(data.features.map(f => (f.geometry as Polygon).coordinates[0][2])).toEqual([
       [-28, -28],
-      [92, -28]
+      [4, -28]
     ]);
     expect(deck.getViewports()[0].project([0, 0])).toEqual([128, 128]);
     expect(errors).toEqual([]);
