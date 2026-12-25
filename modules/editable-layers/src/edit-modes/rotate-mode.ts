@@ -146,6 +146,8 @@ export class RotateMode extends GeoJsonEditMode {
   }
 
   handleStartDragging(event: StartDraggingEvent, props: ModeProps<SimpleFeatureCollection>) {
+    // A previous drag may have lost its release.
+    this._resetDrag();
     // A touch press may have no prior hover, and the first pan can be off the handle.
     this._selectedEditHandle = this._pickHandle(event.pointerDownPicks ?? event.picks);
     if (this._selectedEditHandle) {

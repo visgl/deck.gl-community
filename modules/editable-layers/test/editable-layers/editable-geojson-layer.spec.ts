@@ -1,5 +1,9 @@
+import {WebMercatorViewport} from '@deck.gl/core';
 import {test, expect, vi} from 'vitest';
-import {EditableGeoJsonLayer} from '../../src/editable-layers/editable-geojson-layer';
+import {
+  EditableGeoJsonLayer,
+  type EditableGeoJsonLayerProps
+} from '../../src/editable-layers/editable-geojson-layer';
 import {EditableH3ClusterLayer} from '../../src/editable-layers/editable-h3-cluster-layer';
 import {DrawPointMode} from '../../src/edit-modes/draw-point-mode';
 import {DrawPolygonMode} from '../../src/edit-modes/draw-polygon-mode';
@@ -16,6 +20,7 @@ import {TransformMode} from '../../src/edit-modes/transform-mode';
 import {
   createClickEvent,
   createFeatureCollection,
+  createPointerMoveEvent,
   createStartDraggingEvent
 } from '../edit-modes/test-utils';
 
@@ -408,6 +413,35 @@ test('WebGPU reserves presses inside a wide selected point, but leaves the backg
   expect(layer._ownsPointerDown({} as MouseEvent, [126, 100])).toBe(false);
 });
 
+test('WebGPU releases the previous hover pixel to the map after a pan', () => {
+  const layer = new EditableGeoJsonLayer({
+    id: 'panned',
+    data: {
+      type: 'FeatureCollection',
+      features: [{type: 'Feature', properties: {}, geometry: {type: 'Point', coordinates: [0, 0]}}]
+    },
+    selectedFeatureIndexes: [0],
+    mode: TranslateMode
+  });
+  const pick = {index: 0, object: layer.props.data.features[0]};
+  layer.state = {
+    ...layer.state,
+    mode: new TranslateMode(),
+    lastPointerMoveEvent: createPointerMoveEvent([0, 0], [pick], [400, 300])
+  };
+  const viewport = new WebMercatorViewport({width: 800, height: 600, zoom: 8, longitude: 0.5});
+  layer.context = {device: {type: 'webgpu'}, viewport} as unknown as typeof layer.context;
+  vi.spyOn(layer, 'project').mockImplementation(position => viewport.project(position));
+  expect(layer._ownsPointerDown({} as MouseEvent, [400, 300])).toBe(false);
+  expect(layer._ownsPointerDown({} as MouseEvent, [218, 300])).toBe(true);
+});
+
+const PRESS_HANDLE = {
+  type: 'Feature',
+  geometry: {type: 'Point', coordinates: [0, 0]},
+  properties: {guideType: 'editHandle', editHandleType: 'existing', featureIndex: 0}
+};
+
 test.each([
   {units: 'pixels', value: 5, scale: 1, min: 1, max: 1000, pixels: 5},
   {units: 'meters', value: 12, scale: 2, min: 1, max: 1000, pixels: 12},
@@ -422,23 +456,26 @@ test.each([
   max,
   pixels
 }) => {
-  const handle = {
-    type: 'Feature',
-    geometry: {type: 'Point', coordinates: [0, 0]},
-    properties: {guideType: 'editHandle', editHandleType: 'existing', featureIndex: 0}
-  };
-  const layer = new EditableGeoJsonLayer({
-    id: 'sized',
-    data: createFeatureCollection(),
-    mode: ModifyMode,
-    selectedFeatureIndexes: [0],
+  const layer = createHandlePressLayer({
     pickingRadius: 2,
     editHandlePointRadiusUnits: units,
     editHandlePointRadiusScale: scale,
     editHandlePointRadiusMinPixels: min,
     editHandlePointRadiusMaxPixels: max,
     editHandlePointOutline: false,
-    getEditHandlePointRadius: feature => (feature === handle ? value : 0)
+    getEditHandlePointRadius: feature => (feature === PRESS_HANDLE ? value : 0)
+  });
+  expect(layer._ownsPointerDown({} as MouseEvent, [100 + pixels + 2, 100])).toBe(true);
+  expect(layer._ownsPointerDown({} as MouseEvent, [100 + pixels + 3, 100])).toBe(false);
+});
+
+function createHandlePressLayer(props: Partial<EditableGeoJsonLayerProps>) {
+  const layer = new EditableGeoJsonLayer({
+    id: 'sized',
+    data: createFeatureCollection(),
+    mode: ModifyMode,
+    selectedFeatureIndexes: [0],
+    ...props
   });
   layer.state = {mode: new ModifyMode()} as any;
   layer.context = {
@@ -446,11 +483,33 @@ test.each([
     viewport: {unproject: coords => coords, metersPerPixel: 2, scale: 4}
   } as any;
   vi.spyOn(layer, 'getSubLayers').mockReturnValue([
-    {id: 'sized-guides', props: {data: {features: [handle]}}} as any
+    {id: 'sized-guides', props: {data: {features: [PRESS_HANDLE]}}} as any
   ]);
-  vi.spyOn(layer, 'project').mockReturnValue([50, 50]);
-  expect(layer._ownsPointerDown({} as MouseEvent, [50 + pixels + 2, 50])).toBe(true);
-  expect(layer._ownsPointerDown({} as MouseEvent, [50 + pixels + 3, 50])).toBe(false);
+  vi.spyOn(layer, 'project').mockReturnValue([100, 100]);
+  return layer;
+}
+
+test('WebGPU reserves square icon corners without claiming nearby map drags', () => {
+  const layer = createHandlePressLayer({
+    editHandleType: 'icon',
+    editHandleIconMapping: {existing: {width: 100, height: 100}},
+    getEditHandleIconSize: 100
+  });
+  expect(layer._ownsPointerDown({} as MouseEvent, [145, 145])).toBe(true);
+  expect(layer._ownsPointerDown({} as MouseEvent, [160, 100])).toBe(true);
+  expect(layer._ownsPointerDown({} as MouseEvent, [161, 100])).toBe(false);
+});
+
+test('WebGPU rotates a rectangular icon around its atlas anchor', () => {
+  const layer = createHandlePressLayer({
+    editHandleType: 'icon',
+    editHandleIconMapping: {existing: {width: 40, height: 20, anchorX: 0, anchorY: 5}},
+    getEditHandleIconSize: 100,
+    getEditHandleIconAngle: () => -90
+  });
+  // The rotated bounds are x = 25..125 and y = 100..300.
+  expect(layer._ownsPointerDown({} as MouseEvent, [60, 290])).toBe(true);
+  expect(layer._ownsPointerDown({} as MouseEvent, [136, 290])).toBe(false);
 });
 
 test.each(['webgl', 'webgpu'])('hiding an active %s drag cancels it and clears the press', type => {
@@ -487,6 +546,39 @@ test('hiding an unfinished measurement sends Escape with working event methods',
   } as any);
   expect(mode._isMeasuringSessionFinished).toBe(true);
   expect(layer.state.isDraggingWithPrimaryButton).toBe(false);
+});
+
+test('queued WebGPU edits use the settings at input time and the current layer callback', async () => {
+  const {layer: base, mode} = createGestureLayer();
+  const layer = base.clone({modeConfig: {booleanOperation: 'union'}});
+  layer.context = base.context;
+  layer.state = base.state;
+  Object.assign(layer.context, {device: {type: 'webgpu'}});
+  Object.assign(layer.context.deck, {pickObjectAsync: vi.fn().mockResolvedValue(null)});
+  vi.spyOn(layer, 'getSubLayers').mockReturnValue([]);
+  layer._onclick(createGestureEvent());
+  layer._onkeyup({srcEvent: {key: 'Enter'}} as any);
+
+  const onEdit = vi.fn();
+  const next = layer.clone({modeConfig: {booleanOperation: 'difference'}, onEdit});
+  next.context = layer.context;
+  next.state = layer.state;
+  vi.spyOn(layer, 'getCurrentLayer').mockReturnValue(next);
+  vi.spyOn(next, 'getSubLayers').mockReturnValue([]);
+  next.updateState({
+    props: next.props,
+    oldProps: layer.props,
+    changeFlags: {propsOrDataChanged: true},
+    context: next.context
+  } as any);
+  next._onclick(createGestureEvent());
+  await vi.waitFor(() => expect(mode.handleClick).toHaveBeenCalledTimes(2));
+  const [first, second] = mode.handleClick.mock.calls;
+  expect(first[1].modeConfig.booleanOperation).toBe('union');
+  expect(mode.handleKeyUp.mock.calls[0][1].modeConfig.booleanOperation).toBe('union');
+  expect(second[1].modeConfig.booleanOperation).toBe('difference');
+  first[1].onEdit({editType: 'addFeature'});
+  expect(onEdit).toHaveBeenCalledOnce();
 });
 
 test.each([
