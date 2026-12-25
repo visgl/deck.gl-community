@@ -453,6 +453,40 @@ test('clicking rectangle corner removes it when lockRectangles is not set', () =
   expect(mockOnEdit.mock.calls[0][0].editType).toBe('removePosition');
 });
 
+test('inserting a vertex cancels pan even if the first drag sample misses the handle', () => {
+  const mode = new ModifyMode();
+  const props = createFeatureCollectionProps({
+    data: {type: 'FeatureCollection', features: [lineStringFeature]},
+    selectedIndexes: [0],
+    lastPointerMoveEvent: createPointerMoveEvent(
+      [1.5, 2.5],
+      [{index: 0, object: lineStringFeature}]
+    )
+  });
+  const handle = mode
+    .getGuides(props)
+    .features.find(
+      ({properties}) =>
+        properties.guideType === 'editHandle' && properties.editHandleType === 'intermediate'
+    );
+  const event = createStartDraggingEvent([2, 4], [1.5, 2.5]);
+  event.pointerDownPicks = [{index: 3, isGuide: true, object: handle}];
+  mode.handleStartDragging(event, props);
+  expect(props.onEdit).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({editType: 'addPosition'})
+  );
+  expect(event.cancelPan).toHaveBeenCalledOnce();
+});
+
+test('a background drag crossing a point leaves the pan with the map', () => {
+  const props = createFeatureCollectionProps({selectedIndexes: [0]});
+  const event = createStartDraggingEvent([1, 2], [0, 0], [{index: 0, featureType: 'points'}]);
+  event.pointerDownPicks = [];
+  new ModifyMode().handleStartDragging(event, props);
+  expect(event.cancelPan).not.toHaveBeenCalled();
+  expect(props.onEdit).not.toHaveBeenCalled();
+});
+
 test('Correct coordinate edited when stopping near another guide', () => {
   const mockOnEdit = vi.fn();
   const props = createFeatureCollectionProps({

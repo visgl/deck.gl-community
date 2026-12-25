@@ -120,6 +120,10 @@ function getEditHandleOutlineColor(handle) {
   return DEFAULT_EDITING_POINT_OUTLINE_COLOR;
 }
 
+function getHandleNumber(handle: Feature, accessor: number | ((handle: Feature) => number)) {
+  return typeof accessor === 'function' ? accessor(handle) : accessor;
+}
+
 function getEditHandleRadius(handle) {
   switch (handle.properties.editHandleType) {
     case 'existing':
@@ -487,22 +491,14 @@ export class EditableGeoJsonLayer extends EditableLayer<
   }
 
   // Map and controller gesture ownership must be decided in the current DOM event.
-  // Reuse a hover at the press pixel. A touch press can arrive without any prior hover.
+  // Project for the current viewport. A prior hover at this pixel may predate a pan or zoom.
   private _getPressEvent(sourceEvent: MouseEvent, screenCoords: ScreenCoordinates) {
     const [x, y] = screenCoords;
     const mapCoords = unprojectOnTargetPlane(this.context.viewport, screenCoords);
     if (!mapCoords) return null;
-    const last = this.state.lastPointerMoveEvent;
     const picks: Pick[] = [];
     const pointer = {screenCoords, mapCoords, sourceEvent, picks};
     if (!this.props.pickable) return pointer;
-    if (last && last.screenCoords[0] === x && last.screenCoords[1] === y) {
-      picks.push(
-        ...last.picks.filter(
-          pick => !pick.isGuide && pick.object === this.props.data.features[pick.index]
-        )
-      );
-    }
 
     // Only approximate handle bounds for gesture routing. The edit uses the actual GPU pick.
     const guides = this.getSubLayers().find(layer => layer.id === `${this.id}-guides`);
@@ -511,11 +507,11 @@ export class EditableGeoJsonLayer extends EditableLayer<
       if (feature.geometry?.type !== 'Point' || feature.properties?.guideType !== 'editHandle')
         return false;
       const [px, py] = this.project(feature.geometry.coordinates);
-      return Math.hypot(px - x, py - y) <= this._getHandlePressRadius(feature);
+      return this._isNearHandle(feature, x - px, y - py);
     });
     if (index >= 0) {
-      picks.unshift({index, isGuide: true, object: features[index]});
-    } else if (!picks.length && this.state.mode.constructor !== ModifyMode) {
+      picks.push({index, isGuide: true, object: features[index]});
+    } else if (this.state.mode.constructor !== ModifyMode) {
       // A press inside a selected shape can start a translation without touching a handle.
       for (const selected of this.props.selectedFeatureIndexes || []) {
         const object = this.props.data.features[selected];
@@ -545,17 +541,31 @@ export class EditableGeoJsonLayer extends EditableLayer<
     return Math.min(max, Math.max(min, pixels || 0));
   }
 
-  private _getHandlePressRadius(handle: Feature): number {
+  private _isNearHandle(handle: Feature, dx: number, dy: number): boolean {
     const props = this.props;
     if (props.editHandleType === 'icon') {
       const size = this._sizeInPixels(
-        props.getEditHandleIconSize * props.editHandleIconSizeScale,
+        getHandleNumber(handle, props.getEditHandleIconSize) * props.editHandleIconSizeScale,
         props.editHandleIconSizeUnits
       );
-      return props.pickingRadius + size / 2;
+      const icon = props.getEditHandleIcon(handle);
+      const frame = typeof icon === 'string' ? props.editHandleIconMapping?.[icon] : icon;
+      const {width = 1, height = 1, anchorX = width / 2, anchorY = height / 2} = frame || {};
+      // IconLayer scales by height and rotates around the anchor. Undo that rotation
+      // before measuring the distance from the press to the icon rectangle.
+      if (width <= 0 || height <= 0 || size <= 0) return false;
+      const scale = size / height;
+      const angle = (getHandleNumber(handle, props.getEditHandleIconAngle) * Math.PI) / 180;
+      const cos = Math.cos(angle);
+      const sin = Math.sin(angle);
+      const x = dx * cos - dy * sin + anchorX * scale;
+      const y = dx * sin + dy * cos + anchorY * scale;
+      return (
+        Math.hypot(Math.max(0, -x, x - width * scale), Math.max(0, -y, y - size)) <=
+        props.pickingRadius
+      );
     }
-    const accessor = props.getEditHandlePointRadius;
-    const radius = typeof accessor === 'function' ? accessor(handle) : accessor;
+    const radius = getHandleNumber(handle, props.getEditHandlePointRadius);
     const pixels = this._sizeInPixels(
       radius * props.editHandlePointRadiusScale,
       props.editHandlePointRadiusUnits,
@@ -571,7 +581,7 @@ export class EditableGeoJsonLayer extends EditableLayer<
           props.lineWidthMaxPixels
         )
       : 0;
-    return props.pickingRadius + pixels + outline / 2;
+    return Math.hypot(dx, dy) <= props.pickingRadius + pixels + outline / 2;
   }
 
   // Include rendered point and line sizes when the user touches a feature away from

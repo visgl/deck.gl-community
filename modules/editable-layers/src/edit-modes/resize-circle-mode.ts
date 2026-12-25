@@ -211,6 +211,6 @@ export class ResizeCircleMode extends GeoJsonEditMode implements SnappableEditMo
 
   /** Returns the snapping policy for this mode, or undefined to opt out. */
   getSnappingStrategy(): SnappingStrategy | undefined {
-    return new DragSnappingStrategy();
+    return new DragSnappingStrategy(() => this._selectedEditHandle);
   }
 }
