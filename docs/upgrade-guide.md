@@ -52,6 +52,14 @@ that affect `@deck.gl-community` code:
   Use `ArcLayer` with `greatCircle: true`. The playground also dropped deprecated props that
   deck.gl removed, such as `ScatterplotLayer` `outline` and `TextLayer` `backgroundColor`.
 
+### Distance measurement units
+
+`MeasureDistanceMode` now returns geographic distances in `turfOptions.units`. Remove workarounds
+that convert kilometers to an already requested unit. Native values use the default label `units`.
+Custom geographic adapters must honor the optional `options.units` argument in `distance(a, b, options)`
+and use `formatTooltip` for custom unit labels. See
+[Coordinate units](./modules/editable-layers/api-reference/edit-modes/measurement-modes.md#coordinate-units).
+
 ## v10.0.0-alpha.4
 
 Update deck.gl to `10.0.0-alpha.3`, luma.gl to `^10.0.0`, loaders.gl to

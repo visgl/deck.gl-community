@@ -6,29 +6,32 @@ A number of modes provide various measurement capabilities
 
 ## MeasureDistanceMode
 
-User can measure a distance between two points.
+Click to add points. Double-click to finish a path with at least two points, or click the
+last point again. The next click starts a new path.
 
-The following options can be provided in the `modeConfig` object:
+Use `modeConfig` to control distance output.
 
-- `turfOptions` (Object, optional)
+- `turfOptions.units` selects the [geographic units](https://turfjs.org/docs/api/types/Units)
+  for labels, formatters and callbacks. The default is `'kilometers'`.
+- `formatTooltip` formats the cumulative distance. The default shows two decimals and the unit.
+- `measurementCallback` receives individual segment distances, including pointer previews.
+- `centerTooltipsOnLine` places tooltips at segment midpoints. The default is `false`.
 
-  - `options` object passed to turf's [distance](https://turfjs.org/docs/api/distance) function
-  - Default: `undefined`
+```ts
+modeConfig: {
+  turfOptions: {
+    units: 'meters' // https://turfjs.org/docs/api/types/Units
+  }
+}
+```
 
-- `formatTooltip` (Function, optional)
+### Coordinate units
 
-  - Function to format tooltip text (argument is the numeric distance)
-  - Default: `(distance) => parseFloat(distance).toFixed(2) + units`
+Cartesian distances retain native units, labeled `units` by default. Custom adapters receive
+`turfOptions` in `distance(a, b, options)`. Use `formatTooltip` for custom unit labels.
 
-- `measurementCallback` (Function, optional)
-
-  - Function to call as measurements are calculated
-  - Default: `undefined`
-
-- `centerTooltipsOnLine` (Boolean, optional)
-
-  - If true, the measurement tooltips appear on the middle of their respective line segments rather than at the end
-  - Default: `false`
+Changing units or coordinate systems recalculates the path totals and labels without
+repeating callbacks for earlier segments.
 
 [Source code](https://github.com/visgl/deck.gl-community/blob/master/modules/editable-layers/src/edit-modes/measure-distance-mode.ts)
 

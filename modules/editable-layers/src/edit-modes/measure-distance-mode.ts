@@ -3,10 +3,12 @@
 // Copyright (c) vis.gl contributors
 
 import type {SnappingStrategy} from './snapping/snapping-strategy';
+import type {EditModeCoordinateSystem} from './coordinate-system';
 
 import {SimpleFeatureCollection} from '../utils/geojson-types';
 import {
   ClickEvent,
+  DoubleClickEvent,
   PointerMoveEvent,
   ModeProps,
   GuideFeatureCollection,
@@ -15,18 +17,29 @@ import {
 } from './types';
 import {getPickedEditHandle} from './utils';
 import {GeoJsonEditMode} from './geojson-edit-mode';
-import {getEditModeCoordinateSystem} from './coordinate-system';
+import {GeoCoordinateSystem, getEditModeCoordinateSystem} from './coordinate-system';
 import {SnappableEditMode} from './snappable-edit-mode';
 import {ClickSnappingStrategy} from './snapping/click-snapping-strategy';
 
+/**
+ * Measures a path with cumulative distance tooltips and per-segment measurement callbacks.
+ * Built-in geographic output uses modeConfig.turfOptions.units (kilometers by default).
+ * Native distances retain their values; use modeConfig.formatTooltip for custom labels.
+ */
 export class MeasureDistanceMode extends GeoJsonEditMode implements SnappableEditMode {
   _isMeasuringSessionFinished = false;
   _currentTooltips: Tooltip[] = [];
   _currentDistance = 0;
+  _currentUnits?: string;
+  _currentCoordinateSystem?: EditModeCoordinateSystem;
 
   _calculateDistanceForTooltip = ({positionA, positionB, modeConfig, coordinateSystem}) => {
-    const {measurementCallback} = modeConfig || {};
-    const distance = getEditModeCoordinateSystem(coordinateSystem).distance(positionA, positionB);
+    const {turfOptions, measurementCallback} = modeConfig || {};
+    const distance = getEditModeCoordinateSystem(coordinateSystem).distance(
+      positionA,
+      positionB,
+      turfOptions
+    );
 
     if (measurementCallback) {
       measurementCallback(distance);
@@ -35,19 +48,48 @@ export class MeasureDistanceMode extends GeoJsonEditMode implements SnappableEdi
     return distance;
   };
 
-  _formatTooltip(distance, modeConfig?) {
+  _formatTooltip(distance: number, modeConfig?: any, coordinateSystem?: EditModeCoordinateSystem) {
     const {formatTooltip, turfOptions} = modeConfig || {};
-    const units = (turfOptions && turfOptions.units) || 'kilometers';
+    // Only the built-in distance implementation guarantees Turf's output units.
+    const units =
+      getEditModeCoordinateSystem(coordinateSystem).distance ===
+      GeoCoordinateSystem.prototype.distance
+        ? turfOptions?.units || 'kilometers'
+        : 'units';
 
     let text;
     if (formatTooltip) {
       text = formatTooltip(distance);
     } else {
       // By default, round to 2 decimal places and append units
-      text = `${parseFloat(distance).toFixed(2)} ${units}`;
+      text = `${distance.toFixed(2)} ${units}`;
     }
 
     return text;
+  }
+
+  _updateCachedMeasurements(props: ModeProps<SimpleFeatureCollection>) {
+    const {modeConfig} = props;
+    const {turfOptions, centerTooltipsOnLine = false} = modeConfig || {};
+    const units = turfOptions?.units;
+    const coordSys = getEditModeCoordinateSystem(props.coordinateSystem);
+    if (units === this._currentUnits && coordSys === this._currentCoordinateSystem) return;
+
+    const positions = this.getClickSequence();
+    let distance = 0;
+    const tooltips: Tooltip[] = positions.slice(1).map((position, index) => {
+      const previousPosition = positions[index];
+      distance += coordSys.distance(previousPosition, position, turfOptions);
+      return {
+        position: centerTooltipsOnLine ? coordSys.midpoint(previousPosition, position) : position,
+        text: this._formatTooltip(distance, modeConfig, coordSys)
+      };
+    });
+
+    this._currentDistance = distance;
+    this._currentTooltips = tooltips;
+    this._currentUnits = units;
+    this._currentCoordinateSystem = coordSys;
   }
 
   handleClick(event: ClickEvent, props: ModeProps<SimpleFeatureCollection>) {
@@ -55,7 +97,10 @@ export class MeasureDistanceMode extends GeoJsonEditMode implements SnappableEdi
     const {centerTooltipsOnLine = false} = modeConfig || {};
     const coordSys = getEditModeCoordinateSystem(props.coordinateSystem);
 
-    // restart measuring session
+    // Handles on the finished path must not swallow the first click of the next path.
+    const clickedEditHandle = this._isMeasuringSessionFinished
+      ? null
+      : getPickedEditHandle(event.picks);
     if (this._isMeasuringSessionFinished) {
       this._isMeasuringSessionFinished = false;
       this.resetClickSequence();
@@ -63,8 +108,7 @@ export class MeasureDistanceMode extends GeoJsonEditMode implements SnappableEdi
       this._currentDistance = 0;
     }
 
-    const {picks} = event;
-    const clickedEditHandle = getPickedEditHandle(picks);
+    this._updateCachedMeasurements(props);
 
     let positionAdded = false;
     if (!clickedEditHandle) {
@@ -80,8 +124,9 @@ export class MeasureDistanceMode extends GeoJsonEditMode implements SnappableEdi
       Array.isArray(clickedEditHandle.properties.positionIndexes) &&
       clickedEditHandle.properties.positionIndexes[0] === clickSequence.length - 1
     ) {
-      // They clicked the last point (or double-clicked), so add the LineString
+      // Clicking the last point completes the measurement.
       this._isMeasuringSessionFinished = true;
+      props.onUpdateCursor('cell');
     } else if (positionAdded) {
       if (clickSequence.length > 1) {
         this._currentDistance += this._calculateDistanceForTooltip({
@@ -100,7 +145,7 @@ export class MeasureDistanceMode extends GeoJsonEditMode implements SnappableEdi
 
         this._currentTooltips.push({
           position: tooltipPosition,
-          text: this._formatTooltip(this._currentDistance, modeConfig)
+          text: this._formatTooltip(this._currentDistance, modeConfig, coordSys)
         });
       }
 
@@ -114,6 +159,16 @@ export class MeasureDistanceMode extends GeoJsonEditMode implements SnappableEdi
         }
       });
     }
+  }
+
+  /** Finishes a path with at least two committed positions and refreshes its guides. */
+  handleDoubleClick(_event: DoubleClickEvent, props: ModeProps<SimpleFeatureCollection>) {
+    if (this._isMeasuringSessionFinished || this.getClickSequence().length < 2) {
+      return;
+    }
+
+    this._isMeasuringSessionFinished = true;
+    props.onUpdateCursor('cell');
   }
 
   handleKeyUp(event: KeyboardEvent, props: ModeProps<SimpleFeatureCollection>) {
@@ -194,6 +249,7 @@ export class MeasureDistanceMode extends GeoJsonEditMode implements SnappableEdi
   }
 
   getTooltips(props: ModeProps<SimpleFeatureCollection>): Tooltip[] {
+    this._updateCachedMeasurements(props);
     const {lastPointerMoveEvent, modeConfig} = props;
     const {centerTooltipsOnLine = false} = modeConfig || {};
     const positions = this.getClickSequence();
@@ -215,7 +271,7 @@ export class MeasureDistanceMode extends GeoJsonEditMode implements SnappableEdi
         ...this._currentTooltips,
         {
           position: tooltipPosition,
-          text: this._formatTooltip(this._currentDistance + distance, modeConfig)
+          text: this._formatTooltip(this._currentDistance + distance, modeConfig, coordSys)
         }
       ];
     }

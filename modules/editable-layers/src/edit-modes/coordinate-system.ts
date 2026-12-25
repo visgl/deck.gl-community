@@ -7,6 +7,7 @@ import {distance as turfDistance} from '@turf/distance';
 import {destination} from '@turf/destination';
 import {midpoint} from '@turf/midpoint';
 import {point} from '@turf/helpers';
+import type {Units} from '@turf/helpers';
 import type {CoordinateSystem} from '@deck.gl/core';
 
 import {Position} from '../utils/geojson-types';
@@ -28,10 +29,10 @@ import {Position} from '../utils/geojson-types';
 export interface EditModeCoordinateSystem {
   /**
    * Returns the distance between two positions.
-   * For GeoCoordinateSystem the unit is kilometers; for CartesianCoordinateSystem it is the
-   * native coordinate unit (consistent with destination()).
+   * Geographic adapters accept Turf units; native adapters may ignore options.
+   * Without options, the units must match destination().
    */
-  distance(a: Position, b: Position): number;
+  distance(a: Position, b: Position, options?: {units?: Units}): number;
 
   /**
    * Returns the bearing from position `a` to position `b`.
@@ -56,8 +57,8 @@ export interface EditModeCoordinateSystem {
  * This is the default and preserves the existing behavior of all edit modes.
  */
 export class GeoCoordinateSystem implements EditModeCoordinateSystem {
-  distance(a: Position, b: Position): number {
-    return turfDistance(point(a), point(b));
+  distance(a: Position, b: Position, options?: {units?: Units}): number {
+    return turfDistance(point(a), point(b), options);
   }
 
   bearing(a: Position, b: Position): number {
@@ -82,7 +83,7 @@ export class GeoCoordinateSystem implements EditModeCoordinateSystem {
  * 0° = +Y axis, 90° = +X axis (clockwise from north/up).
  */
 export class CartesianCoordinateSystem implements EditModeCoordinateSystem {
-  distance(a: Position, b: Position): number {
+  distance(a: Position, b: Position, _options?: {units?: Units}): number {
     const dx = b[0] - a[0];
     const dy = b[1] - a[1];
     return Math.sqrt(dx * dx + dy * dy);
