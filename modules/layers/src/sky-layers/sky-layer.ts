@@ -17,6 +17,7 @@ import {StarfieldLayer, type StarfieldLayerProps} from './starfield-layer';
 import {AtmosphereLayer, type AtmosphereLayerProps} from './atmosphere-layer';
 import {CloudLayer} from './cloud-layer';
 import {GlobeCloudLayer} from './globe-cloud-layer';
+import {GlobeAtmosphereLayer, type GlobeAtmosphereLayerProps} from './globe-atmosphere-layer';
 import {getSkyObserver} from './sky-coordinates';
 
 export type SkyLayerProps = LayerProps & {
@@ -29,12 +30,19 @@ export type SkyLayerProps = LayerProps & {
   moon?: boolean | Partial<MoonLayerProps>;
   stars?: boolean | Partial<StarfieldLayerProps>;
   clouds?: boolean | (CloudProps & GlobeCloudProps);
-  /** Existing local scattering sky. Globe views use the application's space background. */
-  atmosphere?: boolean | Partial<AtmosphereLayerProps>;
+  /**
+   * Local scattering sky on flat maps. On a globe, a sunlit limb and night-side shading
+   * ({@link GlobeAtmosphereLayer}) drawn over the layers before this one. `enabled: 0` turns both
+   * off. `sunDirection` applies on a globe only, as a globe-centered vector; flat maps always use
+   * the computed local sun.
+   */
+  atmosphere?: boolean | Partial<AtmosphereLayerProps & GlobeAtmosphereLayerProps>;
 };
 
 /** One observer and clock for sun, moon, stars, atmosphere and view-appropriate clouds.
- * Draw before opaque scene geometry; all celestial components retain foreground depth occlusion.
+ * Celestial components keep foreground depth occlusion, so the sky may be drawn before or after
+ * opaque geometry. On a globe, draw it after the globe surface or tiles so that the atmosphere
+ * can shade their night side.
  */
 export class SkyLayer extends CompositeLayer<SkyLayerProps> {
   static override layerName = 'SkyLayer';
@@ -68,13 +76,12 @@ export class SkyLayer extends CompositeLayer<SkyLayerProps> {
     const globe = this.context.viewport instanceof GlobeViewport;
     const sunDirection = globe ? skyDirectionToGlobe(direction, observer) : direction;
     const shared = {timestamp, observer};
+    const atmosphereProps = typeof atmosphere === 'object' ? atmosphere : {};
     return [
       atmosphere && !globe
-        ? new AtmosphereLayer(
-            this.getSubLayerProps({id: 'atmosphere'}),
-            typeof atmosphere === 'object' ? atmosphere : {},
-            {sunDirection: direction}
-          )
+        ? new AtmosphereLayer(this.getSubLayerProps({id: 'atmosphere'}), atmosphereProps, {
+            sunDirection: direction
+          })
         : null,
       stars
         ? new StarfieldLayer(
@@ -109,6 +116,15 @@ export class SkyLayer extends CompositeLayer<SkyLayerProps> {
               typeof clouds === 'object' ? clouds : {},
               {time, sunDirection}
             )
+        : null,
+      // Last, so that night shading also covers globe clouds, stars and the surface below.
+      atmosphere && globe && (atmosphereProps.enabled ?? 1)
+        ? new GlobeAtmosphereLayer(
+            this.getSubLayerProps({id: 'globe-atmosphere'}),
+            // The computed sun is the default; an explicit `atmosphere.sunDirection` overrides it.
+            {sunDirection},
+            atmosphereProps
+          )
         : null
     ];
   }

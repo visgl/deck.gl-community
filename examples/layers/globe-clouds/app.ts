@@ -34,7 +34,8 @@ export function createGlobeCloudScene(
     sunlight: 13,
     sun: true,
     moon: true,
-    stars: true
+    stars: true,
+    atmosphere: true
   };
   const diagnostics = {frames: 0, time: 0, backend: '', error: '', finalized: false};
   const ready = Promise.withResolvers<void>();
@@ -46,7 +47,7 @@ export function createGlobeCloudScene(
     latitude: 20,
     zoom: 1.4,
     minZoom: -1.5,
-    maxZoom: 8,
+    maxZoom: 12,
     maxPitch: 120,
     pitch: 0,
     bearing: 0
@@ -145,14 +146,17 @@ export function createGlobeCloudScene(
           sunDirection,
           moonDirection,
           moonColor: [moonlight.color[0] * 0.7, moonlight.color[1] * 0.82, moonlight.color[2]],
-          moonIntensity: moonlight.intensity * 0.18
+          moonIntensity: moonlight.intensity * 0.18,
+          // With the atmosphere on, the surface stays unlit like photorealistic 3D tiles and
+          // SkyLayer supplies the day/night shading.
+          lighting: settings.atmosphere ? 0 : 1
         }),
         new SkyLayer({
           id: 'sky',
           timestamp,
           observer,
           time: diagnostics.time,
-          atmosphere: false,
+          atmosphere: settings.atmosphere,
           sun: settings.sun && {radiusPixels: 14, radiance: 8, color: [255, 220, 18, 255]},
           moon: settings.moon && {radiusPixels: 18},
           stars: settings.stars && {brightness: 2},
@@ -202,6 +206,10 @@ export function createGlobeCloudScene(
     },
     setMoon(value: boolean) {
       settings.moon = value;
+      updateLayers();
+    },
+    setAtmosphere(value: boolean) {
+      settings.atmosphere = value;
       updateLayers();
     },
     setStars(value: boolean) {

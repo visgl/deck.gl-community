@@ -10,6 +10,10 @@ The example-owned Earth surface reuses the texture from the existing globe showc
 
 Run `yarn --cwd examples/layers/globe-clouds start`. Select WebGPU or WebGL2 using Device. Drag to rotate and scroll to zoom; Center restores the initial view.
 
+**Atmosphere** turns on the `SkyLayer` globe atmosphere: a sunlit blue limb and a night side
+that fades out as you zoom toward the ground. While it is on, the Earth surface is drawn unlit,
+like photorealistic 3D tiles, and the atmosphere supplies the day and night shading.
+
 The example now uses the reusable `SkyLayer` composite with one math.gl observer and
 UTC clock for the sun, moon, catalog stars and cloud illumination. Toggle each sky
 component separately; **Sun** and **Moon** orbit to an orientation
