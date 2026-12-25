@@ -249,6 +249,15 @@ test.for(['webgpu', 'webgl'] as const)(
       expect(channel(frame, SIZE - 1, 2), 'distant space stays black').toBe(0);
       expect(channel(frame, SIZE / 2, 2), 'the halo leaves the center clear').toBe(0);
 
+      // Just inside the horizon, both effects contribute. With blue set to 1 on black,
+      // the halo alone gives us its alpha, so we can check the blend without tracing a ray.
+      const combined = await readFrame({layers: [atmosphere.clone({haloHeight: 1.6e6})]});
+      const rim = outside - 2;
+      const haloBlue = channel(frame, rim, 2);
+      const limbBlue = channel(baseline, rim, 2);
+      const expected = haloBlue + limbBlue * (1 - haloBlue / 255);
+      expect(Math.abs(channel(combined, rim, 2) - expected), 'halo over limb').toBeLessThan(2);
+
       const dimmed = await readFrame({layers: [halo.clone({opacity: 0.5})]});
       expect(Math.abs(channel(dimmed, outside, 2) - day / 2)).toBeLessThan(2);
       const narrow = await readFrame({layers: [halo.clone({haloHeight: 100_000})]});
