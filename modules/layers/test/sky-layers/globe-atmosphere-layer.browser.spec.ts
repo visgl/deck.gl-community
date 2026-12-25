@@ -224,6 +224,73 @@ test.for(['webgpu', 'webgl'] as const)(
 );
 
 test.for(['webgpu', 'webgl'] as const)(
+  'GlobeAtmosphereLayer on %s adds a soft halo beyond the shell only when enabled',
+  async (backend, context) => {
+    if (!(await getTestDevice(backend))) return context.skip(`${backend} unavailable`);
+    const atmosphere = new GlobeAtmosphereLayer({id: 'atmosphere', sunDirection: [1, 0, 0]});
+    const viewState = {longitude: 0, latitude: 0, zoom: -1};
+    await withGlobeScene(backend, [atmosphere], viewState, async ({readFrame}) => {
+      // At this zoom the default shell extends about 34 pixels from the center.
+      const outside = SIZE / 2 + 35;
+      const baseline = await readFrame();
+      expect(channel(baseline, outside, 2), 'space outside the default limb').toBe(0);
+
+      // Isolate the halo so that neither the limb nor night shading can keep the pass active.
+      const halo = atmosphere.clone({haloHeight: 1.6e6, limbFade: [1e8, 2e8], nightDarkness: 0});
+      const frame = await readFrame({layers: [halo]});
+      const day = channel(frame, outside, 2);
+      const night = channel(frame, SIZE - 1 - outside, 2);
+      const farther = channel(frame, outside + 3, 2);
+      expect(day, 'the halo reaches past the shell').toBeGreaterThan(60);
+      expect(night, 'the night side retains a faint halo').toBeGreaterThan(0);
+      expect(night).toBeLessThan(day / 3);
+      expect(farther, 'the glow falls off gradually').toBeGreaterThan(0);
+      expect(farther).toBeLessThan(day / 2);
+      expect(channel(frame, SIZE - 1, 2), 'distant space stays black').toBe(0);
+      expect(channel(frame, SIZE / 2, 2), 'the halo leaves the center clear').toBe(0);
+
+      const dimmed = await readFrame({layers: [halo.clone({opacity: 0.5})]});
+      expect(Math.abs(channel(dimmed, outside, 2) - day / 2)).toBeLessThan(2);
+      const narrow = await readFrame({layers: [halo.clone({haloHeight: 100_000})]});
+      expect(channel(narrow, outside, 2), 'a shorter halo ends closer to the globe').toBe(0);
+      const disabled = await readFrame({layers: [atmosphere.clone({haloHeight: 0})]});
+      expect(disabled[SIZE / 2], 'turning off the halo restores the limb').toEqual(
+        baseline[SIZE / 2]
+      );
+    });
+  },
+  30_000
+);
+
+test.for(['webgpu', 'webgl'] as const)(
+  'GlobeAtmosphereLayer on %s fades the halo as the camera approaches the surface',
+  async (backend, context) => {
+    if (!(await getTestDevice(backend))) return context.skip(`${backend} unavailable`);
+    // Keep the sunlit horizon in view even near the ground. Only the halo contributes light.
+    const viewState = {longitude: 0, latitude: 0, pitch: 80, zoom: 2};
+    const halo = new GlobeAtmosphereLayer({
+      id: 'halo',
+      sunDirection: [0, -1, 0],
+      haloHeight: 1.6e6,
+      limbFade: [1e8, 2e8],
+      nightDarkness: 0
+    });
+    await withGlobeScene(backend, [halo], viewState, async ({readFrame}) => {
+      const peakBlue = async (zoom: number) => {
+        const frame = await readFrame({viewState: {...viewState, zoom}});
+        return Math.max(...frame.map(row => row[(SIZE / 2) * 4 + 2]));
+      };
+      expect(await peakBlue(2)).toBeGreaterThan(150);
+      const fading = await peakBlue(3);
+      expect(fading).toBeGreaterThan(10);
+      expect(fading).toBeLessThan(100);
+      expect(await peakBlue(8)).toBeLessThan(2);
+    });
+  },
+  30_000
+);
+
+test.for(['webgpu', 'webgl'] as const)(
   'GlobeAtmosphereLayer on %s shades only the planet when the camera is inside the shell',
   async (backend, context) => {
     if (!(await getTestDevice(backend))) return context.skip(`${backend} unavailable`);

@@ -14,6 +14,7 @@ This page lists module additions and major changes in each release. For detailed
   draws a sunlit blue limb and a night side over a `GlobeView` globe or 3D tiles. `SkyLayer`
   now draws it on globes by default; pass `atmosphere: false` to keep the previous look.
   The night side is strong from space and fades out as the camera descends.
+  Set `atmosphere: {haloHeight: 1.6e6}` on `SkyLayer` to add a soft glow around the globe.
 
 ## v10.0.0-alpha.4
 

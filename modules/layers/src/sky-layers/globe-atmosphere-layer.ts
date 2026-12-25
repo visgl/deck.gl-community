@@ -14,12 +14,17 @@ import {getGlobeCloudViewUniforms} from './globe-cloud-layer';
 export type GlobeAtmosphereLayerProps = LayerProps & {
   /** Globe-centered unit vector toward the sun, as returned by `skyDirectionToGlobe`. */
   sunDirection?: Readonly<NumberArray3>;
-  /** Linear RGB color of the sunlit limb. Default `[0.4, 0.65, 1]`. */
+  /** Linear RGB color of the sunlit limb and halo. Default `[0.4, 0.65, 1]`. */
   color?: Readonly<NumberArray3>;
-  /** Multiplier for the limb glow. Default `1`. */
+  /** Brightness multiplier for the limb and halo. Default `1`. */
   intensity?: number;
   /** Displayed shell height above the planet. Default `32000` (about 1.005 planet radii). */
   height?: number;
+  /**
+   * Height of a soft glow above the surface, independent of the shell. Default `0` (off).
+   * The halo fades as the camera descends from 0.3 planet radii above the surface to the ground.
+   */
+  haloHeight?: number;
   /** Planet radius. Default `6371000`. */
   planetRadius?: number;
   /** Fraction of light removed on the night side, from 0 (no night) to 1 (black). Default `0.85`. */
@@ -46,7 +51,9 @@ const globeAtmosphere = {
     shellRadius: 'f32',
     color: 'vec3<f32>',
     night: 'f32',
-    limb: 'f32'
+    limb: 'f32',
+    halo: 'f32',
+    haloHeight: 'f32'
   },
   source: /* wgsl */ `struct globeAtmosphereUniforms {
     sunDirection: vec3f,
@@ -54,6 +61,8 @@ const globeAtmosphere = {
     color: vec3f,
     night: f32,
     limb: f32,
+    halo: f32,
+    haloHeight: f32,
   }; @group(3) @binding(auto) var<uniform> globeAtmosphere: globeAtmosphereUniforms;`,
   vs: /* glsl */ `layout(std140) uniform globeAtmosphereUniforms {
     vec3 sunDirection;
@@ -61,6 +70,8 @@ const globeAtmosphere = {
     vec3 color;
     float night;
     float limb;
+    float halo;
+    float haloHeight;
   } globeAtmosphere;`,
   fs: /* glsl */ `layout(std140) uniform globeAtmosphereUniforms {
     vec3 sunDirection;
@@ -68,6 +79,8 @@ const globeAtmosphere = {
     vec3 color;
     float night;
     float limb;
+    float halo;
+    float haloHeight;
   } globeAtmosphere;`
 } as const satisfies ShaderModule;
 
@@ -90,8 +103,8 @@ function smoothstep(edge0: number, edge1: number, value: number): number {
 }
 
 /**
- * Altitude-dependent strengths of the globe atmosphere for a camera altitude in metres.
- * Both are zero near the ground, where {@link GlobeAtmosphereLayer} skips its draw.
+ * Night and limb strengths for a camera altitude in metres. Both are zero near the ground
+ * with the default settings. The optional halo fades independently.
  */
 export function getGlobeAtmosphereStrength(
   altitude: number,
@@ -114,7 +127,7 @@ export function getGlobeAtmosphereStrength(
 }
 
 /**
- * Sunlit atmosphere limb and night-side shading for Deck GlobeView.
+ * Sunlit atmosphere limb, optional soft halo and night-side shading for Deck GlobeView.
  * Ray-traces a thin shell per pixel from one full-screen triangle, so zooming only changes
  * uniforms. Draw after the globe surface or 3D tiles: it shades whatever is below it,
  * ignores depth and does not write depth or participate in picking.
@@ -126,6 +139,7 @@ export class GlobeAtmosphereLayer extends Layer<GlobeAtmosphereLayerProps> {
     color: {type: 'array', value: [0.4, 0.65, 1], compare: true},
     intensity: 1,
     height: 32000,
+    haloHeight: 0,
     planetRadius: 6371000,
     nightDarkness: 0.85,
     nightFade: {type: 'array', value: [1.5e6, 1.2e7], compare: true},
@@ -160,11 +174,13 @@ export class GlobeAtmosphereLayer extends Layer<GlobeAtmosphereLayerProps> {
     const viewport = this.context.viewport;
     if (!(viewport instanceof GlobeViewport) || viewport.projectionMatrix[15] !== 0) return;
     const view = getGlobeCloudViewUniforms(viewport);
-    const {planetRadius, height, sunDirection, color} = this.props;
+    const {planetRadius, height, haloHeight, intensity, sunDirection, color} = this.props;
     const altitude = (Math.hypot(...view.camera) - 1) * planetRadius!;
     const {night, limb} = getGlobeAtmosphereStrength(altitude, this.props);
-    // Near the ground both effects are off: skip the full-screen pass entirely.
-    if (night <= 0 && limb <= 0) return;
+    // Match the altitude fade of the deck.gl globe example, including on other planets.
+    const halo =
+      haloHeight! > 0 ? Math.max(intensity!, 0) * smoothstep(0, 0.3 * planetRadius!, altitude) : 0;
+    if (night <= 0 && limb <= 0 && halo <= 0) return;
     this.state.model.shaderInputs.setProps({
       skyView: {
         camera: view.camera,
@@ -178,7 +194,9 @@ export class GlobeAtmosphereLayer extends Layer<GlobeAtmosphereLayerProps> {
         shellRadius: 1 + height! / planetRadius!,
         color,
         night,
-        limb
+        limb,
+        halo,
+        haloHeight: haloHeight! / planetRadius!
       }
     });
     // Deck applies its own depth defaults to every model just before draw(); this pass must ignore
@@ -195,24 +213,36 @@ export class GlobeAtmosphereLayer extends Layer<GlobeAtmosphereLayerProps> {
 const SOURCE =
   SKY_VERTEX_SOURCE +
   /* wgsl */ `
-@fragment fn fragmentMain(input: SkyViewVertex) -> @location(0) vec4f {
-  if (picking.isActive > 0.5) { discard; }
-  let direction = normalize(input.direction);
+// The glow peaks where the ray grazes the planet, even if it misses the thin shell.
+fn getHalo(direction: vec3f, projected: f32) -> f32 {
+  if (globeAtmosphere.halo <= 0.0) { return 0.0; }
+  let closestPoint = skyView.camera + direction * max(0.0, -projected);
+  let radius = length(closestPoint);
+  var falloff: f32;
+  if (radius < 1.0) {
+    falloff = 1.0 - sqrt(1.0 - radius * radius);
+  } else {
+    falloff = max(0.0, 1.0 - (radius - 1.0) / globeAtmosphere.haloHeight);
+  }
+  let light = smoothstep(-0.6, 0.6, dot(closestPoint, normalize(globeAtmosphere.sunDirection)));
+  return clamp(pow(falloff, 4.0) * mix(0.15, 1.0, light) * globeAtmosphere.halo, 0.0, 1.0);
+}
+
+fn getShell(direction: vec3f, projected: f32) -> vec4f {
   let camera = skyView.camera;
-  let projected = dot(camera, direction);
   let radius = globeAtmosphere.shellRadius;
   let discriminant = projected * projected - dot(camera, camera) + radius * radius;
-  if (discriminant <= 0.0) { discard; }
+  if (discriminant <= 0.0) { return vec4f(0.0); }
   let root = sqrt(discriminant);
-  if (root - projected <= 0.0) { discard; }
+  if (root - projected <= 0.0) { return vec4f(0.0); }
   var distance = -projected - root;
   var limbScale = globeAtmosphere.limb;
   if (dot(camera, camera) < radius * radius) {
     // Inside the shell every ray starts in the atmosphere: shade only rays that reach the planet.
     let ground = projected * projected - dot(camera, camera) + 1.0;
-    if (ground <= 0.0) { discard; }
+    if (ground <= 0.0) { return vec4f(0.0); }
     distance = -projected - sqrt(ground);
-    if (distance <= 0.0) { discard; }
+    if (distance <= 0.0) { return vec4f(0.0); }
     limbScale = 0.0;
   }
   let normal = normalize(camera + direction * distance);
@@ -220,29 +250,47 @@ const SOURCE =
   let facing = clamp(dot(normal, -direction), 0.0, 1.0);
   let limb = light * pow(1.0 - facing, 3.0) * limbScale;
   let night = clamp((1.0 - light) * globeAtmosphere.night, 0.0, 1.0);
-  return vec4f(globeAtmosphere.color * limb, night) * skyView.opacity;
+  return vec4f(globeAtmosphere.color * limb, night);
+}
+
+@fragment fn fragmentMain(input: SkyViewVertex) -> @location(0) vec4f {
+  if (picking.isActive > 0.5) { discard; }
+  let direction = normalize(input.direction);
+  let projected = dot(skyView.camera, direction);
+  let shell = getShell(direction, projected);
+  let halo = getHalo(direction, projected);
+  if (halo == 0.0 && all(shell == vec4f(0.0))) { discard; }
+  return (vec4f(globeAtmosphere.color * halo, halo) + shell * (1.0 - halo)) * skyView.opacity;
 }`;
 const FRAGMENT_SHADER = /* glsl */ `#version 300 es
 precision highp float;
 in vec3 direction; out vec4 fragColor;
-void main() {
-  if (picking.isActive > 0.5) discard;
-  vec3 rayDirection = normalize(direction);
+float getHalo(vec3 rayDirection, float projected) {
+  if (globeAtmosphere.halo <= 0.0) return 0.0;
+  vec3 closestPoint = skyView.camera + rayDirection * max(0.0, -projected);
+  float radius = length(closestPoint);
+  float falloff = radius < 1.0
+    ? 1.0 - sqrt(1.0 - radius * radius)
+    : max(0.0, 1.0 - (radius - 1.0) / globeAtmosphere.haloHeight);
+  float light = smoothstep(-0.6, 0.6, dot(closestPoint, normalize(globeAtmosphere.sunDirection)));
+  return clamp(pow(falloff, 4.0) * mix(0.15, 1.0, light) * globeAtmosphere.halo, 0.0, 1.0);
+}
+
+vec4 getShell(vec3 rayDirection, float projected) {
   vec3 camera = skyView.camera;
-  float projected = dot(camera, rayDirection);
   float radius = globeAtmosphere.shellRadius;
   float discriminant = projected * projected - dot(camera, camera) + radius * radius;
-  if (discriminant <= 0.0) discard;
+  if (discriminant <= 0.0) return vec4(0.0);
   float root = sqrt(discriminant);
-  if (root - projected <= 0.0) discard;
+  if (root - projected <= 0.0) return vec4(0.0);
   float distance = -projected - root;
   float limbScale = globeAtmosphere.limb;
   if (dot(camera, camera) < radius * radius) {
     // Inside the shell every ray starts in the atmosphere: shade only rays that reach the planet.
     float ground = projected * projected - dot(camera, camera) + 1.0;
-    if (ground <= 0.0) discard;
+    if (ground <= 0.0) return vec4(0.0);
     distance = -projected - sqrt(ground);
-    if (distance <= 0.0) discard;
+    if (distance <= 0.0) return vec4(0.0);
     limbScale = 0.0;
   }
   vec3 normal = normalize(camera + rayDirection * distance);
@@ -250,5 +298,15 @@ void main() {
   float facing = clamp(dot(normal, -rayDirection), 0.0, 1.0);
   float limb = light * pow(1.0 - facing, 3.0) * limbScale;
   float night = clamp((1.0 - light) * globeAtmosphere.night, 0.0, 1.0);
-  fragColor = vec4(globeAtmosphere.color * limb, night) * skyView.opacity;
+  return vec4(globeAtmosphere.color * limb, night);
+}
+
+void main() {
+  if (picking.isActive > 0.5) discard;
+  vec3 rayDirection = normalize(direction);
+  float projected = dot(skyView.camera, rayDirection);
+  vec4 shell = getShell(rayDirection, projected);
+  float halo = getHalo(rayDirection, projected);
+  if (halo == 0.0 && shell == vec4(0.0)) discard;
+  fragColor = (vec4(globeAtmosphere.color * halo, halo) + shell * (1.0 - halo)) * skyView.opacity;
 }`;
