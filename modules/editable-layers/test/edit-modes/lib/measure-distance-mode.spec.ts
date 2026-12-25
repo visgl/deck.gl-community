@@ -126,6 +126,25 @@ describe('double click', () => {
     expect(mode.getTooltips(props)).toEqual([{position: [10, 11], text: '0.00 kilometers'}]);
     expect(props.onEdit).toHaveBeenCalledTimes(3);
   });
+
+  it('can start the next measurement on the previous endpoint', () => {
+    props.coordinateSystem = cartesianCoordinateSystem;
+    props.lastPointerMoveEvent = null;
+    mode.handleClick(createClickEvent([0, 0]), props);
+    mode.handleClick(createClickEvent([3, 4]), props);
+    mode.handleDoubleClick(createClickEvent([3, 4]), props);
+
+    const endpoint = mode.getGuides(props).features[2];
+    mode.handleClick(
+      createClickEvent([3, 4], [{index: -1, isGuide: true, object: endpoint}]),
+      props
+    );
+    expect(mode.getClickSequence()).toEqual([[3, 4]]);
+    expect(mode.getTooltips(props)).toEqual([]);
+    mode.handleClick(createClickEvent([3, 6]), props);
+    expect(mode.getTooltips(props)).toEqual([{position: [3, 6], text: '2.00 units'}]);
+    expect(props.modeConfig.measurementCallback.mock.calls).toEqual([[5], [2]]);
+  });
 });
 
 describe('measurement units', () => {
@@ -304,6 +323,52 @@ describe('measurement units', () => {
     ]);
     expect(measurementCallback).toHaveBeenCalledTimes(3);
     expect(measurementCallback).toHaveBeenLastCalledWith(expect.closeTo(111195.0802335329, 8));
+  });
+
+  it('rebuilds earlier segments when the next click uses a different coordinate system', () => {
+    const mode = new MeasureDistanceMode();
+    const measurementCallback = vi.fn();
+    const props = createMeasurementProps({
+      modeConfig: {turfOptions: {units: 'meters'}, measurementCallback},
+      lastPointerMoveEvent: null
+    });
+    mode.handleClick(createClickEvent([0, 0]), props);
+    mode.handleClick(createClickEvent([1, 0]), props);
+    expect(mode.getTooltips(props)[0].text).toBe('111195.08 meters');
+
+    const nativeProps = {...props, coordinateSystem: cartesianCoordinateSystem};
+    mode.handleClick(createClickEvent([2, 0]), nativeProps);
+    expect(mode.getTooltips(nativeProps).map(tooltip => tooltip.text)).toEqual([
+      '1.00 units',
+      '2.00 units'
+    ]);
+    expect(measurementCallback.mock.calls).toEqual([[expect.closeTo(111195.0802335329, 8)], [1]]);
+  });
+
+  it('refreshes formatted totals on adapter changes before a pointer preview', () => {
+    const mode = new MeasureDistanceMode();
+    const measurementCallback = vi.fn();
+    const formatTooltip = vi.fn((distance: number) => distance.toFixed(2));
+    const props = createMeasurementProps({
+      modeConfig: {turfOptions: {units: 'meters'}, measurementCallback, formatTooltip},
+      lastPointerMoveEvent: null
+    });
+    mode.handleClick(createClickEvent([0, 0]), props);
+    mode.handleClick(createClickEvent([1, 0]), props);
+    formatTooltip.mockClear();
+    measurementCallback.mockClear();
+
+    const tooltips = mode.getTooltips({
+      ...props,
+      coordinateSystem: cartesianCoordinateSystem,
+      lastPointerMoveEvent: createPointerMoveEvent([3, 0])
+    });
+    expect(tooltips.map(tooltip => tooltip.text)).toEqual(['1.00', '3.00']);
+    expect(formatTooltip.mock.calls).toEqual([[1], [3]]);
+    expect(measurementCallback).toHaveBeenCalledExactlyOnceWith(2);
+
+    expect(mode.getTooltips(props)[0].text).toBe('111195.08');
+    expect(measurementCallback).toHaveBeenCalledTimes(1);
   });
 
   const legacyCustomCoordinateSystem: EditModeCoordinateSystem = {

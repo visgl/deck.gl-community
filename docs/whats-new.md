@@ -14,9 +14,10 @@ This page lists module additions and major changes in each release. For detailed
   draws a sunlit blue limb and a night side over a `GlobeView` globe or 3D tiles. `SkyLayer`
   now draws it on globes by default; pass `atmosphere: false` to keep the previous look.
   The night side is strong from space and fades out as the camera descends.
-- **editable-layers:** `MeasureDistanceMode` again honors `turfOptions.units` for geographic
-  distances ([#1015](https://github.com/visgl/deck.gl-community/issues/1015)). See the
-  [upgrade note](./upgrade-guide.md#distance-measurement-units).
+- **editable-layers:** Double-click to finish a path in `MeasureDistanceMode`
+  ([#1014](https://github.com/visgl/deck.gl-community/issues/1014)). Geographic labels and
+  callbacks now use `turfOptions.units` ([#1015](https://github.com/visgl/deck.gl-community/issues/1015)).
+  See the [upgrade note](./upgrade-guide.md#distance-measurement-units).
 
 ## v10.0.0-alpha.4
 

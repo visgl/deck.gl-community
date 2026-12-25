@@ -31,6 +31,7 @@ export class MeasureDistanceMode extends GeoJsonEditMode implements SnappableEdi
   _currentTooltips: Tooltip[] = [];
   _currentDistance = 0;
   _currentUnits?: string;
+  _currentCoordinateSystem?: EditModeCoordinateSystem;
 
   _calculateDistanceForTooltip = ({positionA, positionB, modeConfig, coordinateSystem}) => {
     const {turfOptions, measurementCallback} = modeConfig || {};
@@ -71,10 +72,10 @@ export class MeasureDistanceMode extends GeoJsonEditMode implements SnappableEdi
     const {modeConfig} = props;
     const {turfOptions, centerTooltipsOnLine = false} = modeConfig || {};
     const units = turfOptions?.units;
-    if (units === this._currentUnits) return;
+    const coordSys = getEditModeCoordinateSystem(props.coordinateSystem);
+    if (units === this._currentUnits && coordSys === this._currentCoordinateSystem) return;
 
     const positions = this.getClickSequence();
-    const coordSys = getEditModeCoordinateSystem(props.coordinateSystem);
     let distance = 0;
     const tooltips: Tooltip[] = positions.slice(1).map((position, index) => {
       const previousPosition = positions[index];
@@ -88,6 +89,7 @@ export class MeasureDistanceMode extends GeoJsonEditMode implements SnappableEdi
     this._currentDistance = distance;
     this._currentTooltips = tooltips;
     this._currentUnits = units;
+    this._currentCoordinateSystem = coordSys;
   }
 
   handleClick(event: ClickEvent, props: ModeProps<SimpleFeatureCollection>) {
@@ -95,7 +97,10 @@ export class MeasureDistanceMode extends GeoJsonEditMode implements SnappableEdi
     const {centerTooltipsOnLine = false} = modeConfig || {};
     const coordSys = getEditModeCoordinateSystem(props.coordinateSystem);
 
-    // restart measuring session
+    // Handles on the finished path must not swallow the first click of the next path.
+    const clickedEditHandle = this._isMeasuringSessionFinished
+      ? null
+      : getPickedEditHandle(event.picks);
     if (this._isMeasuringSessionFinished) {
       this._isMeasuringSessionFinished = false;
       this.resetClickSequence();
@@ -104,9 +109,6 @@ export class MeasureDistanceMode extends GeoJsonEditMode implements SnappableEdi
     }
 
     this._updateCachedMeasurements(props);
-
-    const {picks} = event;
-    const clickedEditHandle = getPickedEditHandle(picks);
 
     let positionAdded = false;
     if (!clickedEditHandle) {

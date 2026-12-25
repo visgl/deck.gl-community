@@ -6,12 +6,16 @@ A number of modes provide various measurement capabilities
 
 ## MeasureDistanceMode
 
-Measure a path by clicking points. Configure it with `modeConfig`:
+Click to add points. Double-click to finish a path with at least two points, or click the
+last point again. The next click starts a new path.
 
-- `turfOptions.units`: [units](https://turfjs.org/docs/api/types/Units) (default `'kilometers'`).
-- `formatTooltip`: formats cumulative distance (default: two decimals and units).
-- `measurementCallback`: receives segment distances, including pointer previews.
-- `centerTooltipsOnLine`: places tooltips at segment midpoints (default `false`).
+Use `modeConfig` to control distance output.
+
+- `turfOptions.units` selects the [geographic units](https://turfjs.org/docs/api/types/Units)
+  for labels, formatters and callbacks. The default is `'kilometers'`.
+- `formatTooltip` formats the cumulative distance. The default shows two decimals and the unit.
+- `measurementCallback` receives individual segment distances, including pointer previews.
+- `centerTooltipsOnLine` places tooltips at segment midpoints. The default is `false`.
 
 ```ts
 modeConfig: {
@@ -24,7 +28,10 @@ modeConfig: {
 ### Coordinate units
 
 Cartesian distances retain native units, labeled `units` by default. Custom adapters receive
-`turfOptions` in `distance(a, b, options)`; use `formatTooltip` for custom unit labels.
+`turfOptions` in `distance(a, b, options)`. Use `formatTooltip` for custom unit labels.
+
+Changing units or coordinate systems recalculates the path totals and labels without
+repeating callbacks for earlier segments.
 
 [Source code](https://github.com/visgl/deck.gl-community/blob/master/modules/editable-layers/src/edit-modes/measure-distance-mode.ts)
 
