@@ -164,7 +164,7 @@ export function mountEditableLayers3DTilesExample(container: HTMLElement): () =>
 
   const deck = new Deck({
     parent: host,
-    // Editable layers pick synchronously, which deck.gl supports only on WebGL.
+    // TerrainController needs synchronous camera-target picks in deck.gl 10 RC2.
     deviceProps: {type: 'webgl'},
     views: new MapView(),
     initialViewState: INITIAL_VIEW_STATE,

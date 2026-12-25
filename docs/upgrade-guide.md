@@ -33,10 +33,12 @@ that affect `@deck.gl-community` code:
   Tree shadows no longer use their own soft-edged filter or blend between map sizes. A
   transparent layer no longer catches shadows, because deck.gl 10 keeps the receiver's alpha
   ([visgl/deck.gl#11826](https://github.com/visgl/deck.gl/issues/11826)).
-- deck.gl now creates a WebGPU device when the browser supports one. Editable layers pick
-  synchronously, which needs WebGL, so pass `deviceProps: {type: 'webgl'}` to a `Deck` or
-  `DeckGL` that draws them. On WebGPU, `DeckPanel` canvases are opaque in this release, so
-  pass the same option where the page should show through a panel. The Leaflet
+- deck.gl now creates a WebGPU device when the browser supports one. On WebGPU, wait for
+  `onEdit` after pointer input. For region selection, synchronous callbacks or multiple overlapping
+  data hits at one pixel, set `deviceProps: {type: 'webgl'}` on `Deck` or `DeckGL`. See
+  [pickingDepth](./modules/editable-layers/api-reference/layers/editable-geojson-layer.md#pickingdepth-number-optional).
+- On WebGPU, `DeckPanel` canvases are opaque in this release. Pass
+  `deviceProps: {type: 'webgl'}` where the page should show through a panel. The Leaflet
   `DeckOverlay` defaults to WebGL for its synchronous pick methods; pass `deviceProps` to
   choose another device.
 - deck.gl removes `@deck.gl/react/legacy`. `DeckGL` from `@deck.gl/react` is now a React
