@@ -61,7 +61,7 @@ test('SkyLayer selects a globe atmosphere lit by the real sun, drawn last', () =
   const children = layer.renderLayers().filter(Boolean);
   const atmosphere = children.at(-1)!;
   expect(atmosphere).toBeInstanceOf(GlobeAtmosphereLayer);
-  expect((atmosphere as GlobeAtmosphereLayer).props.haloHeight).toBe(0);
+  expect((atmosphere as GlobeAtmosphereLayer).props.haloHeight).toBe(100_000);
   expect(children.some(child => child instanceof AtmosphereLayer)).toBe(false);
 
   const observer = createSkyObserver({longitude: 20, latitude: 20});
@@ -88,11 +88,12 @@ test('SkyLayer atmosphere options reach the globe layer and can be turned off', 
   expect(globe.props.haloHeight).toBe(1.6e6);
   expect(globe.props.height, 'the halo does not move the shell').toBe(32000);
 
-  const lit = new SkyLayer({id: 'sky', atmosphere: {sunDirection: [1, 0, 0]}});
+  const lit = new SkyLayer({id: 'sky', atmosphere: {sunDirection: [1, 0, 0], haloHeight: 0}});
   lit.context = {viewport} as any;
   const litGlobe = lit
     .renderLayers()
     .find((child): child is GlobeAtmosphereLayer => child instanceof GlobeAtmosphereLayer)!;
+  expect(litGlobe.props.haloHeight, 'the halo can be disabled independently').toBe(0);
   expect(litGlobe.props.sunDirection, 'an explicit sun overrides the computed one').toEqual([
     1, 0, 0
   ]);

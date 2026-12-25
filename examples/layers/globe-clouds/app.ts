@@ -36,7 +36,7 @@ export function createGlobeCloudScene(
     moon: true,
     stars: true,
     atmosphere: true,
-    halo: false
+    halo: true
   };
   const diagnostics = {frames: 0, time: 0, backend: '', error: '', finalized: false};
   const ready = Promise.withResolvers<void>();
@@ -157,7 +157,7 @@ export function createGlobeCloudScene(
           timestamp,
           observer,
           time: diagnostics.time,
-          atmosphere: settings.atmosphere && {haloHeight: settings.halo ? 1.6e6 : 0},
+          atmosphere: settings.atmosphere && (settings.halo ? true : {haloHeight: 0}),
           sun: settings.sun && {radiusPixels: 14, radiance: 8, color: [255, 220, 18, 255]},
           moon: settings.moon && {radiusPixels: 18},
           stars: settings.stars && {brightness: 2},

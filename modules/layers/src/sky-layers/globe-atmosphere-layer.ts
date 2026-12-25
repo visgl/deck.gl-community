@@ -21,8 +21,9 @@ export type GlobeAtmosphereLayerProps = LayerProps & {
   /** Displayed shell height above the planet. Default `32000` (about 1.005 planet radii). */
   height?: number;
   /**
-   * Height of a soft glow above the surface, independent of the shell. Default `0` (off).
-   * The halo fades as the camera descends from 0.3 planet radii above the surface to the ground.
+   * Outer height of the halo above the surface. Defaults to `100000` metres, matching the
+   * Earth atmosphere in luma.gl. Use `0` for the thin limb alone. The halo fades as the camera
+   * descends from 0.3 to 0.02 planet radii above the surface.
    */
   haloHeight?: number;
   /** Planet radius. Default `6371000`. */
@@ -104,7 +105,7 @@ function smoothstep(edge0: number, edge1: number, value: number): number {
 
 /**
  * Night and limb strengths for a camera altitude in metres. Both are zero near the ground
- * with the default settings. The optional halo fades independently.
+ * with the default settings. The halo fades independently.
  */
 export function getGlobeAtmosphereStrength(
   altitude: number,
@@ -127,7 +128,7 @@ export function getGlobeAtmosphereStrength(
 }
 
 /**
- * Sunlit atmosphere limb, optional soft halo and night-side shading for Deck GlobeView.
+ * Sunlit atmosphere limb, soft halo and night-side shading for Deck GlobeView.
  * Ray-traces a thin shell per pixel from one full-screen triangle, so zooming only changes
  * uniforms. Draw after the globe surface or 3D tiles: it shades whatever is below it,
  * ignores depth and does not write depth or participate in picking.
@@ -139,7 +140,7 @@ export class GlobeAtmosphereLayer extends Layer<GlobeAtmosphereLayerProps> {
     color: {type: 'array', value: [0.4, 0.65, 1], compare: true},
     intensity: 1,
     height: 32000,
-    haloHeight: 0,
+    haloHeight: 100_000,
     planetRadius: 6371000,
     nightDarkness: 0.85,
     nightFade: {type: 'array', value: [1.5e6, 1.2e7], compare: true},
@@ -175,11 +176,11 @@ export class GlobeAtmosphereLayer extends Layer<GlobeAtmosphereLayerProps> {
     if (!(viewport instanceof GlobeViewport) || viewport.projectionMatrix[15] !== 0) return;
     const view = getGlobeCloudViewUniforms(viewport);
     const {planetRadius, height, haloHeight, intensity, sunDirection, color} = this.props;
-    const altitude = (Math.hypot(...view.camera) - 1) * planetRadius!;
-    const {night, limb} = getGlobeAtmosphereStrength(altitude, this.props);
-    // Match the altitude fade of the deck.gl globe example, including on other planets.
+    const altitudeInRadii = Math.hypot(...view.camera) - 1;
+    const {night, limb} = getGlobeAtmosphereStrength(altitudeInRadii * planetRadius!, this.props);
+    // On Earth the halo finishes fading just before the limb, preserving the near-ground draw skip.
     const halo =
-      haloHeight! > 0 ? Math.max(intensity!, 0) * smoothstep(0, 0.3 * planetRadius!, altitude) : 0;
+      haloHeight! > 0 ? Math.max(intensity!, 0) * smoothstep(0.02, 0.3, altitudeInRadii) : 0;
     if (night <= 0 && limb <= 0 && halo <= 0) return;
     this.state.model.shaderInputs.setProps({
       skyView: {
@@ -244,6 +245,9 @@ fn getShell(direction: vec3f, projected: f32) -> vec4f {
     distance = -projected - sqrt(ground);
     if (distance <= 0.0) { return vec4f(0.0); }
     limbScale = 0.0;
+  } else if (globeAtmosphere.haloHeight > 0.0 && radius > 1.0) {
+    // Fade the limb into the halo between the planet and shell tangents to avoid a hard ring.
+    limbScale *= smoothstep(0.0, radius * radius - 1.0, discriminant);
   }
   let normal = normalize(camera + direction * distance);
   let light = smoothstep(-0.15, 0.25, dot(normal, normalize(globeAtmosphere.sunDirection)));
@@ -292,6 +296,8 @@ vec4 getShell(vec3 rayDirection, float projected) {
     distance = -projected - sqrt(ground);
     if (distance <= 0.0) return vec4(0.0);
     limbScale = 0.0;
+  } else if (globeAtmosphere.haloHeight > 0.0 && radius > 1.0) {
+    limbScale *= smoothstep(0.0, radius * radius - 1.0, discriminant);
   }
   vec3 normal = normalize(camera + rayDirection * distance);
   float light = smoothstep(-0.15, 0.25, dot(normal, normalize(globeAtmosphere.sunDirection)));

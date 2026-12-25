@@ -8,7 +8,7 @@ import {webgpuAdapter} from '@luma.gl/core/webgpu';
 import {webgl2Adapter} from '@luma.gl/core/webgl';
 import {Model} from '@luma.gl/engine';
 import {getTestDevice} from '@luma.gl/core/test-utils';
-import {expect, test} from 'vitest';
+import {expect, test, vi} from 'vitest';
 import {requireWebGPUAdapter} from '../common-layers/webgpu-test-utils';
 import {GlobeAtmosphereLayer} from '../../src/sky-layers/index';
 
@@ -176,6 +176,7 @@ test.for(['webgpu', 'webgl'] as const)(
         .layerManager!.getLayers()
         .find((layer): layer is GlobeAtmosphereLayer => layer instanceof GlobeAtmosphereLayer)!;
       const model = atmosphere.state.model;
+      const draw = vi.spyOn(model, 'draw');
       let created = 0;
       const methods = ['createShader', 'createRenderPipeline', 'createBuffer', 'createTexture'];
       const factory = device as unknown as Record<string, (...args: unknown[]) => unknown>;
@@ -190,10 +191,16 @@ test.for(['webgpu', 'webgl'] as const)(
       });
       let ground: number[][] = [];
       try {
-        for (const zoom of [1, 2, 3, 4, 5, 6, 8, 10, 12]) {
+        for (const zoom of [1, 2, 3, 4, 5, 6, 7, 8, 10, 12]) {
+          draw.mockClear();
           ground = await readFrame({viewState: {...viewState, zoom}});
+          // At zoom 7 this camera is about 117 km above Earth.
+          if (zoom >= 7) {
+            expect(draw, 'skip the near-ground pass').not.toHaveBeenCalled();
+          }
         }
       } finally {
+        draw.mockRestore();
         methods.forEach((name, index) => (factory[name] = originals[index]));
       }
       expect(created, 'zooming creates no shaders, pipelines, buffers or textures').toBe(0);
@@ -213,7 +220,9 @@ test.for(['webgpu', 'webgl'] as const)(
   async (backend, context) => {
     await requireBackend(backend, context.skip);
     // No tiles: the black background shows the limb light alone. Sun over 90°E.
-    const layers = [new GlobeAtmosphereLayer({id: 'atmosphere', sunDirection: [1, 0, 0]})];
+    const layers = [
+      new GlobeAtmosphereLayer({id: 'atmosphere', sunDirection: [1, 0, 0], haloHeight: 0})
+    ];
     await withGlobeScene(backend, layers, {longitude: 0, latitude: 0, zoom: 0}, async scene => {
       const frame = await scene.readFrame();
       const columns = Array.from({length: SIZE}, (_, column) => column);
@@ -233,10 +242,41 @@ test.for(['webgpu', 'webgl'] as const)(
 );
 
 test.for(['webgpu', 'webgl'] as const)(
-  'GlobeAtmosphereLayer on %s adds a soft halo beyond the shell only when enabled',
+  'GlobeAtmosphereLayer on %s defaults to a thin Earth halo with a soft edge',
   async (backend, context) => {
     await requireBackend(backend, context.skip);
+    const viewState = {longitude: 0, latitude: 0, zoom: 0};
     const atmosphere = new GlobeAtmosphereLayer({id: 'atmosphere', sunDirection: [1, 0, 0]});
+    await withGlobeScene(backend, [atmosphere], viewState, async ({readFrame}) => {
+      const frame = await readFrame();
+      // At this zoom the middle row samples the sunlit rim, then rays 55 and 152 km above Earth.
+      expect(channel(frame, 123, 2), 'sunlit rim').toBeGreaterThan(150);
+      expect(channel(frame, 124, 2), 'light beyond the 32 km shell').toBeGreaterThan(2);
+      expect(channel(frame, 125, 2), 'space beyond the 100 km halo').toBe(0);
+      const night = channel(frame, SIZE - 1 - 123, 2);
+      expect(night, 'the halo stays faint on the night side').toBeGreaterThan(0);
+      expect(night).toBeLessThan(40);
+
+      // At column 123 these rays graze the shell at about 4, 17 and 31 km.
+      // A sharp limb would brighten again at the outer edge instead of fading into the halo.
+      const blue = (row: number) => frame[row][123 * 4 + 2];
+      expect(blue(71)).toBeGreaterThan(blue(72));
+      expect(blue(72)).toBeGreaterThan(blue(73));
+      expect(blue(73)).toBeLessThan(100);
+    });
+  },
+  30_000
+);
+
+test.for(['webgpu', 'webgl'] as const)(
+  'GlobeAtmosphereLayer on %s can extend the halo beyond the Earth default',
+  async (backend, context) => {
+    await requireBackend(backend, context.skip);
+    const atmosphere = new GlobeAtmosphereLayer({
+      id: 'atmosphere',
+      sunDirection: [1, 0, 0],
+      haloHeight: 0
+    });
     const viewState = {longitude: 0, latitude: 0, zoom: -1};
     await withGlobeScene(backend, [atmosphere], viewState, async ({readFrame}) => {
       // At this zoom the default shell extends about 34 pixels from the center.
