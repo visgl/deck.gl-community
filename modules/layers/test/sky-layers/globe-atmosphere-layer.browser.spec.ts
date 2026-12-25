@@ -9,9 +9,18 @@ import {webgl2Adapter} from '@luma.gl/core/webgl';
 import {Model} from '@luma.gl/engine';
 import {getTestDevice} from '@luma.gl/core/test-utils';
 import {expect, test} from 'vitest';
+import {requireWebGPUAdapter} from '../common-layers/webgpu-test-utils';
 import {GlobeAtmosphereLayer} from '../../src/sky-layers/index';
 
 const SIZE = 128;
+
+async function requireBackend(backend: 'webgpu' | 'webgl', skip: (message: string) => void) {
+  if (backend === 'webgpu') {
+    await requireWebGPUAdapter(skip);
+  } else if (!(await getTestDevice(backend))) {
+    skip('WebGL2 unavailable');
+  }
+}
 
 /** Opaque white stand-in for globe tiles, written at mid depth over the whole screen. */
 class TilesLayer extends Layer {
@@ -150,7 +159,7 @@ const channel = (rows: number[][], column: number, offset = 0) =>
 test.for(['webgpu', 'webgl'] as const)(
   'GlobeAtmosphereLayer on %s shades the night side over tiles and zooms without rebuilds',
   async (backend, context) => {
-    if (!(await getTestDevice(backend))) return context.skip(`${backend} unavailable`);
+    await requireBackend(backend, context.skip);
     const viewState = {longitude: 0, latitude: 0, zoom: 0};
     // Sun over 90°E: the right half of a globe centered on 0°E is in daylight.
     const layers = [
@@ -202,7 +211,7 @@ test.for(['webgpu', 'webgl'] as const)(
 test.for(['webgpu', 'webgl'] as const)(
   'GlobeAtmosphereLayer on %s glows blue on the sunlit limb only',
   async (backend, context) => {
-    if (!(await getTestDevice(backend))) return context.skip(`${backend} unavailable`);
+    await requireBackend(backend, context.skip);
     // No tiles: the black background shows the limb light alone. Sun over 90°E.
     const layers = [new GlobeAtmosphereLayer({id: 'atmosphere', sunDirection: [1, 0, 0]})];
     await withGlobeScene(backend, layers, {longitude: 0, latitude: 0, zoom: 0}, async scene => {
@@ -226,7 +235,7 @@ test.for(['webgpu', 'webgl'] as const)(
 test.for(['webgpu', 'webgl'] as const)(
   'GlobeAtmosphereLayer on %s adds a soft halo beyond the shell only when enabled',
   async (backend, context) => {
-    if (!(await getTestDevice(backend))) return context.skip(`${backend} unavailable`);
+    await requireBackend(backend, context.skip);
     const atmosphere = new GlobeAtmosphereLayer({id: 'atmosphere', sunDirection: [1, 0, 0]});
     const viewState = {longitude: 0, latitude: 0, zoom: -1};
     await withGlobeScene(backend, [atmosphere], viewState, async ({readFrame}) => {
@@ -274,7 +283,7 @@ test.for(['webgpu', 'webgl'] as const)(
 test.for(['webgpu', 'webgl'] as const)(
   'GlobeAtmosphereLayer on %s fades the halo as the camera approaches the surface',
   async (backend, context) => {
-    if (!(await getTestDevice(backend))) return context.skip(`${backend} unavailable`);
+    await requireBackend(backend, context.skip);
     // Keep the sunlit horizon in view even near the ground. Only the halo contributes light.
     const viewState = {longitude: 0, latitude: 0, pitch: 80, zoom: 2};
     const halo = new GlobeAtmosphereLayer({
@@ -302,7 +311,7 @@ test.for(['webgpu', 'webgl'] as const)(
 test.for(['webgpu', 'webgl'] as const)(
   'GlobeAtmosphereLayer on %s shades only the planet when the camera is inside the shell',
   async (backend, context) => {
-    if (!(await getTestDevice(backend))) return context.skip(`${backend} unavailable`);
+    await requireBackend(backend, context.skip);
     // A shell far larger than the camera distance puts the camera inside it. The sun is behind
     // the planet, so the visible side is night, and nightFade [0, 0] keeps the night at any height.
     const layers = [
