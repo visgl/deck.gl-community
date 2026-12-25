@@ -773,10 +773,13 @@ test('WebGPU readbacks follow same-id replacements and drop hits on replaced dat
   expect(staleClick).not.toHaveBeenCalled();
 });
 
-test('WebGPU cancels a pending drag if the pressed feature is replaced before the pick resolves', async () => {
+test.each([
+  true,
+  false
+])('WebGPU cancels a pending drag after external data replacement (hit: %s)', async hit => {
   const pick = setupWebGPUInput();
   const blocked = deferredPick();
-  pick.mockReturnValueOnce(blocked.promise);
+  pick.mockReturnValueOnce(blocked.promise).mockResolvedValue(hit ? MOCK_EVENT_PICK : null);
   const replacement = layer.clone({data: [{id: 2}]});
   replacement.state = layer.state;
   replacement.context = layer.context;
@@ -787,7 +790,7 @@ test('WebGPU cancels a pending drag if the pressed feature is replaced before th
   vi.spyOn(layer, 'getCurrentLayer').mockReturnValue(replacement);
   replacement._onpanmove(makeMockGestureEvent('panmove'));
   replacement._onpanend(makeMockGestureEvent('panend'));
-  blocked.resolve(MOCK_EVENT_PICK);
+  blocked.resolve(hit ? MOCK_EVENT_PICK : null);
   await new Promise(resolve => setTimeout(resolve, 0));
   expect(start).not.toHaveBeenCalled();
   expect(move).not.toHaveBeenCalled();
@@ -845,7 +848,7 @@ test('WebGPU delivers queued clicks only for features unchanged at the same inde
   );
 });
 
-test('WebGPU replays a guide click only with a stable data hit and no shifted owner', async () => {
+test('WebGPU replays guide-only clicks with a stable owner and rejects shifted rows', async () => {
   const pick = setupWebGPUInput();
   const blocked = deferredPick();
   pick.mockReturnValueOnce(blocked.promise);
@@ -869,10 +872,12 @@ test('WebGPU replays a guide click only with a stable data hit and no shifted ow
   });
   const stable = {index: 0, object: first};
   const validHits = [guide(0), stable];
+  const guideOnly = [guide(0)];
   Object.assign(replacement, {
     getPicksAsync: vi
       .fn()
       .mockResolvedValueOnce(validHits)
+      .mockResolvedValueOnce(guideOnly)
       .mockResolvedValueOnce([guide(-1)])
       .mockResolvedValueOnce([guide(0), {index: 1, object: shifted}])
       .mockResolvedValueOnce([guide(1), stable])
@@ -882,11 +887,10 @@ test('WebGPU replays a guide click only with a stable data hit and no shifted ow
   original.onLayerClick = () => {
     vi.spyOn(original, 'getCurrentLayer').mockReturnValue(replacement);
   };
-  // The first click removes the middle feature while four more clicks wait for picking.
-  for (let i = 0; i < 5; i++) original._onclick({...makeMockGestureEvent('click'), type: 'click'});
+  // The first click removes the middle feature while five more clicks wait for picking.
+  for (let i = 0; i < 6; i++) original._onclick({...makeMockGestureEvent('click'), type: 'click'});
   original._onkeyup({srcEvent: {key: 'Enter'}} as any);
   blocked.resolve({...MOCK_EVENT_PICK, index: 1, object: removed});
   await vi.waitFor(() => expect(key).toHaveBeenCalledOnce());
-  expect(click).toHaveBeenCalledOnce();
-  expect(click).toHaveBeenCalledWith(expect.objectContaining({picks: validHits}));
+  expect(click.mock.calls.map(([event]) => event.picks)).toEqual([validHits, guideOnly]);
 });
