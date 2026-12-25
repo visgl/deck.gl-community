@@ -40,8 +40,7 @@ class App extends React.Component {
       },
     });
 
-    // Editing picks synchronously, which deck.gl supports only on WebGL.
-    return <DeckGL {...this.props.viewport} deviceProps={{type: 'webgl'}} layers={[layer]} />;
+    return <DeckGL {...this.props.viewport} layers={[layer]} />;
   }
 }
 ```
@@ -427,13 +426,26 @@ Number of pixels around the mouse cursor used for picking. This value determines
 
 - Default: `5`
 
-Number of layers of overlapping features that will be picked. Useful in cases where features overlap.
+On WebGL this limits the number of overlapping objects returned at the pointer.
+
+WebGPU delivers pointer edits after asynchronous picking. With `pickingDepth: 1` the mode
+receives the closest visible hit. At higher values, the layer queries point guides and data
+separately, with at most one hit from each and the guide first. This lets you drag a vertex
+over a filled polygon. If a custom mode needs several overlapping data features at one pixel,
+use `deviceProps: {type: 'webgl'}` on the deck.
+
+A map needs to decide whether to pan before WebGPU can return the pick. On a first touch,
+the layer estimates the hit from projected handles and selected geometry. At high pitch or
+with custom rendering, this estimate can differ from the visible boundary. The edit itself
+uses the GPU result.
 
 ### 3D Terrain Support
 
 `EditableGeoJsonLayer` automatically detects when other layers in the deck have `pickable: '3d'` set (e.g. Google 3D Tiles) and uses deck.gl's 3D picking to obtain accurate map coordinates on the terrain surface. No additional configuration is needed on the editable layer itself.
 
-When a 3D pick is performed, only the longitude and latitude are used — the Z (elevation) coordinate is discarded so that extensions like `TerrainExtension` can drape the edited geometry onto the terrain without double-offsetting. If the 3D pick misses (e.g. the user clicks on empty sky), the layer falls back to the standard 2D `viewport.unproject`.
+When a 3D pick is performed, only the longitude and latitude are used — the Z (elevation) coordinate is discarded so that extensions like `TerrainExtension` can drape the edited geometry onto the terrain without double-offsetting. If the 3D pick misses (for example, over empty sky), the layer ignores that input. When there are no 3D targets, the layer unprojects onto the camera target plane.
+
+The 3D Tiles example uses WebGL because deck.gl 10 RC2's `TerrainController` needs synchronous camera-target picks.
 
 Requires deck.gl 9.3+.
 

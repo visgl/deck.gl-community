@@ -19,6 +19,7 @@ import {
   ScreenCoordinates
 } from '../edit-modes/types';
 import {Position} from '../utils/geojson-types';
+import {PointerEventQueue} from './pointer-event-queue';
 import {unprojectOnTargetPlane} from '../utils/camera-target';
 
 const NATIVE_EVENT_HANDLERS: Record<string, keyof EditableLayer> = {
@@ -42,6 +43,30 @@ export const EVENT_TYPES = [
   'keyup',
   'dblclick'
 ];
+
+/** Rows whose identity can be checked when a prior queued edit replaced the data. */
+function getEditableRows(data: unknown): unknown[] | undefined {
+  if (Array.isArray(data)) return data;
+  if (data && typeof data === 'object' && 'features' in data && Array.isArray(data.features)) {
+    return data.features;
+  }
+  return undefined;
+}
+
+/** A queued delete can shift another feature into the clicked row before picking starts. */
+function hasSameClickTargets(
+  picks: BasePointerEvent['picks'],
+  inputData: unknown,
+  pickData: unknown
+) {
+  if (inputData === pickData) return true;
+  const before = getEditableRows(inputData);
+  const after = getEditableRows(pickData);
+  return picks.every(
+    ({isGuide, index, object}) =>
+      !isGuide && object && before?.[index] === object && after?.[index] === object
+  );
+}
 
 type TouchActionLease = {
   owners: Set<object>;
@@ -95,6 +120,7 @@ function releaseTouchAction(target: HTMLElement, owner: object, touchActionBefor
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 export type EditableLayerProps<_DataType = any> = CompositeLayerProps & {
   pickingRadius?: number;
+  /** Maximum point hits on WebGL. WebGPU supports one hit per queried sublayer group. */
   pickingDepth?: number;
   onCancelPan?: () => void;
   /**
@@ -150,13 +176,13 @@ export abstract class EditableLayer<
 
   initializeState() {
     const canvas = this.context.deck.getCanvas?.();
-    // @ts-expect-error accessing protected props
-    const deckEventManager = this.context.deck.eventManager;
+    const deckEventManager = this.context.deck.getEventManager();
     // React <DeckGL> renders children such as a base map above the canvas, so Deck listens
     // on a wrapper containing both. Native input must use that element to receive their clicks.
     const deckEventRoot: HTMLElement | undefined = deckEventManager?.getElement?.() || canvas;
     this.setState({
       _editableLayerState: {
+        inputQueue: new PointerEventQueue(),
         // Picked objects at the time the pointer went down
         pointerDownPicks: null,
         // Screen coordinates where the pointer went down
@@ -187,6 +213,9 @@ export abstract class EditableLayer<
     super.updateState(params);
     const {eventTarget, deckEventRoot} = this.state._editableLayerState;
     const nextTarget = this.props.eventTarget || deckEventRoot;
+    if (params.oldProps.visible && !params.props.visible) {
+      this._cancelPendingInput();
+    }
     if (nextTarget !== eventTarget) {
       this._removeEventHandlers();
       if (this.state._editableLayerState.pointerDownMapCoords) {
@@ -209,8 +238,7 @@ export abstract class EditableLayer<
   }
 
   _addEventHandlers() {
-    // @ts-expect-error accessing protected props
-    const deckEventManager = this.context.deck.eventManager;
+    const deckEventManager = this.context.deck.getEventManager();
     const editableState = this.state._editableLayerState;
     const {eventHandler, deckEventRoot, eventTarget, gestureEventTypes} = editableState;
     if (eventTarget && eventTarget !== deckEventRoot) {
@@ -240,6 +268,7 @@ export abstract class EditableLayer<
   }
 
   _removeEventHandlers() {
+    this._cancelPendingInput();
     const {
       eventHandler,
       deckEventRoot,
@@ -267,6 +296,7 @@ export abstract class EditableLayer<
   // The original listener forwards native and recognized events after layer replacement.
   _forwardEventToCurrentLayer(event: MjolnirEvent | Event) {
     const currentLayer = this.getCurrentLayer() || this;
+    if (!currentLayer.props.visible) return;
     const handlerName =
       'srcEvent' in event ? `_on${event.type}` : NATIVE_EVENT_HANDLERS[event.type];
     const handler = currentLayer[handlerName];
@@ -277,12 +307,10 @@ export abstract class EditableLayer<
     handler.call(currentLayer, event);
   }
 
-  _onclick(event: MjolnirGestureEvent) {
-    const basePointerEvent = this.toBasePointerEvent(event);
-    if (!basePointerEvent) {
-      return;
-    }
-    this.onLayerClick(basePointerEvent);
+  _onclick(event: MjolnirGestureEvent | MouseEvent) {
+    this._dispatchPointer(event, (layer, pointer) => {
+      if (pointer) layer.onLayerClick(pointer);
+    });
   }
 
   _isEditing(): boolean {
@@ -290,7 +318,7 @@ export abstract class EditableLayer<
   }
 
   /** Returns whether editing uses a primary mouse press; the parent map handles the others. */
-  _ownsPointerDown(_event: MouseEvent): boolean {
+  _ownsPointerDown(_event: MouseEvent, _coords?: ScreenCoordinates): boolean {
     return true;
   }
 
@@ -337,116 +365,132 @@ export abstract class EditableLayer<
     ) {
       return;
     }
-    const pointerEvent = this.toBasePointerEvent(event);
-    if (!pointerEvent) return;
     if (event.type === 'dblclick') {
-      this.onLayerDoubleClick(pointerEvent);
+      this._ondblclick(event);
     } else {
-      this.onLayerClick(pointerEvent);
+      this._onclick(event);
     }
   }
 
-  _ondblclick(event: MjolnirGestureEvent) {
-    const basePointerEvent = this.toBasePointerEvent(event);
-    if (!basePointerEvent) {
-      return;
-    }
-    this.onLayerDoubleClick(basePointerEvent);
+  _ondblclick(event: MjolnirGestureEvent | MouseEvent) {
+    this._dispatchPointer(event, (layer, pointer) => {
+      if (pointer) layer.onLayerDoubleClick(pointer);
+    });
   }
 
   _onkeyup({srcEvent}: MjolnirKeyEvent) {
-    this.onLayerKeyUp(srcEvent);
+    if (srcEvent.key === 'Escape') this._cancelPendingInput();
+    const queue: PointerEventQueue = this.state._editableLayerState.inputQueue;
+    if (this.context.device?.type === 'webgpu' && srcEvent.key !== 'Escape') {
+      // Enter must finish the sequence after any pending clicks.
+      queue.enqueue({
+        run: async () => {
+          const layer = (this.getCurrentLayer() || this) as this;
+          try {
+            layer.onLayerKeyUp(srcEvent);
+          } catch (error) {
+            layer.raiseError(error as Error, 'handling editable layer key');
+          }
+        }
+      });
+    } else {
+      this.onLayerKeyUp(srcEvent);
+    }
   }
 
   _onpanstart(event: MjolnirGestureEvent) {
-    this.state._editableLayerState.didDrag = true;
-    const basePointerEvent = this.toBasePointerEvent(event);
-    if (!basePointerEvent) {
-      this._onpancancel(event);
-      return;
-    }
-    const screenCoords: ScreenCoordinates = this.state._editableLayerState.pressScreenCoords || [
-      basePointerEvent.screenCoords[0] - (event.deltaX || 0),
-      basePointerEvent.screenCoords[1] - (event.deltaY || 0)
+    const state = this.state._editableLayerState;
+    state.didDrag = true;
+    const press: ScreenCoordinates = state.pressScreenCoords || [
+      event.offsetCenter.x - (event.deltaX || 0),
+      event.offsetCenter.y - (event.deltaY || 0)
     ];
-    const mapCoords = this.getMapCoords(screenCoords);
-    if (!mapCoords) {
-      this._onpancancel(event);
-      return;
+    if (this.context.device?.type === 'webgpu') {
+      // Mjolnir dispatches to the controller synchronously, before a GPU readback can finish.
+      const source = event.srcEvent as MouseEvent;
+      state.blockPan =
+        this.props.visible &&
+        this._isEditing() &&
+        (source.buttons === undefined || source.buttons === 1) &&
+        this._ownsPointerDown(source, press);
+      if (state.blockPan) event.stopImmediatePropagation();
     }
-    const picks = this.getPicks(screenCoords);
-
-    this.setState({
-      _editableLayerState: {
-        ...this.state._editableLayerState,
-        pointerDownPicks: picks,
-        pointerDownScreenCoords: screenCoords,
-        pointerDownMapCoords: mapCoords
-      }
-    });
-
-    this.onStartDragging({
-      ...basePointerEvent,
-      pointerDownPicks: picks,
-      pointerDownScreenCoords: screenCoords,
-      pointerDownMapCoords: mapCoords,
-      cancelPan: () => {
-        if (this.props.onCancelPan) {
-          this.props.onCancelPan();
+    this._dispatchPointer(
+      event,
+      (layer, pointer, down) => {
+        if (!pointer || !down) {
+          layer._onpancancel(event);
+          return;
         }
-        event.stopImmediatePropagation();
-      }
-    });
+        const pointerDown = {
+          pointerDownPicks: down.picks,
+          pointerDownScreenCoords: down.screenCoords,
+          pointerDownMapCoords: down.mapCoords
+        };
+        layer.setState({
+          _editableLayerState: {...layer.state._editableLayerState, ...pointerDown}
+        });
+        layer.onStartDragging({
+          ...pointer,
+          ...pointerDown,
+          cancelPan: () => {
+            layer.props.onCancelPan?.();
+            if (layer.context.device?.type !== 'webgpu') event.stopImmediatePropagation();
+          }
+        });
+      },
+      press
+    );
   }
 
   _onpanmove(event: MjolnirGestureEvent) {
-    const basePointerEvent = this.toBasePointerEvent(event);
-    if (!basePointerEvent) {
-      return;
-    }
-    const {pointerDownPicks, pointerDownScreenCoords, pointerDownMapCoords} =
-      this.state._editableLayerState;
-
-    this.onDragging({
-      ...basePointerEvent,
-      pointerDownPicks,
-      pointerDownScreenCoords,
-      pointerDownMapCoords,
-      cancelPan: event.stopImmediatePropagation
-      // another (hacky) approach for cancelling map panning
-      // const controller = this.context.deck.viewManager.controllers[
-      //   Object.keys(this.context.deck.viewManager.controllers)[0]
-      // ];
-      // controller._state.isDragging = false;
+    if (this.state._editableLayerState.blockPan) event.stopImmediatePropagation();
+    this._dispatchPointer(event, (layer, pointer) => {
+      if (!pointer) return;
+      const {pointerDownPicks, pointerDownScreenCoords, pointerDownMapCoords} =
+        layer.state._editableLayerState;
+      layer.onDragging({
+        ...pointer,
+        pointerDownPicks,
+        pointerDownScreenCoords,
+        pointerDownMapCoords,
+        cancelPan: event.stopImmediatePropagation
+      });
     });
   }
 
   _onpanend(event: MjolnirGestureEvent) {
-    const basePointerEvent = this.toBasePointerEvent(event);
-    const {pointerDownPicks, pointerDownScreenCoords, pointerDownMapCoords} =
-      this.state._editableLayerState;
-
-    if (!pointerDownScreenCoords) {
-      this._resetPointerDownState();
-      return;
-    }
-
-    if (basePointerEvent) {
-      this.onStopDragging({
-        ...basePointerEvent,
-        pointerDownPicks,
-        pointerDownScreenCoords,
-        pointerDownMapCoords
-      });
-    } else {
-      this._onpancancel(event);
-    }
-
-    this._resetPointerDownState();
+    const state = this.state._editableLayerState;
+    if (state.blockPan) event.stopImmediatePropagation();
+    state.blockPan = false;
+    this._dispatchPointer(event, (layer, pointer) => {
+      const {pointerDownPicks, pointerDownScreenCoords, pointerDownMapCoords} =
+        layer.state._editableLayerState;
+      if (pointerDownScreenCoords && !pointer) {
+        layer._onpancancel(event);
+        return;
+      }
+      if (pointerDownScreenCoords && pointer) {
+        layer.onStopDragging({
+          ...pointer,
+          pointerDownPicks,
+          pointerDownScreenCoords,
+          pointerDownMapCoords
+        });
+      }
+      layer._resetPointerDownState();
+    });
   }
 
   _onpancancel(_event: MjolnirGestureEvent) {
+    this._cancelPendingInput();
     this._resetPointerDownState();
+  }
+
+  protected _cancelPendingInput() {
+    const state = this.state._editableLayerState;
+    state.inputQueue?.cancel();
+    state.blockPan = false;
   }
 
   _resetPointerDownState() {
@@ -462,39 +506,129 @@ export abstract class EditableLayer<
   }
 
   _onpointermove(event: MjolnirGestureEvent) {
-    const basePointerEvent = this.toBasePointerEvent(event);
-    if (!basePointerEvent) {
-      return;
-    }
-    const {pointerDownPicks, pointerDownScreenCoords, pointerDownMapCoords} =
-      this.state._editableLayerState;
-
-    this.onPointerMove({
-      ...basePointerEvent,
-      pointerDownPicks,
-      pointerDownScreenCoords,
-      pointerDownMapCoords,
-      cancelPan: event.stopImmediatePropagation
+    this._dispatchPointer(event, (layer, pointer) => {
+      if (!pointer) return;
+      const {pointerDownPicks, pointerDownScreenCoords, pointerDownMapCoords} =
+        layer.state._editableLayerState;
+      layer.onPointerMove({
+        ...pointer,
+        pointerDownPicks,
+        pointerDownScreenCoords,
+        pointerDownMapCoords,
+        cancelPan: event.stopImmediatePropagation
+      });
     });
   }
 
-  /** Converts native or recognized pointer input into an edit-mode event. */
-  toBasePointerEvent(event: MjolnirGestureEvent | MouseEvent): BasePointerEvent | null {
-    const screenCoords: ScreenCoordinates =
-      'offsetCenter' in event
-        ? [event.offsetCenter.x, event.offsetCenter.y]
-        : (this.getScreenCoords(event) as ScreenCoordinates);
-    const mapCoords = this.getMapCoords(screenCoords);
-    if (!mapCoords) {
-      return null;
+  protected _canCoalesceDrag(): boolean {
+    return false;
+  }
+
+  private _dispatchPointer(
+    event: MjolnirGestureEvent | MouseEvent,
+    dispatch: (
+      layer: this,
+      pointer: BasePointerEvent | null,
+      down?: BasePointerEvent | null
+    ) => void,
+    press?: ScreenCoordinates
+  ) {
+    if (this.context.device?.type !== 'webgpu') {
+      const pointer = this.toBasePointerEvent(event);
+      dispatch(this, pointer, pointer && press && this.toBasePointerEvent(event, press));
+      return;
     }
-    const picks = this.getPicks(screenCoords);
+
+    const screen = this._getEventCoords(event);
+    const isClick = event.type === 'click' || event.type === 'dblclick';
+    const data = this.props.data;
+    const sourceEvent = 'srcEvent' in event ? event.srcEvent : event;
+    const queue: PointerEventQueue = this.state._editableLayerState.inputQueue;
+    queue.enqueue({
+      coalesce:
+        event.type === 'pointermove' && !(sourceEvent as MouseEvent).buttons
+          ? 'hover'
+          : event.type === 'panmove' && this._canCoalesceDrag()
+            ? 'drag'
+            : undefined,
+      run: async isCurrent => {
+        try {
+          const layer = (this.getCurrentLayer() || this) as this;
+          const pickData = layer.props.data;
+          const [pointer, down] = await Promise.all([
+            layer._pickPointerAsync(screen, sourceEvent, isCurrent),
+            press && layer._pickPointerAsync(press, sourceEvent, isCurrent)
+          ]);
+          if (!isCurrent()) return;
+          const current = (this.getCurrentLayer() || this) as this;
+          const stalePick = pickData !== current.props.data;
+          // Reject an outdated press before it becomes the drag anchor. Once established,
+          // the drag must survive the app applying its own edits on each move.
+          if (press && (data !== pickData || stalePick)) {
+            current._onpancancel(event as MjolnirGestureEvent);
+            return;
+          }
+          if (
+            isClick &&
+            pointer?.picks.length &&
+            (stalePick || !hasSameClickTargets(pointer.picks, data, pickData))
+          ) {
+            return;
+          }
+          dispatch(current, pointer, down);
+        } catch (error) {
+          if (!isCurrent()) return;
+          const layer = (this.getCurrentLayer() || this) as this;
+          layer._onpancancel(event as MjolnirGestureEvent);
+          layer.raiseError(error as Error, 'handling editable layer input');
+        }
+      }
+    });
+  }
+
+  private _getEventCoords(event: MjolnirGestureEvent | MouseEvent): ScreenCoordinates {
+    return 'offsetCenter' in event
+      ? [event.offsetCenter.x, event.offsetCenter.y]
+      : (this.getScreenCoords(event) as ScreenCoordinates);
+  }
+
+  /** Converts synchronous WebGL picks into an edit-mode event. */
+  toBasePointerEvent(
+    event: MjolnirGestureEvent | MouseEvent,
+    screenCoords = this._getEventCoords(event)
+  ): BasePointerEvent | null {
+    const mapCoords = this.getMapCoords(screenCoords);
+    if (!mapCoords) return null;
     return {
       screenCoords,
       mapCoords,
-      picks,
+      picks: this.getPicks(screenCoords),
       sourceEvent: 'srcEvent' in event ? event.srcEvent : event
     };
+  }
+
+  private async _pickPointerAsync(
+    screenCoords: ScreenCoordinates,
+    sourceEvent: Event,
+    isCurrent: () => boolean
+  ): Promise<BasePointerEvent | null> {
+    const terrain = this._getTerrainQuery(screenCoords);
+    const mapCoords = terrain
+      ? (await this.context.deck.pickObjectAsync(terrain))?.coordinate?.slice(0, 2)
+      : unprojectOnTargetPlane(this.context.viewport, screenCoords);
+    if (!isCurrent() || !mapCoords) return null;
+    const picks = await this.getPicksAsync(screenCoords);
+    return {screenCoords, mapCoords, picks, sourceEvent};
+  }
+
+  protected async getPicksAsync([x, y]: ScreenCoordinates) {
+    const pick = await this.context.deck.pickObjectAsync({
+      x,
+      y,
+      layerIds: [this.id],
+      radius: this.props.pickingRadius
+    });
+    return pick ? [pick] : [];
   }
 
   getPicks(screenCoords: ScreenCoordinates) {
@@ -519,28 +653,19 @@ export abstract class EditableLayer<
     ];
   }
 
-  getMapCoords(screenCoords: Position): Position | null {
-    if (this.context.deck) {
-      const layerIds = this.context.layerManager
-        .getLayers()
-        .filter(l => l.props.pickable === '3d')
-        .map(l => l.id);
-      if (layerIds.length > 0) {
-        const pickInfo = this.context.deck.pickObject({
-          x: screenCoords[0],
-          y: screenCoords[1],
-          layerIds,
-          unproject3D: true
-        });
-        if (!pickInfo?.coordinate) {
-          return null;
-        }
-        const position = pickInfo.coordinate;
+  private _getTerrainQuery([x, y]: Position) {
+    const layerIds = this.context.layerManager
+      .getLayers()
+      .filter(layer => layer.props.pickable === '3d')
+      .map(layer => layer.id);
+    return layerIds.length ? {x, y, layerIds, unproject3D: true} : null;
+  }
 
-        // Keep terrain-edited geometry 2D. TerrainExtension applies height at
-        // render time, so editable coordinates should not carry picked terrain Z.
-        return [position[0], position[1]] as Position;
-      }
+  getMapCoords(screenCoords: Position): Position | null {
+    const terrain = this._getTerrainQuery(screenCoords);
+    if (terrain) {
+      // TerrainExtension applies height at render time. Keep edited coordinates 2D.
+      return this.context.deck.pickObject(terrain)?.coordinate?.slice(0, 2) ?? null;
     }
     // Without a terrain pick, read the pointer on the level of the point the camera orbits,
     // not on sea level, so input stays under the cursor when viewState `position` lifts it.

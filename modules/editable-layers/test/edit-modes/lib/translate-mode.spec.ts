@@ -8,6 +8,7 @@ import {TransformMode} from '../../../src/edit-modes/transform-mode';
 import {TranslateMode} from '../../../src/edit-modes/translate-mode';
 import {
   createFeatureCollectionProps,
+  createKeyboardEvent,
   createPointerMoveEvent,
   createStartDraggingEvent,
   createStopDraggingEvent
@@ -139,4 +140,38 @@ test('Picked non-selected polygon feature cannot be translated', () => {
   });
   mockMove([{index: 2, isGuide: false, object: null}], props);
   expect(mockOnEdit).toHaveBeenCalledTimes(0);
+});
+
+test('Escape discards the translation before a late release on a new selection', () => {
+  const mode = new TranslateMode();
+  const onEdit = vi.fn();
+  const props = createFeatureCollectionProps({selectedIndexes: [2], onEdit});
+  const start = createStartDraggingEvent([2, 3], [-1, -1]);
+  start.pointerDownPicks = [{index: 2}];
+  mode.handleStartDragging(start, props);
+  expect(start.cancelPan).toHaveBeenCalledOnce();
+
+  const next = {...props, selectedIndexes: [0]};
+  mode.handleKeyUp(createKeyboardEvent('Escape'), next);
+  mode.handleStopDragging(createStopDraggingEvent([4, 5], [-1, -1]), next);
+  expect(onEdit.mock.calls.map(([action]) => action.editType)).toEqual(['cancelFeature']);
+  expect(next.onUpdateCursor).toHaveBeenLastCalledWith(null);
+});
+
+test('a background drag cannot reuse an interrupted translation on another feature', () => {
+  const mode = new TranslateMode();
+  const onEdit = vi.fn();
+  const props = createFeatureCollectionProps({selectedIndexes: [2], onEdit});
+  const start = createStartDraggingEvent([2, 3], [-1, -1]);
+  start.pointerDownPicks = [{index: 2}];
+  mode.handleStartDragging(start, props);
+  expect(start.cancelPan).toHaveBeenCalledOnce();
+
+  const next = {...props, selectedIndexes: [0]};
+  const background = createStartDraggingEvent([7, 7], [6, 6]);
+  background.pointerDownPicks = [];
+  mode.handleStartDragging(background, next);
+  mode.handleStopDragging(createStopDraggingEvent([8, 8], [6, 6]), next);
+  expect(background.cancelPan).not.toHaveBeenCalled();
+  expect(onEdit).not.toHaveBeenCalled();
 });

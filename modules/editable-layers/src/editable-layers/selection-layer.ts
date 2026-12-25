@@ -4,7 +4,13 @@
 
 /* eslint-env browser */
 
-import type {CompositeLayerProps, DefaultProps, FilterContext} from '@deck.gl/core';
+import type {
+  CompositeLayerProps,
+  DefaultProps,
+  FilterContext,
+  PickingInfo,
+  UpdateParameters
+} from '@deck.gl/core';
 import type {Polygon} from 'geojson';
 import {CompositeLayer} from '@deck.gl/core';
 import {PolygonLayer} from '@deck.gl/layers';
@@ -42,7 +48,10 @@ export type SelectionLayerSelection = {
 export interface SelectionLayerProps<_DataT> extends CompositeLayerProps {
   /** IDs of the pickable layers to select, including their sublayers. */
   layerIds: any[];
-  /** Receives deck.gl picking infos and the drawn shape after the selection gesture completes. */
+  /**
+   * Receives deck.gl picking infos and the drawn shape after the selection gesture completes.
+   * WebGPU delivers the result asynchronously. A newer selection supersedes a pending one.
+   */
   onSelect: (info: {pickingInfos: any[]; selection: SelectionLayerSelection}) => any;
   /** Draw a rectangle or polygon; null disables selection. */
   selectionType: string | null;
@@ -122,29 +131,40 @@ export class SelectionLayer<DataT, ExtraPropsT> extends CompositeLayer<
   state: {
     selectionMask: number[][][][];
     isSelecting: boolean;
+    pendingSelection?: SelectionLayerSelection;
   } = undefined!;
 
+  updateState(params: UpdateParameters<this>) {
+    super.updateState(params);
+    const {props, oldProps} = params;
+    if (
+      this.state.pendingSelection &&
+      (!props.visible ||
+        props.selectionType !== oldProps.selectionType ||
+        props.eventTarget !== oldProps.eventTarget ||
+        props.layerIds.length !== oldProps.layerIds.length ||
+        props.layerIds.some((id, i) => id !== oldProps.layerIds[i]))
+    ) {
+      this.state.pendingSelection = undefined;
+    }
+  }
+
   _selectRectangleObjects(coordinates: any) {
-    const {layerIds, onSelect} = this.props;
     // The corners are pointer map coordinates, so they project back from the camera target's plane.
     const [x1, y1] = projectOnTargetPlane(this.context.viewport, coordinates[0][0]);
     const [x2, y2] = projectOnTargetPlane(this.context.viewport, coordinates[0][2]);
-    const pickingInfos = this.context.deck.pickObjects({
-      x: Math.min(x1, x2),
-      y: Math.min(y1, y2),
-      width: Math.abs(x2 - x1),
-      height: Math.abs(y2 - y1),
-      layerIds
-    });
-
-    onSelect({
-      pickingInfos: filterFeaturePicks(pickingInfos),
-      selection: {type: 'rectangle', geometry: {type: 'Polygon', coordinates}}
-    });
+    return this._pickSelection(
+      {type: 'rectangle', geometry: {type: 'Polygon', coordinates}},
+      {
+        x: Math.min(x1, x2),
+        y: Math.min(y1, y2),
+        width: Math.abs(x2 - x1),
+        height: Math.abs(y2 - y1)
+      }
+    );
   }
 
   _selectPolygonObjects(coordinates: any) {
-    const {layerIds, onSelect} = this.props;
     const mousePoints = coordinates[0].map(c => projectOnTargetPlane(this.context.viewport, c));
 
     const allX = mousePoints.map(mousePoint => mousePoint[0]);
@@ -168,30 +188,70 @@ export class SelectionLayer<DataT, ExtraPropsT> extends CompositeLayer<
     ].map(position => this.context.viewport.unproject(position));
     const innerRing = mousePoints.map(position => this.context.viewport.unproject(position));
 
-    this.setState({selectionMask: [[outerRing, innerRing]], isSelecting: true});
-    let pickingInfos;
+    return this._pickSelection(
+      {type: 'polygon', geometry: {type: 'Polygon', coordinates}},
+      {x, y, width: maxX - x, height: maxY - y},
+      [[outerRing, innerRing]]
+    );
+  }
+
+  private _pickSelection(
+    selection: SelectionLayerSelection,
+    bounds: {x: number; y: number; width: number; height: number},
+    selectionMask?: number[][][][]
+  ) {
+    const {deck, device, layerManager} = this.context;
+    const {layerIds} = this.props;
+    const options = {
+      ...bounds,
+      layerIds: selectionMask ? [`${this.id}-${LAYER_ID_BLOCKER}`, ...layerIds] : layerIds
+    };
+    let picks: PickingInfo[] | Promise<PickingInfo[]>;
     try {
-      // Picking renders its own framebuffer. Initialize the new blocker now,
-      // rather than guessing when the next animation frame will have rendered it.
-      this.context.layerManager.updateLayers();
-      pickingInfos = this.context.deck.pickObjects({
-        x,
-        y,
-        width: maxX - x,
-        height: maxY - y,
-        layerIds: [`${this.props.id}-${LAYER_ID_BLOCKER}`, ...layerIds]
-      });
+      if (selectionMask) {
+        this.setState({selectionMask, isSelecting: true});
+        layerManager.updateLayers();
+      }
+      picks =
+        device?.type === 'webgpu' ? deck.pickObjectsAsync(options) : deck.pickObjects(options);
     } finally {
-      this.setState({isSelecting: false});
-      this.context.layerManager.updateLayers();
+      // Deck submits the picking pass before awaiting GPU readback. Hide the blocker
+      // immediately so unrelated picks never see it while the result is in flight.
+      if (selectionMask) {
+        this.setState({isSelecting: false});
+        layerManager.updateLayers();
+      }
     }
 
-    onSelect({
-      pickingInfos: filterFeaturePicks(
-        pickingInfos.filter(info => info.layer?.id !== this.props.id)
-      ),
-      selection: {type: 'polygon', geometry: {type: 'Polygon', coordinates}}
-    });
+    const deliver = (layer: this, infos: PickingInfo[]) => {
+      layer.props.onSelect({
+        pickingInfos: filterFeaturePicks(
+          selectionMask ? infos.filter(info => info.layer?.id !== layer.id) : infos
+        ),
+        selection
+      });
+    };
+    if (Array.isArray(picks)) {
+      deliver(this, picks);
+      return;
+    }
+
+    // The shared state follows same-id layer replacements. Only the latest gesture
+    // can notify the current callback, and a finalized layer has no current owner.
+    this.state.pendingSelection = selection;
+    return picks
+      .then(infos => {
+        const layer = this.getCurrentLayer() as this | null;
+        if (layer?.state.pendingSelection === selection) deliver(layer, infos);
+      })
+      .catch(error => {
+        if (this.state.pendingSelection === selection) {
+          this.getCurrentLayer()?.raiseError(error, 'Picking selection');
+        }
+      })
+      .finally(() => {
+        if (this.state.pendingSelection === selection) this.state.pendingSelection = undefined;
+      });
   }
 
   /** Draws the selection mask only during the active GPU picking pass. */

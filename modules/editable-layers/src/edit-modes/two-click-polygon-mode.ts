@@ -91,20 +91,18 @@ export class TwoClickPolygonMode extends GeoJsonEditMode implements SnappableEdi
 
   getGuides(props: ModeProps<SimpleFeatureCollection>): GuideFeatureCollection {
     const {lastPointerMoveEvent, modeConfig} = props;
-    const clickSequence = this.getClickSequence();
+    // The second click or release can land beyond the last preview, or arrive without a move.
+    const [corner1, corner2 = lastPointerMoveEvent?.mapCoords] = this.getClickSequence();
 
     const guides: GuideFeatureCollection = {
       type: 'FeatureCollection',
       features: []
     };
 
-    if (clickSequence.length === 0 || !lastPointerMoveEvent) {
+    if (!corner1 || !corner2) {
       // nothing to do yet
       return guides;
     }
-
-    const corner1 = clickSequence[0];
-    const corner2 = lastPointerMoveEvent.mapCoords;
 
     const polygon = this.getTwoClickPolygon(corner1, corner2, modeConfig);
     if (polygon) {

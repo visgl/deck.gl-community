@@ -79,7 +79,13 @@ export class DrawPolygonMode extends GeoJsonEditMode implements SnappableEditMod
     };
 
     const tentative = this.createTentativeFeature(props);
-    if (tentative) guides.features.push(tentative);
+    // Before a second position is available there is no line to render or pick.
+    if (
+      tentative &&
+      (tentative.geometry.type !== 'LineString' || tentative.geometry.coordinates.length >= 2)
+    ) {
+      guides.features.push(tentative);
+    }
 
     const sequence = this.isDrawingHole ? this.holeSequence : this.getClickSequence();
 
@@ -251,8 +257,10 @@ export class DrawPolygonMode extends GeoJsonEditMode implements SnappableEditMod
       },
       props
     );
-    if (editAction) props.onEdit(editAction);
+    // SelectionLayer can synchronously render its picking mask in onEdit. Clear
+    // the finished handles first so they cannot capture the next lasso's first click.
     this.resetClickSequence();
+    if (editAction) props.onEdit(editAction);
     return;
   }
 

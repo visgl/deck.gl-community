@@ -4,6 +4,19 @@ import {ClickEvent, ModeProps} from '../../../src/edit-modes/types';
 import {FeatureCollection} from '../../../src/utils/geojson-types';
 
 describe('DeleteMode', () => {
+  it('uses the click instead of a stale hover and ignores guide indices', () => {
+    const props = {
+      data: {type: 'FeatureCollection', features: [{id: 0}, {id: 1}]},
+      lastPointerMoveEvent: {picks: [{index: 0}]},
+      onEdit: vi.fn()
+    };
+    const mode = new DeleteMode();
+    mode.handleClick({picks: []} as ClickEvent, props as any);
+    expect(props.onEdit).not.toHaveBeenCalled();
+    mode.handleClick({picks: [{index: 0, isGuide: true}, {index: 1}]} as ClickEvent, props as any);
+    expect(props.onEdit.mock.calls[0][0].updatedData.features).toEqual([{id: 0}]);
+  });
+
   it('should not call onEdit when no features are selected', () => {
     const deleteMode = new DeleteMode();
     const props: ModeProps<FeatureCollection> = {
@@ -13,7 +26,7 @@ describe('DeleteMode', () => {
       onEdit: vi.fn()
     };
 
-    deleteMode.handleClick({} as ClickEvent, props);
+    deleteMode.handleClick({picks: props.lastPointerMoveEvent.picks} as ClickEvent, props);
 
     expect(props.onEdit).not.toHaveBeenCalled();
   });
@@ -32,7 +45,7 @@ describe('DeleteMode', () => {
       onEdit: vi.fn()
     };
 
-    deleteMode.handleClick({} as ClickEvent, props);
+    deleteMode.handleClick({picks: props.lastPointerMoveEvent.picks} as ClickEvent, props);
 
     expect(props.onEdit).toHaveBeenCalledWith({
       updatedData: {type: 'FeatureCollection', features: []},
@@ -56,7 +69,7 @@ describe('DeleteMode', () => {
       onEdit: vi.fn()
     };
 
-    deleteMode.handleClick({} as ClickEvent, props);
+    deleteMode.handleClick({picks: props.lastPointerMoveEvent.picks} as ClickEvent, props);
 
     expect(props.onEdit).toHaveBeenCalledWith({
       updatedData: {

@@ -70,13 +70,11 @@ describe('dragToDraw=false', () => {
     });
   });
 
-  it('rectangle: adds a new feature after two clicks', () => {
+  it('adds a new rectangle after two clicks without a pointer move', () => {
     const mode = new DrawRectangleMode();
 
-    const props = createFeatureCollectionProps();
-    props.lastPointerMoveEvent = createPointerMoveEvent([1, 2]);
+    const props = createFeatureCollectionProps({lastPointerMoveEvent: undefined});
     mode.handleClick(createClickEvent([1, 2]), props);
-    props.lastPointerMoveEvent = createPointerMoveEvent([2, 3]);
     mode.handleClick(createClickEvent([2, 3]), props);
 
     const expectedAction2: GeoJsonEditAction = {
@@ -157,7 +155,7 @@ describe('dragToDraw=true', () => {
     });
   });
 
-  it('adds a new feature after stop dragging', () => {
+  it('uses the release position for the final corner even when the last move was elsewhere', () => {
     const mode = new DrawRectangleMode();
 
     const props = createFeatureCollectionProps({
@@ -167,8 +165,8 @@ describe('dragToDraw=true', () => {
     });
     props.lastPointerMoveEvent = createPointerMoveEvent([1, 2]);
     mode.handleStartDragging(createStartDraggingEvent([1, 2], [1, 2]), props);
-    props.lastPointerMoveEvent = createPointerMoveEvent([2, 3]);
-    mode.handleStopDragging(createStopDraggingEvent([2, 3], [2, 3]), props);
+    props.lastPointerMoveEvent = createPointerMoveEvent([1.5, 2.5]);
+    mode.handleStopDragging(createStopDraggingEvent([2, 3], [1, 2]), props);
 
     const expectedAction2: GeoJsonEditAction = {
       editType: 'addFeature',

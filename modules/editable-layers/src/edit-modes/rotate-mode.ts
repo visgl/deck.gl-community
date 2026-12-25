@@ -115,14 +115,29 @@ export class RotateMode extends GeoJsonEditMode {
 
   handlePointerMove(event: PointerMoveEvent, props: ModeProps<SimpleFeatureCollection>) {
     if (!this._isRotating) {
-      const selectedEditHandle = getPickedEditHandle(event.picks);
-      this._selectedEditHandle =
-        selectedEditHandle && selectedEditHandle.properties.editHandleType === 'rotate'
-          ? selectedEditHandle
-          : null;
+      this._selectedEditHandle = this._pickHandle(event.picks);
     }
 
     this.updateCursor(props);
+  }
+
+  private _pickHandle(picks: BasePointerEvent['picks']) {
+    const handle = getPickedEditHandle(picks);
+    return handle?.properties.editHandleType === 'rotate' ? handle : null;
+  }
+
+  private _resetDrag() {
+    this._geometryBeingRotated = null;
+    this._selectedEditHandle = null;
+    this._isRotating = false;
+  }
+
+  handleKeyUp(event: KeyboardEvent, props: ModeProps<SimpleFeatureCollection>) {
+    if (event.key === 'Escape') {
+      this._resetDrag();
+      props.onUpdateCursor(null);
+    }
+    super.handleKeyUp(event, props);
   }
 
   /** Owns presses on edit handles, which start its drags. */
@@ -131,8 +146,11 @@ export class RotateMode extends GeoJsonEditMode {
   }
 
   handleStartDragging(event: StartDraggingEvent, props: ModeProps<SimpleFeatureCollection>) {
+    // A touch press may have no prior hover, and the first pan can be off the handle.
+    this._selectedEditHandle = this._pickHandle(event.pointerDownPicks ?? event.picks);
     if (this._selectedEditHandle) {
       event.cancelPan();
+      this.updateCursor(props);
       this._isRotating = true;
       this._geometryBeingRotated = this.getSelectedFeaturesAsFeatureCollection(props);
     }
@@ -152,9 +170,7 @@ export class RotateMode extends GeoJsonEditMode {
         props.onEdit(rotateAction);
       }
 
-      this._geometryBeingRotated = null;
-      this._selectedEditHandle = null;
-      this._isRotating = false;
+      this._resetDrag();
     }
   }
 

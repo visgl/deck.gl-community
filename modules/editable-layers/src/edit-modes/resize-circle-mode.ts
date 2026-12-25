@@ -5,18 +5,23 @@
 import type {SnappingStrategy} from './snapping/snapping-strategy';
 
 import {nearestPointOnLine} from '@turf/nearest-point-on-line';
-import {point, lineString as toLineString} from '@turf/helpers';
 import {circle} from '@turf/circle';
 import {distance} from '@turf/distance';
 import {center as turfCenter} from '@turf/center';
 import {
-  recursivelyTraverseNestedArrays,
+  findNearestPointOnGeometry,
   nearestPointOnProjectedLine,
   getPickedEditHandles,
   getPickedEditHandle,
   NearestPointType
 } from './utils';
-import {LineString, Point, Feature, SimpleFeatureCollection} from '../utils/geojson-types';
+import {
+  LineString,
+  Point,
+  Feature,
+  Position,
+  SimpleFeatureCollection
+} from '../utils/geojson-types';
 import {Viewport} from '../utils/types';
 import {
   BasePointerEvent,
@@ -26,8 +31,7 @@ import {
   StopDraggingEvent,
   DraggingEvent,
   EditHandleFeature,
-  GuideFeatureCollection,
-  GuideFeature
+  GuideFeatureCollection
 } from './types';
 import {GeoJsonEditMode} from './geojson-edit-mode';
 import {ImmutableFeatureCollection} from './immutable-feature-collection';
@@ -37,83 +41,64 @@ import {DragSnappingStrategy} from './snapping/drag-snapping-strategy';
 export class ResizeCircleMode extends GeoJsonEditMode implements SnappableEditMode {
   _selectedEditHandle: EditHandleFeature | null | undefined;
   _isResizing = false;
+  private _lastResizePosition?: Position;
 
-  // eslint-disable-next-line complexity
   getGuides(props: ModeProps<SimpleFeatureCollection>): GuideFeatureCollection {
-    const handles: GuideFeature[] = [];
-    const selectedFeatureIndexes = props.selectedIndexes;
+    const handle = !this._isResizing && this._getCircleHandle(props.lastPointerMoveEvent, props);
+    return {type: 'FeatureCollection', features: handle ? [handle] : []};
+  }
 
-    const {lastPointerMoveEvent} = props;
-    const picks = lastPointerMoveEvent && lastPointerMoveEvent.picks;
-    const mapCoords = lastPointerMoveEvent && lastPointerMoveEvent.mapCoords;
-
-    // intermediate edit handle
+  private _getCircleHandle(
+    event: BasePointerEvent | undefined,
+    props: ModeProps<SimpleFeatureCollection>
+  ): EditHandleFeature | null {
+    const pick = event?.picks.find(hit => !hit.isGuide);
+    if (!pick || !event.mapCoords || props.selectedIndexes?.length !== 1) return null;
+    const feature = this.getSelectedFeature(props);
     if (
-      picks &&
-      picks.length &&
-      mapCoords &&
-      selectedFeatureIndexes.length === 1 &&
-      !this._isResizing
+      pick.index !== props.selectedIndexes[0] ||
+      feature?.geometry.type !== 'Polygon' ||
+      !feature.properties?.shape?.includes('Circle')
     ) {
-      const featureAsPick = picks.find(pick => !pick.isGuide);
+      return null;
+    }
+    const {nearestPoint, positionIndexPrefix} = findNearestPointOnGeometry(
+      feature,
+      event.mapCoords,
+      props.modeConfig?.viewport,
+      props.coordinateSystem,
+      this.getNearestPoint.bind(this)
+    );
+    if (!nearestPoint) return null;
+    return {
+      type: 'Feature',
+      properties: {
+        guideType: 'editHandle',
+        editHandleType: 'intermediate',
+        featureIndex: pick.index,
+        positionIndexes: [...positionIndexPrefix, nearestPoint.properties.index + 1]
+      },
+      geometry: nearestPoint.geometry
+    };
+  }
 
-      // is the feature in the pick selected
-      if (
-        featureAsPick &&
-        featureAsPick.object.properties.shape &&
-        featureAsPick.object.properties.shape.includes('Circle') &&
-        props.selectedIndexes.includes(featureAsPick.index)
-      ) {
-        let intermediatePoint: NearestPointType | null = null;
-        let positionIndexPrefix: number[] = [];
-        const referencePoint = point(mapCoords);
-        // process all lines of the (single) feature
-        recursivelyTraverseNestedArrays(
-          featureAsPick.object.geometry.coordinates,
-          [],
-          (lineString, prefix) => {
-            const lineStringFeature = toLineString(lineString);
-            const candidateIntermediatePoint = this.getNearestPoint(
-              lineStringFeature,
-              referencePoint,
-              props.modeConfig && props.modeConfig.viewport
-            );
-            if (
-              !intermediatePoint ||
-              candidateIntermediatePoint.properties.dist < intermediatePoint.properties.dist
-            ) {
-              intermediatePoint = candidateIntermediatePoint;
-              positionIndexPrefix = prefix;
-            }
-          }
-        );
-        // tack on the lone intermediate point to the set of handles
-        if (intermediatePoint) {
-          const {
-            geometry: {coordinates: position},
-            properties: {index}
-          } = intermediatePoint;
-          handles.push({
-            type: 'Feature',
-            properties: {
-              guideType: 'editHandle',
-              editHandleType: 'intermediate',
-              featureIndex: featureAsPick.index,
-              positionIndexes: [...positionIndexPrefix, index + 1]
-            },
-            geometry: {
-              type: 'Point',
-              coordinates: position
-            }
-          });
-        }
-      }
+  private _getPressedHandle(event: BasePointerEvent, props: ModeProps<SimpleFeatureCollection>) {
+    const handle = getPickedEditHandle(event.picks);
+    if (handle?.properties.editHandleType === 'intermediate') {
+      return props.selectedIndexes?.length === 1 &&
+        props.selectedIndexes[0] === handle.properties.featureIndex
+        ? handle
+        : null;
     }
 
-    return {
-      type: 'FeatureCollection',
-      features: handles
-    };
+    // The ring handle is normally created by hover. For a first touch, reproduce that
+    // handle only when the press is close to the ring, leaving the interior free to pan.
+    if (!props.projection) return null;
+    const candidate = this._getCircleHandle(event, props);
+    if (!candidate) return null;
+    const [x, y] = props.projection.project(candidate.geometry.coordinates);
+    const [px, py] = event.screenCoords;
+    return Math.hypot(x - px, y - py) <= (props.pickingRadius ?? 0) ? candidate : null;
   }
 
   // turf.js does not support elevation for nearestPointOnLine
@@ -136,69 +121,82 @@ export class ResizeCircleMode extends GeoJsonEditMode implements SnappableEditMo
     return nearestPointOnLine(line, inPoint);
   }
 
+  private _getResizeAction(position: Position, props: ModeProps<SimpleFeatureCollection>) {
+    if (!this._isResizing || !this._selectedEditHandle) return null;
+    const {featureIndex} = this._selectedEditHandle.properties;
+    const feature = this.getSelectedFeature(props);
+    if (feature?.geometry.type !== 'Polygon' || props.selectedIndexes[0] !== featureIndex) {
+      return null;
+    }
+    const center = turfCenter(feature).geometry.coordinates;
+    const steps = feature.geometry.coordinates[0].length - 1;
+    const radius = Math.max(distance(center, position), 0.001);
+    const {geometry} = circle(center, radius, {steps});
+    return {
+      updatedData: new ImmutableFeatureCollection(props.data)
+        .replaceGeometry(featureIndex, geometry)
+        .getObject(),
+      editType: 'unionGeometry',
+      editContext: {featureIndexes: [featureIndex]}
+    };
+  }
+
   handleDragging(event: DraggingEvent, props: ModeProps<SimpleFeatureCollection>): void {
-    const editHandle = getPickedEditHandle(event.pointerDownPicks);
-
-    if (editHandle) {
-      // Cancel map panning if pointer went down on an edit handle
+    const action = this._getResizeAction(event.mapCoords, props);
+    if (action) {
       event.cancelPan();
-
-      const editHandleProperties = editHandle.properties;
-
-      const feature = this.getSelectedFeature(props);
-      const center = turfCenter(feature).geometry.coordinates;
-      const numberOfSteps = Object.entries(feature.geometry.coordinates[0]).length - 1;
-      const radius = Math.max(distance(center, event.mapCoords), 0.001);
-
-      const {steps = numberOfSteps} = {};
-      const options = {steps};
-      const updatedFeature = circle(center, radius, options);
-      const geometry = updatedFeature.geometry;
-
-      const updatedData = new ImmutableFeatureCollection(props.data)
-        .replaceGeometry(editHandleProperties.featureIndex, geometry)
-        .getObject();
-
-      props.onEdit({
-        updatedData,
-        editType: 'unionGeometry',
-        editContext: {
-          featureIndexes: [editHandleProperties.featureIndex]
-        }
-      });
+      this._lastResizePosition = event.mapCoords;
+      props.onEdit(action);
     }
   }
 
   handlePointerMove(event: PointerMoveEvent, props: ModeProps<SimpleFeatureCollection>): void {
-    if (!this._isResizing) {
-      const selectedEditHandle = getPickedEditHandle(event.picks);
-      this._selectedEditHandle =
-        selectedEditHandle && selectedEditHandle.properties.editHandleType === 'intermediate'
-          ? selectedEditHandle
-          : null;
-    }
-
-    const cursor = this.getCursor(event);
-    props.onUpdateCursor(cursor);
+    props.onUpdateCursor(this.getCursor(event));
   }
 
-  /** Owns presses on edit handles, which start its drags. */
-  ownsPointerDown(event: BasePointerEvent): boolean {
-    return Boolean(getPickedEditHandle(event.picks));
+  /** Owns presses on the selected circle's ring, with or without a hover handle. */
+  ownsPointerDown(event: BasePointerEvent, props?: ModeProps<SimpleFeatureCollection>): boolean {
+    return Boolean(props ? this._getPressedHandle(event, props) : getPickedEditHandle(event.picks));
   }
 
   handleStartDragging(event: StartDraggingEvent, props: ModeProps<SimpleFeatureCollection>) {
-    if (this._selectedEditHandle) {
-      event.cancelPan();
-      this._isResizing = true;
-    }
+    this._lastResizePosition = undefined;
+    this._selectedEditHandle = this._getPressedHandle(
+      {
+        ...event,
+        picks: event.pointerDownPicks ?? event.picks,
+        mapCoords: event.pointerDownMapCoords,
+        screenCoords: event.pointerDownScreenCoords
+      },
+      props
+    );
+    this._isResizing = Boolean(this._selectedEditHandle);
+    if (this._isResizing) event.cancelPan();
+  }
+
+  private _resetDrag() {
+    this._lastResizePosition = undefined;
+    this._selectedEditHandle = null;
+    this._isResizing = false;
   }
 
   handleStopDragging(event: StopDraggingEvent, props: ModeProps<SimpleFeatureCollection>) {
-    if (this._isResizing) {
-      this._selectedEditHandle = null;
-      this._isResizing = false;
+    // A short swipe can reach panend without a panmove. Do not repeat a delivered edit.
+    const last = this._lastResizePosition;
+    const action =
+      last && last[0] === event.mapCoords[0] && last[1] === event.mapCoords[1]
+        ? null
+        : this._getResizeAction(event.mapCoords, props);
+    this._resetDrag();
+    if (action) props.onEdit(action);
+  }
+
+  handleKeyUp(event: KeyboardEvent, props: ModeProps<SimpleFeatureCollection>) {
+    if (event.key === 'Escape') {
+      this._resetDrag();
+      props.onUpdateCursor(null);
     }
+    super.handleKeyUp(event, props);
   }
 
   getCursor(event: PointerMoveEvent): string | null | undefined {

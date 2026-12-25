@@ -10,7 +10,7 @@ import {ScaleMode} from './scale-mode';
 import {RotateMode} from './rotate-mode';
 
 import {CompositeMode} from './composite-mode';
-import {GeoJsonEditMode} from './geojson-edit-mode';
+import {getPickedEditHandle} from './utils';
 import {SnappableMode} from './snappable-mode';
 import {SnappingStrategy} from './snapping/snapping-strategy';
 
@@ -41,34 +41,30 @@ export class TransformMode extends CompositeMode {
   }
 
   handleStartDragging(event: StartDraggingEvent, props: ModeProps<SimpleFeatureCollection>) {
-    let scaleMode: ScaleMode | null = null;
-    let translateMode: GeoJsonEditMode | null = null;
-    const filteredModes: GeoJsonEditMode[] = [];
-
-    if (event.picks.length) {
-      event.cancelPan();
-    }
-
-    // If the user selects a scaling edit handle that overlaps with part of the selected feature,
-    // it is possible for both scale and translate actions to be triggered. This logic prevents
-    // this simultaneous action trigger from happening by putting a higher priority on scaling
-    // since the user needs to be more precise to hover over a scaling edit handle.
-    this._modes.forEach(mode => {
-      if (mode instanceof SnappableMode && mode._wrappedMode instanceof TranslateMode) {
-        translateMode = mode;
-      } else {
-        if (mode instanceof ScaleMode) {
-          scaleMode = mode;
-        }
-        filteredModes.push(mode);
+    // A single press can hit both a transform handle and the selected feature.
+    // Resolve that overlap before starting any child, even without a preceding hover.
+    const handle = getPickedEditHandle(event.pointerDownPicks ?? event.picks);
+    const type = handle?.properties.editHandleType;
+    for (const mode of this._modes) {
+      if (
+        (type === 'scale' || type === 'rotate') &&
+        mode instanceof SnappableMode &&
+        mode._wrappedMode instanceof TranslateMode
+      ) {
+        continue;
       }
-    });
-
-    if (scaleMode instanceof ScaleMode && !scaleMode.isEditHandleSelected()) {
-      filteredModes.push(translateMode);
+      mode.handleStartDragging(event, props);
     }
+  }
 
-    filteredModes.filter(Boolean).forEach(mode => mode.handleStartDragging(event, props));
+  handleKeyUp(event: KeyboardEvent, props: ModeProps<SimpleFeatureCollection>) {
+    if (event.key === 'Escape') {
+      // Reset each child's drag state but emit just one cancellation for the composite.
+      const childProps = {...props, onEdit: () => {}, onUpdateCursor: () => {}};
+      for (const mode of this._modes) mode.handleKeyUp(event, childProps);
+      props.onUpdateCursor(null);
+    }
+    super.handleKeyUp(event, props);
   }
 
   getGuides(props: ModeProps<SimpleFeatureCollection>) {

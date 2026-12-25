@@ -7,6 +7,7 @@ import {DrawPolygonByDraggingMode} from '../../src/edit-modes/draw-polygon-by-dr
 import {DrawRectangleMode} from '../../src/edit-modes/draw-rectangle-mode';
 import {ModifyMode} from '../../src/edit-modes/modify-mode';
 import {ViewMode} from '../../src/edit-modes/view-mode';
+import {TranslateMode} from '../../src/edit-modes/translate-mode';
 import {TransformMode} from '../../src/edit-modes/transform-mode';
 import {
   createClickEvent,
@@ -56,7 +57,7 @@ function createGestureLayer() {
     mode
   });
   layer.context = {
-    deck: {eventManager: {on: vi.fn(), off: vi.fn()}, pickMultipleObjects: () => []},
+    deck: {getEventManager: () => ({on: vi.fn(), off: vi.fn()}), pickMultipleObjects: () => []},
     layerManager: {getLayers: () => []},
     viewport: {unproject: coords => coords}
   } as any;
@@ -77,7 +78,7 @@ test('instantiates legacy string mode names before using them', () => {
     selectedFeatureIndexes: []
   });
   layer.context = {
-    deck: {eventManager: {on: vi.fn(), off: vi.fn()}, pickMultipleObjects: () => []},
+    deck: {getEventManager: () => ({on: vi.fn(), off: vi.fn()}), pickMultipleObjects: () => []},
     layerManager: {getLayers: () => []},
     viewport: {unproject: coords => coords}
   } as any;
@@ -318,4 +319,87 @@ test('tooltips are not pickable, so edit modes never read them as features', () 
   const [tooltipsLayer] = layer.createTooltipsLayers();
   expect(layer.props.pickable).toBe(true);
   expect(tooltipsLayer.props.pickable).toBe(false);
+});
+
+test('WebGPU hover is skipped for the stock ViewMode, but not a subclass', async () => {
+  const {layer} = createGestureLayer();
+  class CustomView extends ViewMode {
+    handlePointerMove = vi.fn();
+  }
+  const pickObjectAsync = vi.fn().mockResolvedValue(null);
+  Object.assign(layer.context, {device: {type: 'webgpu'}});
+  Object.assign(layer.context.deck, {pickObjectAsync});
+  layer.state.mode = new ViewMode();
+  layer._onpointermove(createGestureEvent());
+  expect(pickObjectAsync).not.toHaveBeenCalled();
+  const mode = new CustomView();
+  layer.state.mode = mode;
+  layer._onpointermove(createGestureEvent());
+  await vi.waitFor(() => expect(mode.handlePointerMove).toHaveBeenCalledOnce());
+  expect(pickObjectAsync).toHaveBeenCalledOnce();
+});
+
+test('a fast drag inserts an intermediate vertex from the press before moving it', () => {
+  const onEdit = vi.fn();
+  const feature = {
+    type: 'Feature',
+    properties: {},
+    geometry: {
+      type: 'LineString',
+      coordinates: [
+        [0, 0],
+        [10, 0]
+      ]
+    }
+  };
+  const mode = new ModifyMode();
+  const event = createStartDraggingEvent([5, 3], [5, 0]);
+  event.pointerDownPicks = [
+    {
+      index: 2,
+      isGuide: true,
+      object: {
+        properties: {
+          guideType: 'editHandle',
+          editHandleType: 'intermediate',
+          featureIndex: 0,
+          positionIndexes: [1]
+        }
+      }
+    }
+  ];
+  mode.handleStartDragging(event, {
+    data: {type: 'FeatureCollection', features: [feature]},
+    selectedIndexes: [0],
+    onEdit
+  } as any);
+  expect(onEdit).toHaveBeenCalledOnce();
+  expect(onEdit.mock.calls[0][0].updatedData.features[0].geometry.coordinates).toEqual([
+    [0, 0],
+    [5, 3],
+    [10, 0]
+  ]);
+});
+
+test('WebGPU reserves presses inside a wide selected point, but leaves the background to the map', () => {
+  const layer = new EditableGeoJsonLayer({
+    id: 'wide-point',
+    data: {
+      type: 'FeatureCollection',
+      features: [{type: 'Feature', properties: {}, geometry: {type: 'Point', coordinates: [0, 0]}}]
+    },
+    selectedFeatureIndexes: [0],
+    getRadius: 48,
+    pointRadiusMaxPixels: 24,
+    pickingRadius: 1,
+    mode: TranslateMode
+  });
+  layer.state = {mode: new TranslateMode()} as any;
+  layer.context = {
+    device: {type: 'webgpu'},
+    viewport: {unproject: coords => coords, metersPerPixel: 1}
+  } as any;
+  vi.spyOn(layer, 'project').mockReturnValue([100, 100]);
+  expect(layer._ownsPointerDown({} as MouseEvent, [116, 100])).toBe(true);
+  expect(layer._ownsPointerDown({} as MouseEvent, [126, 100])).toBe(false);
 });
