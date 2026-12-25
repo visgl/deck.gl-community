@@ -54,7 +54,7 @@ function getEditableRows(data: unknown): unknown[] | undefined {
 }
 
 /** A queued delete can shift another feature into the clicked row before picking starts. */
-function hasSameClickTargets(
+function hasSamePickTargets(
   picks: BasePointerEvent['picks'],
   inputData: unknown,
   pickData: unknown
@@ -64,19 +64,22 @@ function hasSameClickTargets(
   const after = getEditableRows(pickData);
   if (!before || !after) return false;
 
-  let hasDataHit = false;
+  let hasTarget = false;
   for (const {isGuide, index, object} of picks) {
     if (isGuide) {
       // A guide index belongs to the generated handles, not the feature collection.
       // Its owner may differ from the feature underneath it when shapes overlap.
       const owner = object?.properties?.featureIndex;
-      if (owner >= 0 && (!before[owner] || before[owner] !== after[owner])) return false;
+      if (Number.isInteger(owner) && owner >= 0) {
+        if (!before[owner] || before[owner] !== after[owner]) return false;
+        hasTarget = true;
+      }
     } else {
       if (!object || before[index] !== object || after[index] !== object) return false;
-      hasDataHit = true;
+      hasTarget = true;
     }
   }
-  return hasDataHit;
+  return hasTarget;
 }
 
 type TouchActionLease = {
@@ -394,12 +397,23 @@ export abstract class EditableLayer<
   protected _inputProps: this['props'] | null = null;
 
   private _withInputProps(props: this['props'], callback: () => void) {
+    const queue: PointerEventQueue = this.state._editableLayerState.inputQueue;
+    const previousEdit = queue.latestEdit;
     const previous = this._inputProps;
     this._inputProps = props;
     try {
       callback();
     } finally {
       this._inputProps = previous;
+    }
+    // Deck defers setProps until the next frame. Apply the app's replacement before
+    // another queued gesture can start picking against the previous collection.
+    if (
+      queue.latestEdit &&
+      queue.latestEdit !== previousEdit &&
+      queue.latestEdit !== this.props.data
+    ) {
+      this.context.layerManager.updateLayers();
     }
   }
 
@@ -629,16 +643,23 @@ export abstract class EditableLayer<
             if (down) down.picks = [];
           }
           const stalePick = pickData !== current.props.data;
-          // Reject an outdated press before it becomes the drag anchor. Once established,
-          // the drag must survive the app applying its own edits on each move.
           if (press && (data !== pickData || stalePick)) {
-            current._cancelDrag();
-            return;
+            if (!queue.followsEdit(data, current.props.data)) {
+              current._cancelDrag();
+              return;
+            }
+            // A drawing can start over the preceding drawing. Keep the original location
+            // but never treat a newly added or shifted feature as the pressed target.
+            for (const sample of [down, pointer]) {
+              if (sample && (stalePick || !hasSamePickTargets(sample.picks, data, pickData))) {
+                sample.picks = [];
+              }
+            }
           }
           if (
             isClick &&
             pointer?.picks.length &&
-            (stalePick || !hasSameClickTargets(pointer.picks, data, pickData))
+            (stalePick || !hasSamePickTargets(pointer.picks, data, pickData))
           ) {
             return;
           }

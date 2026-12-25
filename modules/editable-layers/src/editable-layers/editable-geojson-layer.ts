@@ -692,6 +692,13 @@ export class EditableGeoJsonLayer extends EditableLayer<
         this.setNeedsUpdate();
         if (editAction.updatedData && typeof editAction.updatedData === 'object') {
           this.state.dragEdits?.add(editAction.updatedData);
+          // A tentative hover echoes the current collection, including external replacements.
+          if (this._inputProps && editAction.updatedData !== props.data) {
+            this.state._editableLayerState.inputQueue.recordEdit(
+              props.data,
+              editAction.updatedData
+            );
+          }
         }
         props.onEdit(editAction);
       },
