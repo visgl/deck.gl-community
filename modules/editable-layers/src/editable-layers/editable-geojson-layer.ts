@@ -144,6 +144,7 @@ function getEditHandleRadius(handle) {
 export type EditableGeoJsonLayerProps<DataT = any> = EditableLayerProps & {
   data: DataT;
   mode?: any;
+  /** Mode settings. WebGPU uses the settings in effect when each input arrived. */
   modeConfig?: any;
   selectedFeatureIndexes?: number[];
   /** Reports proposed edits. On WebGPU, pointer edits arrive after asynchronous picking. */
@@ -662,7 +663,8 @@ export class EditableGeoJsonLayer extends EditableLayer<
 
   getModeProps<DataT>(props: EditableGeoJsonLayerProps<DataT>): ModeProps<DataT> {
     return {
-      modeConfig: props.modeConfig,
+      // A delayed polygon completion must keep its operation, even if the toolbar changed.
+      modeConfig: this._inputProps ? this._inputProps.modeConfig : props.modeConfig,
       data: props.data,
       selectedIndexes: props.selectedFeatureIndexes,
       lastPointerMoveEvent: this.state.lastPointerMoveEvent,
@@ -852,18 +854,22 @@ export class EditableGeoJsonLayer extends EditableLayer<
   onLayerKeyUp(event: KeyboardEvent): void {
     if (event.key === 'Escape') {
       this._cancelPendingInput();
-      this.setState({isDraggingWithPrimaryButton: false, dragEdits: undefined});
-      this._resetPointerDownState();
+      this._cancelDrag(event);
+      return;
     }
     this.getActiveMode().handleKeyUp(event, this.getModeProps(this.props));
   }
 
-  _onpancancel(event: MjolnirGestureEvent): void {
-    if (this.state.isDraggingWithPrimaryButton) {
-      // Edit modes expose cancellation through their existing Escape handler.
-      this.onLayerKeyUp(createEscapeEvent());
+  protected _cancelDrag(escape?: KeyboardEvent): void {
+    super._cancelDrag();
+    if (escape || this.state.isDraggingWithPrimaryButton) {
+      // Modes use Escape to roll back a drag. A failed pick only cancels that drag.
+      this.setState({isDraggingWithPrimaryButton: false, dragEdits: undefined});
+      this.getActiveMode().handleKeyUp(
+        escape ?? createEscapeEvent(),
+        this.getModeProps(this.props)
+      );
     }
-    super._onpancancel(event);
   }
 
   onStartDragging(event: StartDraggingEvent): void {
@@ -887,7 +893,7 @@ export class EditableGeoJsonLayer extends EditableLayer<
   onDragging(event: DraggingEvent): void {
     if (this.state.isDraggingWithPrimaryButton && event.sourceEvent?.buttons === 0) {
       // Recover an accepted drag whose release was consumed outside the canvas.
-      this.onLayerKeyUp(createEscapeEvent());
+      this._cancelDrag();
     }
     if (!this.state.isDraggingWithPrimaryButton || !isPrimaryButtonEvent(event)) {
       return;
@@ -900,11 +906,11 @@ export class EditableGeoJsonLayer extends EditableLayer<
     if (!this.state.isDraggingWithPrimaryButton) {
       return;
     }
-    this.setState({isDraggingWithPrimaryButton: false, dragEdits: undefined});
     if (!isPrimaryButtonEvent(event)) {
-      this.onLayerKeyUp(createEscapeEvent());
+      this._cancelDrag();
       return;
     }
+    this.setState({isDraggingWithPrimaryButton: false, dragEdits: undefined});
     this.getActiveMode().handleStopDragging(event, this.getModeProps(this.props));
   }
 

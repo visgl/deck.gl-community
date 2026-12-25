@@ -489,6 +489,39 @@ test('hiding an unfinished measurement sends Escape with working event methods',
   expect(layer.state.isDraggingWithPrimaryButton).toBe(false);
 });
 
+test('queued WebGPU edits use the settings at input time and the current layer callback', async () => {
+  const {layer: base, mode} = createGestureLayer();
+  const layer = base.clone({modeConfig: {booleanOperation: 'union'}});
+  layer.context = base.context;
+  layer.state = base.state;
+  Object.assign(layer.context, {device: {type: 'webgpu'}});
+  Object.assign(layer.context.deck, {pickObjectAsync: vi.fn().mockResolvedValue(null)});
+  vi.spyOn(layer, 'getSubLayers').mockReturnValue([]);
+  layer._onclick(createGestureEvent());
+  layer._onkeyup({srcEvent: {key: 'Enter'}} as any);
+
+  const onEdit = vi.fn();
+  const next = layer.clone({modeConfig: {booleanOperation: 'difference'}, onEdit});
+  next.context = layer.context;
+  next.state = layer.state;
+  vi.spyOn(layer, 'getCurrentLayer').mockReturnValue(next);
+  vi.spyOn(next, 'getSubLayers').mockReturnValue([]);
+  next.updateState({
+    props: next.props,
+    oldProps: layer.props,
+    changeFlags: {propsOrDataChanged: true},
+    context: next.context
+  } as any);
+  next._onclick(createGestureEvent());
+  await vi.waitFor(() => expect(mode.handleClick).toHaveBeenCalledTimes(2));
+  const [first, second] = mode.handleClick.mock.calls;
+  expect(first[1].modeConfig.booleanOperation).toBe('union');
+  expect(mode.handleKeyUp.mock.calls[0][1].modeConfig.booleanOperation).toBe('union');
+  expect(second[1].modeConfig.booleanOperation).toBe('difference');
+  first[1].onEdit({editType: 'addFeature'});
+  expect(onEdit).toHaveBeenCalledOnce();
+});
+
 test.each([
   ['different id', false],
   ['anonymous replacement', false],
