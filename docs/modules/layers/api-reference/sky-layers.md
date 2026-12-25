@@ -51,16 +51,25 @@ new Deck({views: new GlobeView(), layers: [tiles, new SkyLayer()]});
 
 `tiles` is any globe surface: a `TileLayer` of bitmaps, a `Tile3DLayer` or a textured sphere.
 `SkyLayer` adds stars, sun, moon, clouds and a `GlobeAtmosphereLayer` lit by the sun at the
-current time. Pass `timestamp` to choose another time. The globe atmosphere draws:
+current time. Pass `timestamp` to choose another time.
 
-- a thin blue limb on the sunlit edge of the planet, and
-- a night side that darkens the layers below it.
+The default globe atmosphere approximates Earth's thin blue rim. The glow is strongest
+at the sunlit horizon and faint on the night side. The halo fades to zero 100 km above
+the surface, matching the outer height used by luma.gl's local atmosphere model.
 
-The night is strongest from space and fades out as the camera descends, so that places near the
-ground are fully lit. Below 120 km both effects are off and the layer does not draw.
+The night side darkens earlier layers. As the camera descends, night shading and the halo
+fade out independently. The halo fades between about 1,900 km and 127 km above Earth
+(0.3 to 0.02 planet radii). With the default settings the layer skips its draw below 120 km.
+
+Set `haloHeight` in metres to change the reach of the glow without moving the rim.
+
+```ts
+new SkyLayer({atmosphere: {haloHeight: 0}}); // Keep the rim and night shading only
+new SkyLayer({atmosphere: {haloHeight: 1.6e6}}); // Wide, stylized glow
+```
 
 The layer ray-traces a thin shell from one full-screen triangle. It has no geometry, and the sun,
-night, limb and opacity are uniforms, so zooming and animating time compile no shaders and
+night, limb, halo and opacity are uniforms, so zooming and animating time compile no shaders and
 upload no geometry. The pass ignores depth so that it can shade tall 3D tiles. It does not write
 depth and does not participate in picking.
 
@@ -73,9 +82,10 @@ the flat `AtmosphereLayer`, which has no night side, so even `nightFade: [0, 0]`
 | Prop | Default | Description |
 | --- | --- | --- |
 | `sunDirection` | from `SkyLayer` | Globe-centered unit vector toward the sun, from `skyDirectionToGlobe`. `SkyLayer` computes it from `timestamp`; an `atmosphere.sunDirection` overrides it for the globe atmosphere only. Flat maps ignore it, because they use a local east/north/up sun |
-| `color` | `[0.4, 0.65, 1]` | Linear RGB color of the sunlit limb |
-| `intensity` | `1` | Limb glow multiplier |
+| `color` | `[0.4, 0.65, 1]` | Linear RGB color of the sunlit limb and halo |
+| `intensity` | `1` | Brightness multiplier for the limb and halo |
 | `height` | `32000` | Displayed shell height in metres, about 1.005 Earth radii |
+| `haloHeight` | `100000` | Outer height of the halo above the surface in metres. Zero or negative values turn it off |
 | `planetRadius` | `6371000` | Planet radius in metres |
 | `nightDarkness` | `0.85` | Fraction of light removed on the night side. `0` turns the night off |
 | `nightFade` | `[1500000, 12000000]` | Camera altitudes in metres over which the night fades in. It ends at zoom 12, where `GlobeView` turns flat |
@@ -89,7 +99,7 @@ background, for example `style: {background: 'black'}` on `Deck`, so that they s
 | `SkyLayer` | Composite sky with one observer and astronomical clock |
 | `AtmosphereLayer`, `CloudLayer` | Local atmospheric scattering and clouds |
 | `GlobeCloudLayer` | Spherical cloud shell |
-| `GlobeAtmosphereLayer` | Sunlit limb and night-side shading on a globe |
+| `GlobeAtmosphereLayer` | Sunlit limb, soft halo and night-side shading on a globe |
 | `SunLayer`, `MoonLayer` | Sun and moon disks |
 | `StarfieldLayer` | Stellar catalog rendered in observer coordinates |
 
