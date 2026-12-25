@@ -439,6 +439,11 @@ the layer estimates the hit from projected handles and selected geometry. At hig
 with custom rendering, this estimate can differ from the visible boundary. The edit itself
 uses the GPU result.
 
+During a WebGPU drag, pass the `updatedData` from `onEdit` back to the layer. If you rebuild
+the selected features yourself, preserve each feature's GeoJSON `id`. Replacing a selected
+feature without a stable ID can cancel the drag so a delayed release cannot edit a new
+feature at the same index.
+
 ### 3D Terrain Support
 
 `EditableGeoJsonLayer` automatically detects when other layers in the deck have `pickable: '3d'` set (e.g. Google 3D Tiles) and uses deck.gl's 3D picking to obtain accurate map coordinates on the terrain surface. No additional configuration is needed on the editable layer itself.

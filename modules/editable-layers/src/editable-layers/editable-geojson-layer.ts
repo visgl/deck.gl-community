@@ -105,6 +105,13 @@ function unwrapGuide(guideMaybeWrapped) {
   return guideMaybeWrapped;
 }
 
+function createEscapeEvent(): KeyboardEvent {
+  // Some edit modes call stopPropagation. Node has Event but no KeyboardEvent.
+  return typeof KeyboardEvent === 'undefined'
+    ? (Object.assign(new Event('keyup'), {key: 'Escape'}) as KeyboardEvent)
+    : new KeyboardEvent('keyup', {key: 'Escape'});
+}
+
 function getEditHandleColor(handle) {
   switch (handle.properties.editHandleType) {
     case 'existing':
@@ -307,6 +314,8 @@ export class EditableGeoJsonLayer extends EditableLayer<
     // deck.gl transfers layer state when replacing an instance during a gesture.
     isDraggingWithPrimaryButton: boolean;
     cursor?: 'grabbing' | 'grab' | null;
+    // Allow a controlled component to apply any pending edit from this gesture.
+    dragEdits?: WeakSet<object>;
     mode: GeoJsonEditModeType;
     lastPointerMoveEvent: PointerMoveEvent;
     tentativeFeature?: Feature;
@@ -425,7 +434,7 @@ export class EditableGeoJsonLayer extends EditableLayer<
       // Clear click-to-draw state even when no pan gesture is active.
       queueMicrotask(() => {
         const currentLayer = (this.getCurrentLayer() || this) as this;
-        currentLayer.onLayerKeyUp({key: 'Escape'} as KeyboardEvent);
+        currentLayer.onLayerKeyUp(createEscapeEvent());
       });
     }
 
@@ -435,10 +444,13 @@ export class EditableGeoJsonLayer extends EditableLayer<
       const selectionChanged =
         selected !== previous &&
         (selected.length !== previous.length || selected.some((index, i) => index !== previous[i]));
-      if (context.device?.type === 'webgpu' && selectionChanged) {
+      if (
+        context.device?.type === 'webgpu' &&
+        (selectionChanged || this._hasReplacedDragTarget(props.data, selected))
+      ) {
         this._cancelPendingInput();
         if (this.state.isDraggingWithPrimaryButton) {
-          this.onLayerKeyUp({key: 'Escape'} as KeyboardEvent);
+          this.onLayerKeyUp(createEscapeEvent());
         }
       }
       const modePropChanged = Object.keys(oldProps).length === 0 || props.mode !== oldProps.mode;
@@ -470,7 +482,7 @@ export class EditableGeoJsonLayer extends EditableLayer<
         if (mode !== this.state.mode) {
           this._cancelPendingInput();
           if (this.state.isDraggingWithPrimaryButton) {
-            this.onLayerKeyUp({key: 'Escape'} as KeyboardEvent);
+            this.onLayerKeyUp(createEscapeEvent());
           }
           this.setState({mode, cursor: null, isDraggingWithPrimaryButton: false});
         }
@@ -666,6 +678,9 @@ export class EditableGeoJsonLayer extends EditableLayer<
         // This supports double-click where we need to ensure that there's a re-render between the two clicks
         // even though the data wasn't changed, just the internal tentative feature.
         this.setNeedsUpdate();
+        if (editAction.updatedData && typeof editAction.updatedData === 'object') {
+          this.state.dragEdits?.add(editAction.updatedData);
+        }
         props.onEdit(editAction);
       },
       onUpdateCursor: (cursor: string | null | undefined) => {
@@ -822,10 +837,22 @@ export class EditableGeoJsonLayer extends EditableLayer<
     }
   }
 
+  private _hasReplacedDragTarget(data: SimpleFeatureCollection, selected: number[]): boolean {
+    const {dragEdits, selectedFeatures} = this.state;
+    if (!dragEdits || dragEdits.has(data)) return false;
+    // A new feature can occupy the pressed index while a pan sample is in flight.
+    // Preserve unchanged rows and stable GeoJSON IDs, including numeric zero.
+    return selected.some((index, i) => {
+      const before = selectedFeatures[i];
+      const after = data?.features?.[index];
+      return before !== after && (before?.id == null || before.id !== after?.id);
+    });
+  }
+
   onLayerKeyUp(event: KeyboardEvent): void {
     if (event.key === 'Escape') {
       this._cancelPendingInput();
-      this.setState({isDraggingWithPrimaryButton: false});
+      this.setState({isDraggingWithPrimaryButton: false, dragEdits: undefined});
       this._resetPointerDownState();
     }
     this.getActiveMode().handleKeyUp(event, this.getModeProps(this.props));
@@ -834,7 +861,7 @@ export class EditableGeoJsonLayer extends EditableLayer<
   _onpancancel(event: MjolnirGestureEvent): void {
     if (this.state.isDraggingWithPrimaryButton) {
       // Edit modes expose cancellation through their existing Escape handler.
-      this.onLayerKeyUp({key: 'Escape'} as KeyboardEvent);
+      this.onLayerKeyUp(createEscapeEvent());
     }
     super._onpancancel(event);
   }
@@ -843,7 +870,13 @@ export class EditableGeoJsonLayer extends EditableLayer<
     // A native context menu may swallow pointerup, leaving the recognizer active on hover.
     const isDraggingWithPrimaryButton =
       isPrimaryButtonEvent(event) && event.sourceEvent?.buttons !== 0;
-    this.setState({isDraggingWithPrimaryButton});
+    this.setState({
+      isDraggingWithPrimaryButton,
+      dragEdits:
+        isDraggingWithPrimaryButton && this.context.device?.type === 'webgpu'
+          ? new WeakSet<object>()
+          : undefined
+    });
     if (!isDraggingWithPrimaryButton) {
       return;
     }
@@ -854,7 +887,7 @@ export class EditableGeoJsonLayer extends EditableLayer<
   onDragging(event: DraggingEvent): void {
     if (this.state.isDraggingWithPrimaryButton && event.sourceEvent?.buttons === 0) {
       // Recover an accepted drag whose release was consumed outside the canvas.
-      this.onLayerKeyUp({key: 'Escape'} as KeyboardEvent);
+      this.onLayerKeyUp(createEscapeEvent());
     }
     if (!this.state.isDraggingWithPrimaryButton || !isPrimaryButtonEvent(event)) {
       return;
@@ -867,9 +900,9 @@ export class EditableGeoJsonLayer extends EditableLayer<
     if (!this.state.isDraggingWithPrimaryButton) {
       return;
     }
-    this.setState({isDraggingWithPrimaryButton: false});
+    this.setState({isDraggingWithPrimaryButton: false, dragEdits: undefined});
     if (!isPrimaryButtonEvent(event)) {
-      this.onLayerKeyUp({key: 'Escape'} as KeyboardEvent);
+      this.onLayerKeyUp(createEscapeEvent());
       return;
     }
     this.getActiveMode().handleStopDragging(event, this.getModeProps(this.props));
