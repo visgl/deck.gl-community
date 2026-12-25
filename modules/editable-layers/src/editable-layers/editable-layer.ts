@@ -62,10 +62,21 @@ function hasSameClickTargets(
   if (inputData === pickData) return true;
   const before = getEditableRows(inputData);
   const after = getEditableRows(pickData);
-  return picks.every(
-    ({isGuide, index, object}) =>
-      !isGuide && object && before?.[index] === object && after?.[index] === object
-  );
+  if (!before || !after) return false;
+
+  let hasDataHit = false;
+  for (const {isGuide, index, object} of picks) {
+    if (isGuide) {
+      // A guide index belongs to the generated handles, not the feature collection.
+      // Its owner may differ from the feature underneath it when shapes overlap.
+      const owner = object?.properties?.featureIndex;
+      if (owner >= 0 && (!before[owner] || before[owner] !== after[owner])) return false;
+    } else {
+      if (!object || before[index] !== object || after[index] !== object) return false;
+      hasDataHit = true;
+    }
+  }
+  return hasDataHit;
 }
 
 type TouchActionLease = {
@@ -214,7 +225,8 @@ export abstract class EditableLayer<
     const {eventTarget, deckEventRoot} = this.state._editableLayerState;
     const nextTarget = this.props.eventTarget || deckEventRoot;
     if (params.oldProps.visible && !params.props.visible) {
-      this._cancelPendingInput();
+      // A hidden layer will miss the release event on either device.
+      this._onpancancel({} as MjolnirGestureEvent);
     }
     if (nextTarget !== eventTarget) {
       this._removeEventHandlers();
@@ -543,6 +555,19 @@ export abstract class EditableLayer<
     const isClick = event.type === 'click' || event.type === 'dblclick';
     const data = this.props.data;
     const sourceEvent = 'srcEvent' in event ? event.srcEvent : event;
+    // The camera can keep moving while earlier GPU readbacks drain.
+    const {viewport} = this.context;
+    const capture = (screenCoords: ScreenCoordinates) => {
+      const terrain = this._getTerrainQuery(screenCoords);
+      return {
+        screenCoords,
+        sourceEvent,
+        terrain,
+        mapCoords: terrain ? null : unprojectOnTargetPlane(viewport, screenCoords)
+      };
+    };
+    const input = capture(screen);
+    const pressInput = press && capture(press);
     const queue: PointerEventQueue = this.state._editableLayerState.inputQueue;
     queue.enqueue({
       coalesce:
@@ -555,12 +580,33 @@ export abstract class EditableLayer<
         try {
           const layer = (this.getCurrentLayer() || this) as this;
           const pickData = layer.props.data;
+          const canPick = () => {
+            if (!isCurrent()) return false;
+            const current = (this.getCurrentLayer() || this).context.viewport;
+            return (
+              viewport === current ||
+              (viewport.id === current.id &&
+                viewport.x === current.x &&
+                viewport.y === current.y &&
+                viewport.equals?.(current))
+            );
+          };
           const [pointer, down] = await Promise.all([
-            layer._pickPointerAsync(screen, sourceEvent, isCurrent),
-            press && layer._pickPointerAsync(press, sourceEvent, isCurrent)
+            layer._pickPointerAsync(input, canPick),
+            pressInput && layer._pickPointerAsync(pressInput, canPick)
           ]);
           if (!isCurrent()) return;
           const current = (this.getCurrentLayer() || this) as this;
+          // The view may change between the two readbacks. Flat-map drawing can
+          // still use the original locations, but neither pixel identifies a target.
+          if (!canPick()) {
+            if (input.terrain || pressInput?.terrain) {
+              dispatch(current, null, null);
+              return;
+            }
+            if (pointer) pointer.picks = [];
+            if (down) down.picks = [];
+          }
           const stalePick = pickData !== current.props.data;
           // Reject an outdated press before it becomes the drag anchor. Once established,
           // the drag must survive the app applying its own edits on each move.
@@ -608,16 +654,25 @@ export abstract class EditableLayer<
   }
 
   private async _pickPointerAsync(
-    screenCoords: ScreenCoordinates,
-    sourceEvent: Event,
-    isCurrent: () => boolean
+    input: {
+      screenCoords: ScreenCoordinates;
+      sourceEvent: Event;
+      terrain: ReturnType<EditableLayer['_getTerrainQuery']>;
+      mapCoords: Position | null;
+    },
+    canPick: () => boolean
   ): Promise<BasePointerEvent | null> {
-    const terrain = this._getTerrainQuery(screenCoords);
-    const mapCoords = terrain
-      ? (await this.context.deck.pickObjectAsync(terrain))?.coordinate?.slice(0, 2)
-      : unprojectOnTargetPlane(this.context.viewport, screenCoords);
-    if (!isCurrent() || !mapCoords) return null;
-    const picks = await this.getPicksAsync(screenCoords);
+    const {screenCoords, sourceEvent, terrain} = input;
+    let mapCoords = input.mapCoords;
+    if (terrain) {
+      // Depth is only meaningful for the camera that produced the screen pixel.
+      if (!canPick()) return null;
+      const hit = await this.context.deck.pickObjectAsync(terrain);
+      if (!hit?.coordinate) return null;
+      mapCoords = hit.coordinate.slice(0, 2);
+    }
+    if (!mapCoords) return null;
+    const picks = canPick() ? await this.getPicksAsync(screenCoords) : [];
     return {screenCoords, mapCoords, picks, sourceEvent};
   }
 

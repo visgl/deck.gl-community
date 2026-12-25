@@ -8,6 +8,9 @@ import {DrawRectangleMode} from '../../src/edit-modes/draw-rectangle-mode';
 import {ModifyMode} from '../../src/edit-modes/modify-mode';
 import {ViewMode} from '../../src/edit-modes/view-mode';
 import {TranslateMode} from '../../src/edit-modes/translate-mode';
+import {ScaleMode} from '../../src/edit-modes/scale-mode';
+import {RotateMode} from '../../src/edit-modes/rotate-mode';
+import {ResizeCircleMode} from '../../src/edit-modes/resize-circle-mode';
 import {TransformMode} from '../../src/edit-modes/transform-mode';
 import {
   createClickEvent,
@@ -402,4 +405,94 @@ test('WebGPU reserves presses inside a wide selected point, but leaves the backg
   vi.spyOn(layer, 'project').mockReturnValue([100, 100]);
   expect(layer._ownsPointerDown({} as MouseEvent, [116, 100])).toBe(true);
   expect(layer._ownsPointerDown({} as MouseEvent, [126, 100])).toBe(false);
+});
+
+test.each([
+  {units: 'pixels', value: 5, scale: 1, min: 1, max: 1000, pixels: 5},
+  {units: 'meters', value: 12, scale: 2, min: 1, max: 1000, pixels: 12},
+  {units: 'common', value: 2, scale: 1, min: 1, max: 1000, pixels: 8},
+  {units: 'pixels', value: 1, scale: 1, min: 4, max: 20, pixels: 4},
+  {units: 'pixels', value: 5, scale: 3, min: 4, max: 8, pixels: 8}
+])('WebGPU press uses rendered handle size and leaves background drags to the map ($units, $pixels px)', ({
+  units,
+  value,
+  scale,
+  min,
+  max,
+  pixels
+}) => {
+  const handle = {
+    type: 'Feature',
+    geometry: {type: 'Point', coordinates: [0, 0]},
+    properties: {guideType: 'editHandle', editHandleType: 'existing', featureIndex: 0}
+  };
+  const layer = new EditableGeoJsonLayer({
+    id: 'sized',
+    data: createFeatureCollection(),
+    mode: ModifyMode,
+    selectedFeatureIndexes: [0],
+    pickingRadius: 2,
+    editHandlePointRadiusUnits: units,
+    editHandlePointRadiusScale: scale,
+    editHandlePointRadiusMinPixels: min,
+    editHandlePointRadiusMaxPixels: max,
+    editHandlePointOutline: false,
+    getEditHandlePointRadius: feature => (feature === handle ? value : 0)
+  });
+  layer.state = {mode: new ModifyMode()} as any;
+  layer.context = {
+    device: {type: 'webgpu'},
+    viewport: {unproject: coords => coords, metersPerPixel: 2, scale: 4}
+  } as any;
+  vi.spyOn(layer, 'getSubLayers').mockReturnValue([
+    {id: 'sized-guides', props: {data: {features: [handle]}}} as any
+  ]);
+  vi.spyOn(layer, 'project').mockReturnValue([50, 50]);
+  expect(layer._ownsPointerDown({} as MouseEvent, [50 + pixels + 2, 50])).toBe(true);
+  expect(layer._ownsPointerDown({} as MouseEvent, [50 + pixels + 3, 50])).toBe(false);
+});
+
+test.each(['webgl', 'webgpu'])('hiding an active %s drag cancels it and clears the press', type => {
+  const {layer, mode} = createGestureLayer();
+  layer._onpanstart(createGestureEvent({button: 0, buttons: 1}));
+  expect(layer.state.isDraggingWithPrimaryButton).toBe(true);
+  Object.assign(layer.context, {device: {type}});
+  layer.updateState({
+    props: {...layer.props, visible: false},
+    oldProps: layer.props,
+    changeFlags: {propsOrDataChanged: true},
+    context: layer.context
+  } as any);
+  expect(mode.handleKeyUp).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({key: 'Escape'}),
+    expect.anything()
+  );
+  expect(layer.state.isDraggingWithPrimaryButton).toBe(false);
+  expect(layer.state._editableLayerState.pointerDownMapCoords).toBeNull();
+  layer._onpanend(createGestureEvent());
+  expect(mode.handleStopDragging).not.toHaveBeenCalled();
+});
+
+test('WebGPU coalesces only built-in anchored drags and preserves custom and freehand samples', () => {
+  class CustomTransformMode extends TransformMode {}
+  class TestLayer extends EditableGeoJsonLayer {
+    static layerName = 'TestLayer';
+    coalesces() {
+      return this._canCoalesceDrag();
+    }
+  }
+  const layer = new TestLayer({data: createFeatureCollection()});
+  for (const mode of [
+    new TransformMode(),
+    new ScaleMode(),
+    new RotateMode(),
+    new ResizeCircleMode()
+  ]) {
+    layer.state = {mode} as any;
+    expect(layer.coalesces()).toBe(true);
+  }
+  for (const mode of [new CustomTransformMode(), new DrawPolygonByDraggingMode()]) {
+    layer.state = {mode} as any;
+    expect(layer.coalesces()).toBe(false);
+  }
 });

@@ -29,6 +29,7 @@ import {TranslateMode} from '../edit-modes/translate-mode';
 import {ModifyMode} from '../edit-modes/modify-mode';
 import {ScaleMode} from '../edit-modes/scale-mode';
 import {RotateMode} from '../edit-modes/rotate-mode';
+import {ResizeCircleMode} from '../edit-modes/resize-circle-mode';
 import {DuplicateMode} from '../edit-modes/duplicate-mode';
 import {SplitPolygonMode} from '../edit-modes/split-polygon-mode';
 import {ExtrudeMode} from '../edit-modes/extrude-mode';
@@ -434,7 +435,7 @@ export class EditableGeoJsonLayer extends EditableLayer<
       const selectionChanged =
         selected !== previous &&
         (selected.length !== previous.length || selected.some((index, i) => index !== previous[i]));
-      if (context.device?.type === 'webgpu' && (selectionChanged || !props.visible)) {
+      if (context.device?.type === 'webgpu' && selectionChanged) {
         this._cancelPendingInput();
         if (this.state.isDraggingWithPrimaryButton) {
           this.onLayerKeyUp({key: 'Escape'} as KeyboardEvent);
@@ -523,16 +524,11 @@ export class EditableGeoJsonLayer extends EditableLayer<
     // Only approximate handle bounds for gesture routing. The edit uses the actual GPU pick.
     const guides = this.getSubLayers().find(layer => layer.id === `${this.id}-guides`);
     const features = (guides?.props.data as FeatureCollection)?.features || [];
-    const radius =
-      this.props.pickingRadius +
-      (this.props.editHandleType === 'icon'
-        ? (this.props.getEditHandleIconSize * this.props.editHandleIconSizeScale) / 2
-        : this.props.editHandlePointRadiusMaxPixels);
     const index = features.findIndex(feature => {
       if (feature.geometry?.type !== 'Point' || feature.properties?.guideType !== 'editHandle')
         return false;
       const [px, py] = this.project(feature.geometry.coordinates);
-      return Math.hypot(px - x, py - y) <= radius;
+      return Math.hypot(px - x, py - y) <= this._getHandlePressRadius(feature);
     });
     if (index >= 0) {
       picks.unshift({index, isGuide: true, object: features[index]});
@@ -559,6 +555,42 @@ export class EditableGeoJsonLayer extends EditableLayer<
     return pointer;
   }
 
+  private _sizeInPixels(value: number, units: string, min = 0, max = Infinity): number {
+    const {metersPerPixel, scale} = this.context.viewport;
+    const pixels =
+      units === 'meters' ? value / metersPerPixel : units === 'common' ? value * scale : value;
+    return Math.min(max, Math.max(min, pixels || 0));
+  }
+
+  private _getHandlePressRadius(handle: Feature): number {
+    const props = this.props;
+    if (props.editHandleType === 'icon') {
+      const size = this._sizeInPixels(
+        props.getEditHandleIconSize * props.editHandleIconSizeScale,
+        props.editHandleIconSizeUnits
+      );
+      return props.pickingRadius + size / 2;
+    }
+    const accessor = props.getEditHandlePointRadius;
+    const radius = typeof accessor === 'function' ? accessor(handle) : accessor;
+    const pixels = this._sizeInPixels(
+      radius * props.editHandlePointRadiusScale,
+      props.editHandlePointRadiusUnits,
+      props.editHandlePointRadiusMinPixels,
+      props.editHandlePointRadiusMaxPixels
+    );
+    // ScatterplotLayer applies half the outline width outside the clamped circle.
+    const outline = props.editHandlePointOutline
+      ? this._sizeInPixels(
+          props.editHandlePointStrokeWidth * props.lineWidthScale,
+          props.lineWidthUnits,
+          props.lineWidthMinPixels,
+          props.lineWidthMaxPixels
+        )
+      : 0;
+    return props.pickingRadius + pixels + outline / 2;
+  }
+
   // Include rendered point and line sizes when the user touches a feature away from
   // its center. At high pitch this remains an estimate for routing the gesture.
   private _getPressRadius(feature: Feature): number {
@@ -568,13 +600,12 @@ export class EditableGeoJsonLayer extends EditableLayer<
     const isPolygon = type === 'Polygon' || type === 'MultiPolygon';
     const accessor = isPoint ? props.getRadius : props.getLineWidth;
     const value = typeof accessor === 'function' ? accessor(feature, true, props.mode) : accessor;
-    const {metersPerPixel, scale} = this.context.viewport;
-    const units = isPoint ? 'meters' : props.lineWidthUnits;
-    const factor = units === 'meters' ? 1 / metersPerPixel : units === 'common' ? scale : 1;
-    const size = value * (isPoint ? props.pointRadiusScale : props.lineWidthScale) * factor;
-    const min = isPoint ? props.pointRadiusMinPixels : props.lineWidthMinPixels;
-    const max = isPoint ? props.pointRadiusMaxPixels : props.lineWidthMaxPixels;
-    const pixels = Math.min(max, Math.max(min, size || 0));
+    const pixels = this._sizeInPixels(
+      value * (isPoint ? props.pointRadiusScale : props.lineWidthScale),
+      isPoint ? 'meters' : props.lineWidthUnits,
+      isPoint ? props.pointRadiusMinPixels : props.lineWidthMinPixels,
+      isPoint ? props.pointRadiusMaxPixels : props.lineWidthMaxPixels
+    );
     const extra = isPolygon ? props.pickingLineWidthExtraPixels : 0;
     return props.pickingRadius + (isPoint ? pixels : pixels / 2 + extra);
   }
@@ -583,7 +614,15 @@ export class EditableGeoJsonLayer extends EditableLayer<
     // These modes move from an anchor to the latest position. Keep every freehand
     // sample and leave custom modes in control of their own sampling.
     const mode = this.state.mode?.constructor;
-    return mode === ModifyMode || mode === TranslateMode || mode === DrawRectangleMode;
+    return (
+      mode === ModifyMode ||
+      mode === TranslateMode ||
+      mode === DrawRectangleMode ||
+      mode === TransformMode ||
+      mode === ScaleMode ||
+      mode === RotateMode ||
+      mode === ResizeCircleMode
+    );
   }
 
   protected async getPicksAsync(screen: ScreenCoordinates) {

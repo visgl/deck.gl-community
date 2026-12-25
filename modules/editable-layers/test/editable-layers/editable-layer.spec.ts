@@ -524,6 +524,72 @@ function deferredPick() {
   return {promise, resolve};
 }
 
+test('WebGPU keeps queued clicks and drag anchors on the original map after camera motion', async () => {
+  const pick = setupWebGPUInput();
+  const blocked = deferredPick();
+  pick.mockReturnValueOnce(blocked.promise);
+  const click = vi.spyOn(layer, 'onLayerClick');
+  const start = vi.spyOn(layer, 'onStartDragging');
+  const view = {width: 800, height: 600, longitude: -122, latitude: 37, zoom: 12};
+  const original = new WebMercatorViewport(view);
+  layer.context = {...layer.context, viewport: original};
+  layer._onclick({...makeMockGestureEvent('click'), type: 'click'});
+  layer._onclick({...makeMockGestureEvent('click'), type: 'click'});
+  layer._onpanstart({...makeMockGestureEvent('panstart'), deltaX: 7, deltaY: 10});
+  layer.context = {...layer.context, viewport: new WebMercatorViewport({...view, zoom: 13})};
+  blocked.resolve(MOCK_EVENT_PICK);
+
+  await vi.waitFor(() => expect(start).toHaveBeenCalledOnce());
+  expect(pick).toHaveBeenCalledOnce();
+  expect(click).toHaveBeenCalledTimes(2);
+  const mapCoords = original.unproject(MOCK_EVENT_SCREEN_COORDS);
+  for (const [event] of click.mock.calls) {
+    expect(event).toMatchObject({mapCoords, picks: []});
+  }
+  expect(start.mock.calls[0][0]).toMatchObject({
+    mapCoords,
+    picks: [],
+    pointerDownMapCoords: original.unproject([43, 90]),
+    pointerDownPicks: []
+  });
+});
+
+test('WebGPU accepts hits when the viewport is replaced with an equivalent camera', async () => {
+  const pick = setupWebGPUInput();
+  const blocked = deferredPick();
+  pick.mockReturnValueOnce(blocked.promise);
+  const click = vi.spyOn(layer, 'onLayerClick');
+  const view = {width: 800, height: 600, longitude: -122, latitude: 37, zoom: 12};
+  layer.context = {...layer.context, viewport: new WebMercatorViewport(view)};
+  layer._onclick({...makeMockGestureEvent('click'), type: 'click'});
+  layer.context = {...layer.context, viewport: new WebMercatorViewport(view)};
+  blocked.resolve(MOCK_EVENT_PICK);
+
+  await vi.waitFor(() => expect(click).toHaveBeenCalledOnce());
+  expect(click.mock.calls[0][0].picks).toEqual([MOCK_EVENT_PICK]);
+});
+
+test('WebGPU drops in-flight and queued terrain clicks when the camera moves', async () => {
+  const pick = setupWebGPUInput();
+  const blocked = deferredPick();
+  pick.mockReturnValueOnce(blocked.promise);
+  mockContext.layerManager.getLayers.mockReturnValue([
+    {id: 'terrain', props: {pickable: '3d'}}
+  ] as any);
+  const click = vi.spyOn(layer, 'onLayerClick');
+  const key = vi.spyOn(layer, 'onLayerKeyUp');
+  layer._onclick({...makeMockGestureEvent('click'), type: 'click'});
+  layer._onclick({...makeMockGestureEvent('click'), type: 'click'});
+  layer._onkeyup({srcEvent: {key: 'Enter'}} as any);
+  mockContext.viewport = makeMockContext().viewport;
+  blocked.resolve({...MOCK_EVENT_PICK, coordinate: MOCK_TERRAIN_PICK_COORDS});
+
+  await vi.waitFor(() => expect(key).toHaveBeenCalledOnce());
+  expect(pick).toHaveBeenCalledOnce();
+  expect(click).not.toHaveBeenCalled();
+  expect(mockContext.viewport.unproject).not.toHaveBeenCalled();
+});
+
 test('WebGPU coalesces queued hover samples without dropping or reordering clicks and keys', async () => {
   const pick = setupWebGPUInput();
   const blocked = deferredPick();
@@ -707,4 +773,50 @@ test('WebGPU delivers queued clicks only for features unchanged at the same inde
   expect(click).toHaveBeenCalledWith(
     expect.objectContaining({picks: [expect.objectContaining({index: 0, object: first})]})
   );
+});
+
+test('WebGPU replays a guide click only with a stable data hit and no shifted owner', async () => {
+  const pick = setupWebGPUInput();
+  const blocked = deferredPick();
+  pick.mockReturnValueOnce(blocked.promise);
+  const first = {id: 1};
+  const removed = {id: 2};
+  const shifted = {id: 3};
+  const original = layer.clone({
+    data: {type: 'FeatureCollection', features: [first, removed, shifted]}
+  });
+  original.state = layer.state;
+  original.context = layer.context;
+  const replacement = original.clone({
+    data: {type: 'FeatureCollection', features: [first, shifted]}
+  });
+  replacement.state = original.state;
+  replacement.context = original.context;
+  const guide = (featureIndex: number) => ({
+    index: 7,
+    isGuide: true,
+    object: {properties: {guideType: 'editHandle', featureIndex}}
+  });
+  const stable = {index: 0, object: first};
+  const validHits = [guide(0), stable];
+  Object.assign(replacement, {
+    getPicksAsync: vi
+      .fn()
+      .mockResolvedValueOnce(validHits)
+      .mockResolvedValueOnce([guide(-1)])
+      .mockResolvedValueOnce([guide(0), {index: 1, object: shifted}])
+      .mockResolvedValueOnce([guide(1), stable])
+  });
+  const click = vi.spyOn(replacement, 'onLayerClick');
+  const key = vi.spyOn(replacement, 'onLayerKeyUp');
+  original.onLayerClick = () => {
+    vi.spyOn(original, 'getCurrentLayer').mockReturnValue(replacement);
+  };
+  // The first click removes the middle feature while four more clicks wait for picking.
+  for (let i = 0; i < 5; i++) original._onclick({...makeMockGestureEvent('click'), type: 'click'});
+  original._onkeyup({srcEvent: {key: 'Enter'}} as any);
+  blocked.resolve({...MOCK_EVENT_PICK, index: 1, object: removed});
+  await vi.waitFor(() => expect(key).toHaveBeenCalledOnce());
+  expect(click).toHaveBeenCalledOnce();
+  expect(click).toHaveBeenCalledWith(expect.objectContaining({picks: validHits}));
 });
