@@ -140,7 +140,12 @@ The `selectedFeatureIndexes` property distinguishes which features to treat as s
 
 - Selected features in mode `modify` will render edit handles. Only one feature may be selected while in mode `drawLineString` or `drawPolygon` to draw a feature.
 
-_Note: make sure to pass in the same array instance on each render if you are not changing selection. Otherwise, @deck.gl-community/editable-layers may clear state on every render (e.g. may clear a drawing in progress if the viewport changes)._
+Passing a new array with the same indexes in the same order preserves the selection.
+Supply a new array when the selection changes and a new `data` object when editing geometry.
+This lets `ModifyMode` reuse existing vertex handles while you move the pointer.
+
+If a style accessor depends on external state, include that state in its `updateTriggers` entry,
+for example `updateTriggers: {getEditHandlePointColor: [theme], getRadius: [scale]}`.
 
 #### `onEdit` (Function, optional)
 

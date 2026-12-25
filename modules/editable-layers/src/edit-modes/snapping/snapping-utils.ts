@@ -219,13 +219,13 @@ export function getSnapTargetHandles(
         feature.geometry.type === 'GeometryCollection'
       )
         continue;
-      handles.push(
-        ...getEditHandlesForGeometry(
-          feature.geometry as SimpleGeometry,
-          featureIndex ?? -1,
-          'snap-target'
-        )
-      );
+      for (const handle of getEditHandlesForGeometry(
+        feature.geometry,
+        featureIndex ?? -1,
+        'snap-target'
+      )) {
+        handles.push(handle);
+      }
     }
   }
   if ((props.modeConfig?.edgeSnapping || customSnapper) && props.lastPointerMoveEvent) {
