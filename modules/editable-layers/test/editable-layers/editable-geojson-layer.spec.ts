@@ -583,6 +583,7 @@ test('queued WebGPU edits use the settings at input time and the current layer c
 
 test('WebGPU keeps a second rectangle queued before the first drawing readback', async () => {
   const {layer: base} = createGestureLayer();
+  let pending = base;
   const layer = base.clone({
     data: {type: 'FeatureCollection', features: []},
     mode: DrawRectangleMode,
@@ -591,7 +592,7 @@ test('WebGPU keeps a second rectangle queued before the first drawing readback',
       const next = current.clone({data: updatedData});
       next.context = current.context;
       next.state = current.state;
-      current = next;
+      pending = next;
     }
   });
   let current = layer;
@@ -599,6 +600,12 @@ test('WebGPU keeps a second rectangle queued before the first drawing readback',
   layer.context = base.context;
   Object.assign(layer.context, {device: {type: 'webgpu'}});
   Object.assign(layer.context.deck, {pickObjectAsync: vi.fn().mockResolvedValue(null)});
+  // Deck applies setProps on its next layer update, even when the app responds immediately.
+  Object.assign(layer.context.layerManager, {
+    updateLayers: () => {
+      current = pending;
+    }
+  });
   vi.spyOn(layer, 'getCurrentLayer').mockImplementation(() => current);
 
   // Queue both drags before the first pick promise settles.

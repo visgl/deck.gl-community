@@ -397,12 +397,23 @@ export abstract class EditableLayer<
   protected _inputProps: this['props'] | null = null;
 
   private _withInputProps(props: this['props'], callback: () => void) {
+    const queue: PointerEventQueue = this.state._editableLayerState.inputQueue;
+    const previousEdit = queue.latestEdit;
     const previous = this._inputProps;
     this._inputProps = props;
     try {
       callback();
     } finally {
       this._inputProps = previous;
+    }
+    // Deck defers setProps until the next frame. Apply the app's replacement before
+    // another queued gesture can start picking against the previous collection.
+    if (
+      queue.latestEdit &&
+      queue.latestEdit !== previousEdit &&
+      queue.latestEdit !== this.props.data
+    ) {
+      this.context.layerManager.updateLayers();
     }
   }
 

@@ -6,6 +6,7 @@ import {Deck, OrthographicView} from '@deck.gl/core';
 import {expect, test} from 'vitest';
 import {requireWebGPUAdapter} from '../../../layers/test/common-layers/webgpu-test-utils';
 import {DrawPolygonMode} from '../../src/edit-modes/draw-polygon-mode';
+import {DrawRectangleMode} from '../../src/edit-modes/draw-rectangle-mode';
 import {TransformMode} from '../../src/edit-modes/transform-mode';
 import {TranslateMode} from '../../src/edit-modes/translate-mode';
 import {ModifyMode} from '../../src/edit-modes/modify-mode';
@@ -20,14 +21,19 @@ test('WebGPU draws and drags a polygon vertex without moving the camera', async 
   const edits: string[] = [];
   const errors: Error[] = [];
   let data: SimpleFeatureCollection = {type: 'FeatureCollection', features: []};
-  let mode: typeof DrawPolygonMode | typeof ModifyMode | typeof TranslateMode = DrawPolygonMode;
+  let mode:
+    | typeof DrawPolygonMode
+    | typeof ModifyMode
+    | typeof TranslateMode
+    | typeof DrawRectangleMode = DrawPolygonMode;
   const makeLayer = () =>
     new EditableGeoJsonLayer({
       id: 'edit',
       mode,
       coordinateSystem: 'cartesian',
       data,
-      selectedFeatureIndexes: data.features.length ? [0] : [],
+      modeConfig: mode === DrawRectangleMode ? {dragToDraw: true} : undefined,
+      selectedFeatureIndexes: data.features.length && mode !== DrawRectangleMode ? [0] : [],
       onEdit: action => {
         edits.push(action.editType);
         data = action.updatedData;
@@ -120,6 +126,24 @@ test('WebGPU draws and drags a polygon vertex without moving the camera', async 
     await expect.poll(() => edits, {timeout: 15000}).toContain('translated');
     expect(ring()[0][0]).toBeCloseTo(-2);
     expect(ring()[0][1]).toBeCloseTo(-28);
+
+    // Submit two drags before the first edit reaches Deck's next layer update.
+    mode = DrawRectangleMode;
+    data = {type: 'FeatureCollection', features: []};
+    const rectangles = makeLayer();
+    deck.setProps({layers: [rectangles]});
+    await expect.poll(() => rectangles.state?.mode).toBeInstanceOf(DrawRectangleMode);
+    for (const x of [40, 160]) {
+      send('pointerdown', x, 40);
+      send('pointermove', x + 20, 60);
+      send('pointermove', x + 40, 80);
+      send('pointerup', x + 60, 100);
+    }
+    await expect.poll(() => data.features.length, {timeout: 15000}).toBe(2);
+    expect(data.features.map(f => (f.geometry as Polygon).coordinates[0][2])).toEqual([
+      [-28, -28],
+      [92, -28]
+    ]);
     expect(deck.getViewports()[0].project([0, 0])).toEqual([128, 128]);
     expect(errors).toEqual([]);
   } finally {
