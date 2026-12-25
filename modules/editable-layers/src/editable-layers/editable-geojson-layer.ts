@@ -9,6 +9,8 @@ import type {MjolnirGestureEvent} from 'mjolnir.js';
 import {GeoJsonLayer, ScatterplotLayer, IconLayer, TextLayer} from '@deck.gl/layers';
 import {
   EditAction,
+  ScreenCoordinates,
+  Pick,
   ClickEvent,
   StartDraggingEvent,
   StopDraggingEvent,
@@ -19,6 +21,8 @@ import {
 } from '../edit-modes/types';
 import {fromDeckCoordinateSystem} from '../edit-modes/coordinate-system';
 import {createLayerProjection} from '../utils/layer-projection';
+import {unprojectOnTargetPlane} from '../utils/camera-target';
+import {isNearGeometry} from './press-hit-test';
 
 import {ViewMode} from '../edit-modes/view-mode';
 import {TranslateMode} from '../edit-modes/translate-mode';
@@ -474,9 +478,119 @@ export class EditableGeoJsonLayer extends EditableLayer<
     return Boolean(this.state.mode) && !(this.state.mode instanceof ViewMode);
   }
 
-  _ownsPointerDown(event: MouseEvent): boolean {
-    const getEvent = () => this.toBasePointerEvent(event);
+  _ownsPointerDown(event: MouseEvent, coords?: ScreenCoordinates): boolean {
+    const getEvent = () =>
+      this.context.device?.type === 'webgpu'
+        ? this._getPressEvent(event, coords || (this.getScreenCoords(event) as ScreenCoordinates))
+        : this.toBasePointerEvent(event);
     return isPointerDownOwned(this.getActiveMode(), getEvent, this.getModeProps(this.props));
+  }
+
+  // Map and controller gesture ownership must be decided in the current DOM event.
+  // Reuse a hover at the press pixel. A touch press can arrive without any prior hover.
+  private _getPressEvent(sourceEvent: MouseEvent, screenCoords: ScreenCoordinates) {
+    const [x, y] = screenCoords;
+    const mapCoords = unprojectOnTargetPlane(this.context.viewport, screenCoords);
+    if (!mapCoords) return null;
+    const last = this.state.lastPointerMoveEvent;
+    const picks: Pick[] = [];
+    const pointer = {screenCoords, mapCoords, sourceEvent, picks};
+    if (!this.props.pickable) return pointer;
+    if (last && last.screenCoords[0] === x && last.screenCoords[1] === y) {
+      picks.push(
+        ...last.picks.filter(
+          pick => !pick.isGuide && pick.object === this.props.data.features[pick.index]
+        )
+      );
+    }
+
+    // Only approximate handle bounds for gesture routing. The edit uses the actual GPU pick.
+    const guides = this.getSubLayers().find(layer => layer.id === `${this.id}-guides`);
+    const features = (guides?.props.data as FeatureCollection)?.features || [];
+    const index = features.findIndex(feature => {
+      if (feature.geometry?.type !== 'Point' || feature.properties?.guideType !== 'editHandle')
+        return false;
+      const [px, py] = this.project(feature.geometry.coordinates);
+      return Math.hypot(px - x, py - y) <= this._getHandlePressRadius(feature);
+    });
+    if (index >= 0) {
+      picks.unshift({index, isGuide: true, object: features[index]});
+    } else if (!picks.length && this.state.mode.constructor !== ModifyMode) {
+      // A press inside a selected shape can start a translation without touching a handle.
+      for (const selected of this.props.selectedFeatureIndexes || []) {
+        const object = this.props.data.features[selected];
+        if (
+          object?.geometry &&
+          isNearGeometry(
+            object.geometry,
+            screenCoords,
+            this._getPressRadius(object),
+            position => this.project(position),
+            this.props.filled,
+            this.props.stroked
+          )
+        ) {
+          picks.push({index: selected, object});
+          break;
+        }
+      }
+    }
+    return pointer;
+  }
+
+  private _sizeInPixels(value: number, units: string, min = 0, max = Infinity): number {
+    const {metersPerPixel, scale} = this.context.viewport;
+    const pixels =
+      units === 'meters' ? value / metersPerPixel : units === 'common' ? value * scale : value;
+    return Math.min(max, Math.max(min, pixels || 0));
+  }
+
+  private _getHandlePressRadius(handle: Feature): number {
+    const props = this.props;
+    if (props.editHandleType === 'icon') {
+      const size = this._sizeInPixels(
+        props.getEditHandleIconSize * props.editHandleIconSizeScale,
+        props.editHandleIconSizeUnits
+      );
+      return props.pickingRadius + size / 2;
+    }
+    const accessor = props.getEditHandlePointRadius;
+    const radius = typeof accessor === 'function' ? accessor(handle) : accessor;
+    const pixels = this._sizeInPixels(
+      radius * props.editHandlePointRadiusScale,
+      props.editHandlePointRadiusUnits,
+      props.editHandlePointRadiusMinPixels,
+      props.editHandlePointRadiusMaxPixels
+    );
+    // ScatterplotLayer applies half the outline width outside the clamped circle.
+    const outline = props.editHandlePointOutline
+      ? this._sizeInPixels(
+          props.editHandlePointStrokeWidth * props.lineWidthScale,
+          props.lineWidthUnits,
+          props.lineWidthMinPixels,
+          props.lineWidthMaxPixels
+        )
+      : 0;
+    return props.pickingRadius + pixels + outline / 2;
+  }
+
+  // Include rendered point and line sizes when the user touches a feature away from
+  // its center. At high pitch this remains an estimate for routing the gesture.
+  private _getPressRadius(feature: Feature): number {
+    const props = this.props;
+    const type = feature.geometry.type;
+    const isPoint = type === 'Point' || type === 'MultiPoint';
+    const isPolygon = type === 'Polygon' || type === 'MultiPolygon';
+    const accessor = isPoint ? props.getRadius : props.getLineWidth;
+    const value = typeof accessor === 'function' ? accessor(feature, true, props.mode) : accessor;
+    const pixels = this._sizeInPixels(
+      value * (isPoint ? props.pointRadiusScale : props.lineWidthScale),
+      isPoint ? 'meters' : props.lineWidthUnits,
+      isPoint ? props.pointRadiusMinPixels : props.lineWidthMinPixels,
+      isPoint ? props.pointRadiusMaxPixels : props.lineWidthMaxPixels
+    );
+    const extra = isPolygon ? props.pickingLineWidthExtraPixels : 0;
+    return props.pickingRadius + (isPoint ? pixels : pixels / 2 + extra);
   }
 
   getModeProps<DataT>(props: EditableGeoJsonLayerProps<DataT>): ModeProps<DataT> {

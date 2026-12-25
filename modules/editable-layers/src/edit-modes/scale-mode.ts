@@ -136,14 +136,30 @@ export class ScaleMode extends GeoJsonEditMode {
 
   handlePointerMove(event: PointerMoveEvent, props: ModeProps<SimpleFeatureCollection>) {
     if (!this._isScaling) {
-      const selectedEditHandle = getPickedEditHandle(event.picks);
-      this._selectedEditHandle =
-        selectedEditHandle && selectedEditHandle.properties.editHandleType === 'scale'
-          ? selectedEditHandle
-          : null;
+      this._selectedEditHandle = this._pickHandle(event.picks);
 
       this.updateCursor(props);
     }
+  }
+
+  private _pickHandle(picks: BasePointerEvent['picks']) {
+    const handle = getPickedEditHandle(picks);
+    return handle?.properties.editHandleType === 'scale' ? handle : null;
+  }
+
+  private _resetDrag() {
+    this._geometryBeingScaled = null;
+    this._selectedEditHandle = null;
+    this._cursor = null;
+    this._isScaling = false;
+  }
+
+  handleKeyUp(event: KeyboardEvent, props: ModeProps<SimpleFeatureCollection>) {
+    if (event.key === 'Escape') {
+      this._resetDrag();
+      props.onUpdateCursor(null);
+    }
+    super.handleKeyUp(event, props);
   }
 
   /** Owns presses on edit handles, which start its drags. */
@@ -152,8 +168,11 @@ export class ScaleMode extends GeoJsonEditMode {
   }
 
   handleStartDragging(event: StartDraggingEvent, props: ModeProps<SimpleFeatureCollection>) {
+    // A touch press may have no prior hover, and the first pan can be off the handle.
+    this._selectedEditHandle = this._pickHandle(event.pointerDownPicks ?? event.picks);
     if (this._selectedEditHandle) {
       event.cancelPan();
+      this.updateCursor(props);
       this._isScaling = true;
       this._geometryBeingScaled = this.getSelectedFeaturesAsFeatureCollection(props);
     }
@@ -194,10 +213,7 @@ export class ScaleMode extends GeoJsonEditMode {
 
       props.onUpdateCursor(null);
 
-      this._geometryBeingScaled = null;
-      this._selectedEditHandle = null;
-      this._cursor = null;
-      this._isScaling = false;
+      this._resetDrag();
     }
   }
 

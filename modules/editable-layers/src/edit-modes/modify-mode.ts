@@ -251,7 +251,7 @@ export class ModifyMode extends GeoJsonEditMode implements SnappableEditMode {
 
     const selectedFeatureIndexes = props.selectedIndexes;
 
-    const editHandle = getPickedIntermediateEditHandle(event.picks);
+    const editHandle = getPickedIntermediateEditHandle(event.pointerDownPicks ?? event.picks);
     if (selectedFeatureIndexes.length && editHandle) {
       const editHandleProperties = editHandle.properties;
 

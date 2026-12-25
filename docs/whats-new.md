@@ -4,6 +4,7 @@ This page lists module additions and major changes in each release. For detailed
 
 ## Unreleased
 
+- **editable-layers** uses the pressed handle for touch edits without requiring a prior hover.
 - **editable-layers** widens polygon strokes during picking on WebGL and WebGPU without changing their visible width.
 
 - All modules and examples use deck.gl `10.0.0-rc.2`, luma.gl `^10.0.6`, loaders.gl
