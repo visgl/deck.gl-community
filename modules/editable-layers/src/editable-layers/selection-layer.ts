@@ -4,7 +4,14 @@
 
 /* eslint-env browser */
 
-import type {CompositeLayerProps, DefaultProps, FilterContext} from '@deck.gl/core';
+import type {
+  CompositeLayerProps,
+  Deck,
+  DefaultProps,
+  FilterContext,
+  Layer,
+  PickingInfo
+} from '@deck.gl/core';
 import type {Polygon} from 'geojson';
 import {CompositeLayer} from '@deck.gl/core';
 import {PolygonLayer} from '@deck.gl/layers';
@@ -57,12 +64,20 @@ export interface SelectionLayerProps<_DataT> extends CompositeLayerProps {
    * @default true
    */
   autoPreventMapInteractions?: boolean;
+  /**
+   * Maximum number of picking passes. Each pass picks the objects drawn under the ones
+   * already found, so objects covered by other objects are selected too.
+   * Set to 1 to select only the objects with a visible pixel inside the selection.
+   * @default 100
+   */
+  pickingDepth?: number;
 }
 
 const defaultProps: DefaultProps<SelectionLayerProps<any>> = {
   selectionType: SELECTION_TYPE.RECTANGLE,
   eventTarget: {type: 'object', value: null, compare: 0},
   autoPreventMapInteractions: true,
+  pickingDepth: 100,
   layerIds: [],
   onSelect: () => {}
 };
@@ -86,6 +101,64 @@ function filterFeaturePicks(pickingInfos: any[]) {
     seenObjects.add(object);
     return true;
   });
+}
+
+/**
+ * Returns the primitive layer that drew a picked object and the picking index it drew it with,
+ * or null when they cannot be recovered.
+ */
+function getPickedObject(info: PickingInfo): {layer: Layer; pickingIndex: number} | null {
+  // sourceLayer is the picked layer's direct sublayer, and null when the picked layer drew the object.
+  const layer = info.sourceLayer ?? info.layer;
+  if (!layer || layer.isComposite) return null;
+  if (info.color) return {layer, pickingIndex: layer.decodePickingColor(info.color)};
+  // A composite layer may remap index (GeoJsonLayer reports the feature index), so without
+  // the picking color it is only usable when the picked layer drew the object itself.
+  return !info.sourceLayer && info.index >= 0 ? {layer, pickingIndex: info.index} : null;
+}
+
+/**
+ * Picks the objects inside a rectangle, including those covered by other objects:
+ * each pass disables the objects found so far and picks again, as multi-depth pickObject does.
+ */
+function pickObjectsAtAllDepths(
+  deck: Deck,
+  opts: Parameters<Deck['pickObjects']>[0],
+  depth: number,
+  isTarget: (info: PickingInfo) => boolean
+): PickingInfo[] {
+  const pickingInfos: PickingInfo[] = [];
+  const seen = new Set<unknown>();
+  const affectedLayers = new Set<Layer>();
+  const maxPasses = Math.max(1, depth);
+  try {
+    for (let pass = 0; pass < maxPasses; pass++) {
+      let disabledCount = 0;
+      for (const info of deck.pickObjects(opts)) {
+        if (!isTarget(info)) continue;
+        const picked = getPickedObject(info);
+        // An object that cannot be disabled is picked again in later passes.
+        const key = picked
+          ? `${picked.layer.id}:${picked.pickingIndex}`
+          : (info.object ?? `${(info.sourceLayer ?? info.layer)?.id}#${info.index}`);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        pickingInfos.push(info);
+        if (picked && pass + 1 < maxPasses) {
+          picked.layer.disablePickingIndex(picked.pickingIndex);
+          affectedLayers.add(picked.layer);
+          disabledCount++;
+        }
+      }
+      // Nothing new was hidden, so another pass would return the same objects.
+      if (disabledCount === 0) break;
+    }
+  } finally {
+    for (const layer of affectedLayers) {
+      layer.restorePickingColors();
+    }
+  }
+  return pickingInfos;
 }
 
 const PASS_THROUGH_PROPS = [
@@ -125,17 +198,22 @@ export class SelectionLayer<DataT, ExtraPropsT> extends CompositeLayer<
   } = undefined!;
 
   _selectRectangleObjects(coordinates: any) {
-    const {layerIds, onSelect} = this.props;
+    const {layerIds, onSelect, pickingDepth} = this.props;
     // The corners are pointer map coordinates, so they project back from the camera target's plane.
     const [x1, y1] = projectOnTargetPlane(this.context.viewport, coordinates[0][0]);
     const [x2, y2] = projectOnTargetPlane(this.context.viewport, coordinates[0][2]);
-    const pickingInfos = this.context.deck.pickObjects({
-      x: Math.min(x1, x2),
-      y: Math.min(y1, y2),
-      width: Math.abs(x2 - x1),
-      height: Math.abs(y2 - y1),
-      layerIds
-    });
+    const pickingInfos = pickObjectsAtAllDepths(
+      this.context.deck,
+      {
+        x: Math.min(x1, x2),
+        y: Math.min(y1, y2),
+        width: Math.abs(x2 - x1),
+        height: Math.abs(y2 - y1),
+        layerIds
+      },
+      pickingDepth,
+      () => true
+    );
 
     onSelect({
       pickingInfos: filterFeaturePicks(pickingInfos),
@@ -144,7 +222,7 @@ export class SelectionLayer<DataT, ExtraPropsT> extends CompositeLayer<
   }
 
   _selectPolygonObjects(coordinates: any) {
-    const {layerIds, onSelect} = this.props;
+    const {layerIds, onSelect, pickingDepth} = this.props;
     const mousePoints = coordinates[0].map(c => projectOnTargetPlane(this.context.viewport, c));
 
     const allX = mousePoints.map(mousePoint => mousePoint[0]);
@@ -174,22 +252,26 @@ export class SelectionLayer<DataT, ExtraPropsT> extends CompositeLayer<
       // Picking renders its own framebuffer. Initialize the new blocker now,
       // rather than guessing when the next animation frame will have rendered it.
       this.context.layerManager.updateLayers();
-      pickingInfos = this.context.deck.pickObjects({
-        x,
-        y,
-        width: maxX - x,
-        height: maxY - y,
-        layerIds: [`${this.props.id}-${LAYER_ID_BLOCKER}`, ...layerIds]
-      });
+      // The blocker stays drawn in every pass, so objects outside the lasso stay hidden.
+      pickingInfos = pickObjectsAtAllDepths(
+        this.context.deck,
+        {
+          x,
+          y,
+          width: maxX - x,
+          height: maxY - y,
+          layerIds: [`${this.props.id}-${LAYER_ID_BLOCKER}`, ...layerIds]
+        },
+        pickingDepth,
+        info => info.layer?.id !== this.props.id
+      );
     } finally {
       this.setState({isSelecting: false});
       this.context.layerManager.updateLayers();
     }
 
     onSelect({
-      pickingInfos: filterFeaturePicks(
-        pickingInfos.filter(info => info.layer?.id !== this.props.id)
-      ),
+      pickingInfos: filterFeaturePicks(pickingInfos),
       selection: {type: 'polygon', geometry: {type: 'Polygon', coordinates}}
     });
   }

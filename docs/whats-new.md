@@ -20,6 +20,9 @@ This page lists module additions and major changes in each release. For detailed
 - **editable-layers:** `SelectionLayer` passes the drawn shape to `onSelect` as `selection`, a
   GeoJSON polygon with the selection type. Applications can select objects by position inside
   the shape instead of by visible pixels. See [`onSelect`](./modules/editable-layers/api-reference/layers/selection-layer.md#onselect-function-required).
+- **editable-layers:** `SelectionLayer` selects objects drawn under other objects, picking again
+  until no new object is found. [`pickingDepth`](./modules/editable-layers/api-reference/layers/selection-layer.md#pickingdepth-number-optional)
+  limits the passes; set it to `1` to select only visible objects.
 
 - **layers:** [PinLayer](./modules/layers/api-reference/pin-layer.md) renders 3D pushpins on maps
   and globes. Import it from `@deck.gl-community/layers/common-layers`.
