@@ -5,6 +5,7 @@
 import {circle} from '@turf/circle';
 import {expect, test, vi} from 'vitest';
 import {ResizeCircleMode} from '../../../src/edit-modes/resize-circle-mode';
+import {SnappableMode} from '../../../src/edit-modes/snappable-mode';
 import {
   createFeatureCollectionProps,
   createKeyboardEvent,
@@ -53,6 +54,39 @@ test.each([
   const resized = onEdit.mock.calls[0][0].updatedData.features[0];
   expect(resized.geometry.coordinates[0]).toHaveLength(feature.geometry.coordinates[0].length);
   expect(resized.geometry.coordinates[0][0][1]).toBeCloseTo(start.mapCoords[1], 6);
+});
+
+test('a wrapped first-touch resize snaps to another feature and excludes its own ring', () => {
+  const {mode, props, onEdit, start, position, screen, picks} = setupCircle();
+  const wrapped = new SnappableMode(mode);
+  props.modeConfig = {
+    enableSnapping: true,
+    viewport: {width: 256, height: 256, longitude: 0, latitude: 0, zoom: 1}
+  };
+  // The ring is one pixel away, while the other feature is three pixels away.
+  const target = [0, position[1] + 0.0004];
+  props.data.features.push({
+    type: 'Feature',
+    properties: {},
+    geometry: {type: 'Point', coordinates: target}
+  });
+  const move = {
+    ...start,
+    mapCoords: [0, position[1] + 0.0001],
+    screenCoords: [0, screen[1] + 1] as [number, number]
+  };
+  wrapped.handleStartDragging(start, props);
+  props.lastPointerMoveEvent = move;
+  expect(wrapped.getGuides(props).features).toMatchObject([
+    {properties: {editHandleType: 'snap-target', featureIndex: 1}}
+  ]);
+  wrapped.handleDragging(move, props);
+  wrapped.handleStopDragging(move, props);
+  expect(onEdit).toHaveBeenCalledOnce();
+  const resized = onEdit.mock.calls[0][0].updatedData.features[0];
+  expect(resized.geometry.coordinates[0][0][1]).toBeCloseTo(target[1], 6);
+  expect(picks).toHaveLength(1);
+  expect(wrapped.getGuides(props).features).toHaveLength(0);
 });
 
 test('Escape clears a pressed resize handle before another drag', () => {

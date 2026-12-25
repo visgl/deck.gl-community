@@ -390,6 +390,19 @@ export abstract class EditableLayer<
     });
   }
 
+  /** Props from the original input, scoped to its synchronous callback on the current layer. */
+  protected _inputProps: this['props'] | null = null;
+
+  private _withInputProps(props: this['props'], callback: () => void) {
+    const previous = this._inputProps;
+    this._inputProps = props;
+    try {
+      callback();
+    } finally {
+      this._inputProps = previous;
+    }
+  }
+
   _onkeyup({srcEvent}: MjolnirKeyEvent) {
     if (srcEvent.key === 'Escape') this._cancelPendingInput();
     const queue: PointerEventQueue = this.state._editableLayerState.inputQueue;
@@ -399,7 +412,7 @@ export abstract class EditableLayer<
         run: async () => {
           const layer = (this.getCurrentLayer() || this) as this;
           try {
-            layer.onLayerKeyUp(srcEvent);
+            layer._withInputProps(this.props, () => layer.onLayerKeyUp(srcEvent));
           } catch (error) {
             layer.raiseError(error as Error, 'handling editable layer key');
           }
@@ -431,7 +444,7 @@ export abstract class EditableLayer<
       event,
       (layer, pointer, down) => {
         if (!pointer || !down) {
-          layer._onpancancel(event);
+          layer._cancelDrag();
           return;
         }
         const pointerDown = {
@@ -461,6 +474,7 @@ export abstract class EditableLayer<
       if (!pointer) return;
       const {pointerDownPicks, pointerDownScreenCoords, pointerDownMapCoords} =
         layer.state._editableLayerState;
+      if (!pointerDownScreenCoords) return;
       layer.onDragging({
         ...pointer,
         pointerDownPicks,
@@ -475,11 +489,13 @@ export abstract class EditableLayer<
     const state = this.state._editableLayerState;
     if (state.blockPan) event.stopImmediatePropagation();
     state.blockPan = false;
+    // A new native press may arrive before this release finishes picking.
+    state.pressScreenCoords = null;
     this._dispatchPointer(event, (layer, pointer) => {
       const {pointerDownPicks, pointerDownScreenCoords, pointerDownMapCoords} =
         layer.state._editableLayerState;
       if (pointerDownScreenCoords && !pointer) {
-        layer._onpancancel(event);
+        layer._cancelDrag();
         return;
       }
       if (pointerDownScreenCoords && pointer) {
@@ -496,12 +512,18 @@ export abstract class EditableLayer<
 
   _onpancancel(_event: MjolnirGestureEvent) {
     this._cancelPendingInput();
+    this._cancelDrag();
+  }
+
+  /** End the current drag without discarding later input queued during a failed pick. */
+  protected _cancelDrag() {
     this._resetPointerDownState();
   }
 
   protected _cancelPendingInput() {
     const state = this.state._editableLayerState;
     state.inputQueue?.cancel();
+    state.pressScreenCoords = null;
     state.blockPan = false;
   }
 
@@ -511,8 +533,7 @@ export abstract class EditableLayer<
         ...this.state._editableLayerState,
         pointerDownScreenCoords: null,
         pointerDownMapCoords: null,
-        pointerDownPicks: null,
-        pressScreenCoords: null
+        pointerDownPicks: null
       }
     });
   }
@@ -611,7 +632,7 @@ export abstract class EditableLayer<
           // Reject an outdated press before it becomes the drag anchor. Once established,
           // the drag must survive the app applying its own edits on each move.
           if (press && (data !== pickData || stalePick)) {
-            current._onpancancel(event as MjolnirGestureEvent);
+            current._cancelDrag();
             return;
           }
           if (
@@ -621,11 +642,11 @@ export abstract class EditableLayer<
           ) {
             return;
           }
-          dispatch(current, pointer, down);
+          current._withInputProps(this.props, () => dispatch(current, pointer, down));
         } catch (error) {
           if (!isCurrent()) return;
           const layer = (this.getCurrentLayer() || this) as this;
-          layer._onpancancel(event as MjolnirGestureEvent);
+          layer._cancelDrag();
           layer.raiseError(error as Error, 'handling editable layer input');
         }
       }

@@ -696,6 +696,34 @@ test.each([
   expect(click).not.toHaveBeenCalled();
 });
 
+test('WebGPU terrain drag misses leave the next queued click, key and press intact', async () => {
+  const pick = setupWebGPUInput();
+  mockContext.layerManager.getLayers.mockReturnValue([
+    {id: 'terrain', props: {pickable: '3d'}}
+  ] as any);
+  const blocked = deferredPick();
+  pick.mockReturnValueOnce(blocked.promise).mockResolvedValue({
+    ...MOCK_EVENT_PICK,
+    coordinate: MOCK_TERRAIN_PICK_COORDS
+  });
+  const received: string[] = [];
+  layer.onStartDragging = () => received.push('start');
+  layer.onDragging = () => received.push('move');
+  layer.onStopDragging = () => received.push('end');
+  layer.onLayerClick = event => received.push(`click ${event.screenCoords[0]}`);
+  layer.onLayerKeyUp = event => received.push(event.key);
+  layer._onpanstart(makeMockGestureEvent('panstart'));
+  layer._onpanmove(makeMockGestureEvent('panmove'));
+  layer._onpanend(makeMockGestureEvent('panend'));
+  layer._onclick({...makeMockGestureEvent('click'), type: 'click', offsetCenter: {x: 99, y: 0}});
+  layer._onkeyup({srcEvent: {key: 'Enter'}} as any);
+  // The next physical press can precede the first gesture's readback.
+  layer.state._editableLayerState.pressScreenCoords = [99, 10];
+  blocked.resolve(null);
+  await vi.waitFor(() => expect(received).toEqual(['click 99', 'Enter']));
+  expect(layer.state._editableLayerState.pressScreenCoords).toEqual([99, 10]);
+});
+
 test('WebGPU terrain readback preserves XY, ignores sky, and recovers after a failed pick', async () => {
   const pick = setupWebGPUInput();
   const onError = vi.fn();
@@ -706,13 +734,13 @@ test('WebGPU terrain readback preserves XY, ignores sky, and recovers after a fa
   const click = vi.spyOn(layer, 'onLayerClick');
   pick.mockRejectedValueOnce(new Error('readback failed'));
   layer._onclick(makeMockGestureEvent('click'));
-  await vi.waitFor(() => expect(onError).toHaveBeenCalledOnce());
   pick
     .mockResolvedValueOnce(null)
     .mockResolvedValueOnce({...MOCK_EVENT_PICK, coordinate: MOCK_TERRAIN_PICK_COORDS});
   layer._onclick(makeMockGestureEvent('click'));
   layer._onclick(makeMockGestureEvent('click'));
   await vi.waitFor(() => expect(click).toHaveBeenCalledOnce());
+  expect(onError).toHaveBeenCalledOnce();
   expect(pick).toHaveBeenNthCalledWith(2, {
     x: 50,
     y: 100,

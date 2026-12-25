@@ -439,6 +439,10 @@ the layer estimates the hit from projected handles and selected geometry. At hig
 with custom rendering, this estimate can differ from the visible boundary. The edit itself
 uses the GPU result.
 
+WebGPU uses the `modeConfig` from when each pointer or keyboard event arrived. For example,
+a polygon completed with `union` keeps that operation if the toolbar changes to `difference`
+during readback. Replace the settings object when changing tools so queued input retains its values.
+
 During a WebGPU drag, pass the `updatedData` from `onEdit` back to the layer. If you rebuild
 the selected features yourself, preserve each feature's GeoJSON `id`. Replacing a selected
 feature without a stable ID can cancel the drag so a delayed release cannot edit a new
