@@ -4,9 +4,7 @@
 
 import type {PathLayerProps} from '@deck.gl/layers';
 import {PathLayer} from '@deck.gl/layers';
-import type {ShaderModule} from '@luma.gl/shaders';
-
-import {insertBefore} from '../utils/utils';
+import type {ShaderModule, ShaderPlugin} from '@luma.gl/shaders';
 
 const uniformBlock = `\
 uniform pickingLineWidthUniforms {
@@ -36,6 +34,26 @@ export const pickingUniforms = {
   }
 } as const satisfies ShaderModule<PickingLineWidthProps>;
 
+const PICKING_LINE_WIDTH_PLUGIN = {
+  name: 'pickingLineWidth',
+  module: pickingUniforms,
+  injections: {
+    // PathLayer calls this hook in pixels on WebGPU, before either extrusion path.
+    'wgsl:vs:DECKGL_FILTER_SIZE': /* wgsl */ `
+      if (picking.isActive > 0.5) {
+        *size += vec3<f32>(pickingLineWidth.extraPixels, pickingLineWidth.extraPixels, 0.0);
+      }
+    `,
+    // On WebGL the non-billboard path has already converted pixels to common units.
+    'glsl:vs:DECKGL_FILTER_SIZE': /* glsl */ `
+      if (bool(picking.isActive)) {
+        float extraPixels = pickingLineWidth.extraPixels;
+        size.xy += path.billboard ? extraPixels : project_pixel_size(extraPixels);
+      }
+    `
+  }
+} satisfies ShaderPlugin;
+
 interface EditablePathLayerProps extends PathLayerProps<any> {
   pickingLineWidthExtraPixels?: number;
 }
@@ -48,32 +66,9 @@ const defaultProps = {
 export class EditablePathLayer extends PathLayer<any, EditablePathLayerProps> {
   getShaders() {
     const shaders = super.getShaders();
-
-    shaders.vs = insertBefore(
-      shaders.vs,
-      'vec3 width;',
-      `
-       if(bool(picking.isActive)){
-        widthPixels.xy += pickingLineWidth.extraPixels;
-       }
-      `
-    );
-    if (typeof shaders.source === 'string') {
-      shaders.source = insertBefore(
-        shaders.source.replace('let widthPixels =', 'var widthPixels ='),
-        'if (path.billboard != 0.0) {',
-        `
-  if (picking.isActive > 0.5) {
-    widthPixels += pickingLineWidth.extraPixels;
-  }
-
-`
-      );
-    }
-
     return {
       ...shaders,
-      modules: [...shaders.modules, pickingUniforms]
+      plugins: [PICKING_LINE_WIDTH_PLUGIN, ...shaders.plugins]
     };
   }
 
