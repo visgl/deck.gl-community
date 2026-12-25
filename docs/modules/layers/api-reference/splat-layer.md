@@ -1,5 +1,8 @@
 # SplatLayer
 
+Import `SplatLayer` from `@deck.gl-community/layers/splat-layers`. Existing package-root and
+`/common-layers` imports continue to work.
+
 `SplatLayer` renders prepared, anisotropic 3D Gaussians ("splats"), instanced per data row.
 Rows can share one immutable source while keeping their own position, transform, color and
 picking. Distant instances can use coarser levels of a hierarchy within a Gaussian budget. It
@@ -11,7 +14,7 @@ harmonics are out of scope.
 ## Usage
 
 ```ts
-import {SplatLayer, type SplatSource} from '@deck.gl-community/layers';
+import {SplatLayer, type SplatSource} from '@deck.gl-community/layers/splat-layers';
 
 const source: SplatSource = {
   positions: new Float32Array([0, 0, 0]),
@@ -46,7 +49,7 @@ new SplatLayer({data: objects, getSource: d => templates[d.kind]});
 Build a hierarchy once with `createSplatHierarchy` and pass it alongside the source:
 
 ```ts
-import {createSplatHierarchy} from '@deck.gl-community/layers';
+import {createSplatHierarchy} from '@deck.gl-community/layers/splat-layers';
 
 const asset = {
   type: 'prepared-splats' as const,
@@ -61,6 +64,41 @@ new SplatLayer({data: objects, getSource: asset, maxSplats: 50_000});
 increasingly coarse spatial cells. Each visible instance uses the coarsest level that stays
 within `pixelError`. A finite `maxSplats` gives detail to the instances that gain the most, and
 level changes crossfade.
+Keep the descriptor stable with the source and hierarchy. A direct asset's function accessors and
+picking receive its implicit owner; row accessors and picking receive the original row and index.
+### Scene assets and installation
+
+Use a RAD URL, a RAD Blob, or an explicit scene descriptor. SPLAT, KSPLAT and SPZ URLs
+also use the worker-backed scene renderer. For a static Blob, specify an explicit splats descriptor.
+
+```ts
+new SplatLayer({data: {type: 'rad', url: '/captures/coit.rad'}, coordinateSystem: 'cartesian'});
+```
+
+The default transparency mode selects weighted blending for prepared sources and sorted rendering
+for scene files. Set `sortDomain` with sorted transparency to opt compatible Cartesian
+owner rows into shared scene sorting. RAD requires a perspective Cartesian view.
+Static scenes can also use orthographic Cartesian views. Scene rendering has no prepared-layer
+shadows, wind, or selection pulse.
+
+Scene workers ship with the browser ESM build. A host can also provide a worker factory.
+Scene rendering uses the per-page transforms, tint, and host render-pass support in luma.gl 10.0.0.
+
+### Decoded Gaussian splat tables
+
+Pass a decoded `@loaders.gl/splats` Arrow table as `data`, or return one from `getSource`
+for instance rows. Both a bare Arrow table and a loaders.gl `arrow-table` wrapper are accepted
+when their schema identifies Gaussian splats. The prepared renderer uses the spherical harmonic
+DC terms for color. Reuse the same table object to share its prepared source among owners.
+
+```ts
+import {load} from '@loaders.gl/core';
+import {SPLATLoader} from '@loaders.gl/splats/splat';
+import {SplatLayer} from '@deck.gl-community/layers/splat-layers';
+
+const table = await load('/captures/site.splat', SPLATLoader);
+const layer = new SplatLayer({id: 'site-splats', data: table});
+```
 
 ## Properties
 
@@ -73,9 +111,9 @@ arrays.
 
 | Property | Default | Description |
 | --- | --- | --- |
-| `data` | `[]` | Instance rows, or one prepared source. |
-| `getSource` | `d => d.splats` | A [`SplatSource`](#splatsource) or prepared asset, constant or per row. |
-| `getPosition` | `d => d.position` | Instance position. |
+| `data` | `[]` | Direct Gaussian asset, URL/Blob, explicit file descriptor or original owner rows. |
+| `getSource` | `d => d.splats` | Constant prepared asset or per-row accessor. |
+| `getPosition` | `d => d.position` | Owner position in the layer coordinate system. |
 | `getOrientation` | `[0, 0, 0]` | Pitch, yaw and roll in degrees. |
 | `getScale` | `[1, 1, 1]` | XYZ scale. |
 | `getTranslation` | `[0, 0, 0]` | Offset after orientation and scale. Metres in geospatial views. |
@@ -87,7 +125,7 @@ arrays.
 
 | Property | Default | Description |
 | --- | --- | --- |
-| `transparency` | `'weighted'` | Unsorted blending, or `'sorted'` for exact alpha blending at extra cost. |
+| `transparency` | `'auto'` | Weighted blending for prepared assets and sorted rendering for scenes. |
 | `material` | Phong | Lighting, using the source normals. |
 | `kernelVariance` | `0.3` | Anti-aliasing blur added to each Gaussian, in pixels. |
 | `support` | `3` | Gaussian extent in standard deviations, `1`–`6`. |
@@ -104,14 +142,6 @@ arrays.
 | `foveationStrength` | `0` | `0`–`1`. Under a budget, favors instances near the screen center. |
 
 Budgets count submitted Gaussians, not GPU memory.
-
-### Deformation
-
-| Property | Default | Description |
-| --- | --- | --- |
-| `getDeformation` | `[1, 0, 0]` | Per-instance `[height, phase, flex]` for wind bending. |
-| `deformationStrength` | `0` | Bend as a fraction of instance height. |
-| `deformationTime` | `null` | Seconds. `null` follows deck.gl's animation timeline. |
 
 ## Types
 
@@ -142,7 +172,7 @@ After initialization, `layer.splatStats` reports `sourceCount`, `visibleInstance
 - On `GlobeView`, owner-local metres point east, north and up, so a pose is unchanged when the
   view switches to Web Mercator above zoom 12. Gaussians behind the sea-level horizon are hidden.
   Positions resolve about 0.4 m at the surface, like deck.gl's own globe layers.
-- deck.gl 9.4 shadow maps do not fit `GlobeView`: a `_shadow: true` light darkens every layer on it.
+- deck.gl 9.4 shadow maps do not fit `GlobeView`: a `castShadows: true` light darkens every layer on it.
 - deck.gl `LightingEffect` shadows work on WebGL2 only.
 - Place opaque layers before splat layers so that they occlude splats.
 - Weighted transparency approximates alpha blending. Overlapping colors can differ from a
@@ -152,4 +182,4 @@ After initialization, `layer.splatStats` reports `sourceCount`, `visibleInstance
 
 ## Source
 
-[modules/layers/src/splat-layer](https://github.com/visgl/deck.gl-community/tree/master/modules/layers/src/splat-layer)
+[modules/layers/src/splat-layers/splat-layer](https://github.com/visgl/deck.gl-community/tree/master/modules/layers/src/splat-layers/splat-layer)

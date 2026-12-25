@@ -4,20 +4,100 @@ This page lists module additions and major changes in each release. For detailed
 
 ## Unreleased
 
+- All modules and examples use deck.gl `10.0.0-rc.2`, luma.gl `^10.0.6`, loaders.gl
+  `^5.0.10` and math.gl `^5.0.6`. See the [upgrade guide](./upgrade-guide.md#unreleased).
+- **layers:** `TreeLayer` casts and receives deck.gl 10's cascaded `LightingEffect` shadows on
+  WebGL2 and WebGPU. `SplatLayer` casts them on WebGL2.
+- **playground:** schemas cover the `autoDepthBias` and `shadowEnabled` layer props and the
+  `TileLayer` `lodStrategy` and `_maxNewTilesPerFrame` props.
+- **layers:** [GlobeAtmosphereLayer](./modules/layers/api-reference/sky-layers.md#globe-atmosphere)
+  draws a sunlit blue limb and a night side over a `GlobeView` globe or 3D tiles. `SkyLayer`
+  now draws it on globes by default; pass `atmosphere: false` to keep the previous look.
+  The night side is strong from space and fades out as the camera descends.
 - **editable-layers:** `MeasureDistanceMode` again honors `turfOptions.units` for geographic
   distances ([#1015](https://github.com/visgl/deck.gl-community/issues/1015)). See the
   [upgrade note](./upgrade-guide.md#distance-measurement-units).
 
-- **react-fiber:** map overlays have their own entry points. The default `DeckGL` root renders a
-  standalone `Deck`; import `@deck.gl-community/react-fiber/mapbox` or `/maplibre` (or the matching
-  `/compat/` paths) for a `MapboxOverlay` or `MapLibreOverlay`. See
-  [Using with maps](/docs/modules/react-fiber/developer-guide/using-with-maps). Custom overlays use
-  [`createDeckGL`](/docs/modules/react-fiber/api-reference/deckgl#custom-compatible-overlays), whose
-  `recreateOverlayOnChange` option replaces the overlay when a construction-only prop changes.
+## v10.0.0-alpha.4
 
-- **react-fiber:** requires only `@deck.gl/core`, `react` and `react-dom` as peers; the layer
-  packages behind `/compat/*` are optional. Internal subpaths such as `/dom`, `/shared`, `/types`
-  and `/reconciler/config` are no longer exported.
+- **editable-layers:** `SelectionLayer` passes the drawn shape to `onSelect` as `selection`, a
+  GeoJSON polygon with the selection type. Applications can select objects by position inside
+  the shape instead of by visible pixels. See [`onSelect`](./modules/editable-layers/api-reference/layers/selection-layer.md#onselect-function-required).
+
+- **layers:** [PinLayer](./modules/layers/api-reference/pin-layer.md) renders 3D pushpins on maps
+  and globes. Import it from `@deck.gl-community/layers/common-layers`.
+- **layers:** [WindEffect](./modules/layers/api-reference/wind-effect.md) supplies scene wind for
+  photoreal trees and `WindExtension`. Migrate tree-level `windStrength`, `windDirection`
+  and `windTime` to the effect’s `strength`, `direction` and `time`. Use `windEnabled: false`
+  to shelter a tree layer. Standalone Gaussian splats are wind-independent.
+- **layers:** [WindFieldLayer](./modules/geo-layers/api-reference/wind-layer.md) replaces the
+  former `WindLayer` export for station-based wind visualization.
+- **layers:** [SplatLayer](./modules/layers/api-reference/splat-layer.md) is available from
+  `@deck.gl-community/layers/splat-layers`. Existing imports remain available.
+- **layers:** experimental [EdgeMarkerLayer](./modules/layers/api-reference/edge-marker-layer.md)
+  shows targets as rings inside the viewport margins and docks arrows for targets outside the
+  margins, behind the camera, or beyond the globe horizon. Import it from
+  `@deck.gl-community/layers/common-layers`.
+- **layers:** experimental [OrbitLayer](./modules/layers/api-reference/orbit-layer.md) draws
+  satellites from OMM JSON or TLE element sets. SGP4 runs in a worker, and the layer
+  interpolates between samples. It draws the orbit and ground track of a selected satellite
+  on `GlobeView` and `MapView`. Import it from `@deck.gl-community/layers/space-layers`.
+- **layers:** [ZoomOpacityExtension](./modules/layers/api-reference/zoom-opacity-extension.md)
+  fades layers by viewport zoom on WebGL2 and WebGPU.
+- **layers:** Moved the infovis primitives into the [common and timeline subpaths](./upgrade-guide.md#infovis-and-timeline-packages).
+
+- **layers:** Import [SelectionPulseExtension](./modules/layers/api-reference/selection-pulse-extension.md)
+  from `@deck.gl-community/layers/extensions`. The existing imports remain available.
+- **layers:** [SplatLayer](./modules/layers/api-reference/splat-layer.md#scene-assets-and-installation) supports worker-backed RAD and static scenes. Existing prepared layers can opt into shared scene sorting with a sort domain.
+- **layers:** The [Coit RAD scene example](/examples/layers/coit) streams a Gaussian-splat capture on WebGPU.
+- **layers:** [RasterSourceLayer](./modules/layers/api-reference/source-layer.md#projected-rasters)
+  accepts `resolveCRSDefinition` for source identifiers that need a projected or geographic CRS
+  definition. Both CPU and GPU bitmap placement use the resolved definition.
+
+- **react-fiber:** removed. The renderer moved to deck.gl, where it is `@deck.gl/react` from v10.
+  See the [upgrade guide](./upgrade-guide.md#react-fiber).
+- **react:** [`DeckCanvas`](./modules/react/api-reference/deck-canvas.md) attaches several
+  React presentation canvases to one application-owned Deck, each with its own views, layers
+  and widgets. Import it from `@deck.gl-community/react`.
+
+## v10.0.0-alpha.3
+
+- **layers:** TreeLayer honors authored canopy RGB through `getCanopyColor` and
+  `TreeSpec.canopyColor`, while `null` retains the natural species/season palette.
+  RGB updates retain geometry and cached culling. SelectionPulseExtension retains
+  mature-leaf and spatial culling optimizations. WebGPU trees now emit premultiplied
+  color for Deck's standard blend state. See [canopy colors](./modules/layers/api-reference/tree-layer.md#canopy-colors).
+
+## v10.0.0-alpha.2
+
+- **Breaking:** [TreeLayer](./modules/layers/api-reference/tree-layer.md) uses procedural wood,
+  foliage, and crops for all eight species on WebGL2 and WebGPU. Fitted canopies and individual
+  leaves share a foliage palette as detail changes. Replace the Gaussian canopy controls with
+  `lodBias` as described in the [upgrade guide](./upgrade-guide.md#treelayer-renderer).
+
+## v10.0.0-alpha.1
+
+- **Breaking:** adopt deck.gl `10.0.0-alpha.1`, luma.gl `10.0.0-alpha.14`,
+  loaders.gl and math.gl `5.0.0-beta.8`, and probe.gl `5.0.0`.
+  Applications must update their peer dependencies together. See the [upgrade guide](./upgrade-guide.md#react-fiber).
+
+Gallery pages, inline documentation examples, and all 37 standalone HTML examples now share an iPhone-compatible fullscreen button.
+
+- **panels:** `FullScreenComponent` and `FullScreenController` add native fullscreen with a
+  viewport fallback for unsupported or rejected requests, including iPhone browsers. They
+  preserve visualization state, manage focus and background scrolling, and clean up on removal.
+  See [Fullscreen controls](./modules/panels/api-reference/panel-components/full-screen-component.md).
+
+- **react-fiber:** the `DeckGL` root matches `@deck.gl/react`, new `<deckWidget>` and `<deckEffect>`
+  elements add deck.gl widgets and effects from the React tree, and `/mapbox` and `/maplibre` roots attach to map overlays.
+  The elements are now `<deckLayer>`, `<deckView>`, `<deckWidget>` and `<deckEffect>`.
+  Every built-in deck.gl layer, view, widget and effect has a component, imported from a subpath named after its
+  module, such as `<ScatterplotLayer>` from `/layers`, and `createLayerComponent` wraps custom classes.
+  The `/mapbox` and `/maplibre` roots take a `map` prop and attach their overlay to it, and `createDeckGL`
+  takes an `attach` option for custom overlays.
+  A new `/google-maps` root renders into a `GoogleMapsOverlay` and attaches it to the `google.maps.Map`
+  in its `map` prop. See [Using with Google Maps](https://github.com/visgl/deck.gl/blob/master/docs/developer-guide/react/base-maps/using-with-google-maps.md).
+  See the [upgrade guide](https://github.com/visgl/deck.gl/blob/master/docs/developer-guide/react/migrate-from-deckgl-react.md).
 
 - Panels: `BoxPanelContainer.headerPanel` keeps key controls visible and mounted when an Infobox is collapsed, including pinnable boxes.
 
@@ -57,7 +137,7 @@ This page lists module additions and major changes in each release. For detailed
 
 - Shorter [`TreeLayer`](/docs/modules/layers/api-reference/tree-layer) and
   [`SplatLayer`](/docs/modules/layers/api-reference/splat-layer) reference pages. The
-  [Seasonal Farm](/examples/layers/seasonal-farm) TreeLayer demo uses a settings panel for season,
+  [Seasonal Farm](/examples/vegetation-layers/seasonal-farm) TreeLayer demo uses a settings panel for season,
   crops, wind, size, crown characteristics and canopy budgets, with no text drawn over the canvas.
   The Tree Lab example is removed.
 
@@ -89,6 +169,12 @@ This page lists module additions and major changes in each release. For detailed
 
 - v9.4.7 also publishes the v9.4.6 changes below, whose npm release was interrupted after only
   `@deck.gl-community/react` published.
+
+- Breaking change for v10: editable-layers removes nine standard
+  GeoJSON type re-exports, unused `AnyGeoJson` and `Style` aliases, and the generic
+  `toDeckColor`, `utils`, and `_memoize` exports. Import GeoJSON types from `geojson`;
+  use the package's `Simple*` types for editable data. See the
+  [public export migration](./upgrade-guide.md#public-export-cleanup).
 
 - `EditableGeoJsonLayer` tooltips are no longer pickable. Before, hovering a measurement tooltip
   (such as the one left under the cursor after finishing a `DrawLineStringMode` line) made
@@ -202,11 +288,13 @@ This page lists module additions and major changes in each release. For detailed
 
 - The playground adds a **Vega** tab with live JSON editing and shared declarative unit-layout and bar-chart examples.
 
-- A private, unpublished [Vega renderer experiment](./modules/vega/README.md) ports SandDance’s MIT-licensed Vega/deck.gl renderer to vis.gl 9.4, with animated unit-layout examples and upstream attribution.
+- A private, unpublished [Vega renderer experiment](./modules/playground/vega-layers.md) ports SandDance’s MIT-licensed Vega/deck.gl renderer to vis.gl 9.4, with animated unit-layout examples and upstream attribution.
 
 - The BasemapLayers overview includes a synchronized comparison with MapLibre, with map, globe, and first-person views.
 
 - The standalone playground adds local JSON, GeoJSON, CSV, and Arrow IPC uploads with Arrow inspection and `datasource://source-id` layer references.
+- Graph layouts support validated prop-update hooks; `SimpleLayout` refreshes positions when its accessor changes.
+
 - `GraphLayer.layoutTransitionDuration` enables opt-in position interpolation independently of layout redraw throttling.
 
 - The graph viewer includes a live mini-map with click-to-recenter navigation. The playground
@@ -225,7 +313,7 @@ Released: September 7, 2026
 - **layers:** new dependency arrows, plus WebGPU support for path outlines and directional path markers.
 - **infovis-layers:** new animation, interval-block, and time-delta layers.
 - **widgets and panels:** new color legends, reusable panel components, floating dialogs, and binary and Apache Arrow data previews.
-- **react-fiber — new module:** a community fork of the React Fiber renderer for composing deck.gl layers and views as React elements, with a bounded [`/compat` migration API](/docs/modules/react-fiber/developer-guide/migrate-from-deckgl-react) for a supported subset of `@deck.gl/react` applications.
+- **react-fiber — new module:** a community fork of the React Fiber renderer for composing deck.gl layers and views as React elements, with a [migration guide](https://github.com/visgl/deck.gl/blob/master/docs/developer-guide/react/migrate-from-deckgl-react.md) for `@deck.gl/react` applications.
 - **editable-layers:** isolates edits from interleaved MapLibre/Mapbox pans, keeps `guideType` features selectable, and resumes editing after two-finger navigation.
 
 ## v9.3
@@ -268,3 +356,12 @@ Released: November 20, 2024
 
 - **layers — new module (December 2023):** reusable community layers, initially including tile-source and data-driven 3D tile layers.
 - **graph-layers — new module (April 2023):** graph visualization forked from the archived graph.gl repository.
+
+### Experimental playground SQL adapter
+
+The optional `@deck.gl-community/playground/sql` entry point connects math.gl's SQL parser to
+loaders.gl's Arrow query engine through the existing query-provider contract. Named parameters,
+relational queries, catalog discovery, JSON-backed upload field access, input invalidation and
+optional stable picking IDs are supported. The standalone **SQL filtered points (POC)** example
+demonstrates parameterized filtering and ordering over named Arrow tables. See the SQL provider
+API for supported upstream operations and host responsibilities.

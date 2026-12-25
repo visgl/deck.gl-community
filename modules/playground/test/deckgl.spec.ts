@@ -22,7 +22,7 @@ describe('deck.gl schemas', () => {
         'ScenegraphLayer'
       ])
     );
-    expect(Object.keys(DeckGLLayerSchemas)).toHaveLength(35);
+    expect(Object.keys(DeckGLLayerSchemas)).toHaveLength(34);
   });
 
   test('includes every core view shape', () => {

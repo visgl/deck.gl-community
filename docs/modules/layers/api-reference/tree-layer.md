@@ -4,17 +4,17 @@ import LayerLiveExample from '@site/src/components/docs/layer-live-example';
 
 <LayerLiveExample highlight="tree-layer" size="tall" />
 
-`TreeLayer` renders procedural, instanced 3D trees: connected trunk-and-branch meshes with
-Gaussian-splat foliage drawn by [`SplatLayer`](./splat-layer.md). Eight species share
-templates, so size, season, color, crops and wind vary per tree without unique meshes. It
-runs on WebGL2 and WebGPU.
+`TreeLayer` renders procedural 3D trees on WebGL2 and WebGPU. Templates describe wood,
+foliage and crop attachments for eight species, with individual leaves up close, fitted
+leaf clumps at middle distances and fitted crown hulls farther away. Trees sharing a
+template can vary in size, growth, foliage, color, crops and wind.
 
-The demo above is the [Seasonal Farm example](/examples/layers/seasonal-farm).
+The demo above is the [Seasonal Farm example](/examples/vegetation-layers/seasonal-farm).
 
 ## Usage
 
 ```ts
-import {TreeLayer} from '@deck.gl-community/layers';
+import {TreeLayer} from '@deck.gl-community/layers/vegetation-layers';
 
 new TreeLayer({
   id: 'trees',
@@ -27,7 +27,6 @@ new TreeLayer({
       crop: {kind: 'fruit', color: [244, 153, 34, 255], count: 40, radius: 0.08}
     }
   ],
-  windStrength: 0.025,
   pickable: true
 });
 ```
@@ -49,14 +48,13 @@ properties. Picking, `autoHighlight` and `highlightedObjectIndex` use the source
 | Property | Default | Description |
 | --- | --- | --- |
 | `getTree` | `d => d` | Returns the [`TreeSpec`](#treespec) for a row. |
-| `characteristics` | `{}` | Shared crown morphology for every tree. See [Characteristics](#characteristics). |
+| `characteristics` | `{}` | Shared template characteristics. See [Characteristics](#characteristics). |
 | `sizeScale` | `1` | Multiplier for all tree and crop dimensions. |
-| `windStrength` | `0` | Wind bend as a fraction of tree height. `0.025` is a gentle breeze. |
-| `windTime` | `null` | Wind clock in seconds. `null` follows deck.gl's animation timeline. |
-| `maxCanopySplats` | `'auto'` | Shared foliage splat budget. `'auto'` picks one for the device. |
-| `maxCanopyPixels` | `Infinity` | Pixel cap for foliage rendering. Lower values soften leaves. |
-| `foveationStrength` | `0` | `0`–`1`. Under a tight budget, favors crowns near the screen center. |
+| `lodBias` | `0` | Positive values switch to simpler crown detail closer to the camera. Negative values retain individual detail farther away. |
+| `windEnabled` | `true` | Follows the scene’s [WindEffect](./wind-effect.md). |
 | `getCoverageWeight` | `1` | Per-tree optical coverage, for fading trees in and out. |
+| `transitions` | `null` | Interpolation settings keyed by a TreeLayer accessor. Pass a duration in milliseconds or an object with `duration` and optional `easing`. |
+| `woodMaterial`, `foliageMaterial`, `cropMaterial` | `null` | Optional Phong material overrides. |
 
 ### Per-field accessors
 
@@ -78,9 +76,47 @@ global season, without rebuilding your data. Function accessors follow deck.gl's
 | `getSeason` | `season` | `'summer'` |
 | `getBranchLevels` | `branchLevels` | `3` |
 | `getCrop` | `crop` | `null` |
+| `getGrowth`, `getHealth`, `getFoliage` | `growth`, `health`, `foliage` | `1` |
+| `getFlush`, `getDamage`, `getDecay` | `flush`, `damage`, `decay` | `0` |
+| `getLean` | `lean` | `[0, 0]` |
 
 `getCanopyRadius` uses a legacy scale: broadleaf crowns render at about half its value. For a
 crown radius in metres, set `crownRadius` in `getTree` instead.
+
+## Canopy colors
+
+Return an RGBA color from `getCanopyColor` to override a tree's foliage color, or return
+`null` to keep its natural species/season palette. With the default accessor,
+`TreeSpec.canopyColor` supplies the authored override. Natural and custom-colored trees
+can share one layer. The same behavior applies to shells, transitions, and coarse, fine,
+macro and airborne leaves on WebGL2 and WebGPU.
+
+```ts
+new TreeLayer({
+  data: records,
+  getTree: record => record.tree,
+  getCanopyColor: record => record.classColor ?? null,
+  updateTriggers: {getCanopyColor: paletteRevision}
+});
+```
+
+Authored colors use neutral light intensity and hue-preserving display encoding. Surfaces
+retain shading, specular form and shadows; `foliageMaterial: {unlit: true}` displays the
+supplied RGB directly. Botanical pigment, age, health, flush and underside color shifts
+continue for natural palettes and are bypassed for authored colors. Lifecycle geometry,
+wind, bark and crop materials retain their existing behavior.
+
+Canopy alpha remains optical coverage, and layer `opacity` retains per-surface transparency,
+including gamma encoding and accumulation through overlapping surfaces. RGB changes and
+changes between natural and authored color retain cached geometry and detail selection;
+alpha or coverage changes can update wood and shadow residency. Keep source data stable
+and use `updateTriggers` for function accessors. The default tint accessor refreshes the
+corresponding authored `TreeSpec` field through `getTree` when its color trigger changes.
+
+`SelectionPulseExtension` retains mature-leaf shading and conservative spatial culling.
+Its color-only pulse preserves alpha, so opaque attached leaves also retain opaque blending.
+Other extension implementations use the general rendering path; changing extensions
+refreshes cached leaf selections.
 
 ## Types
 
@@ -89,15 +125,21 @@ crown radius in metres, set `crownRadius` in `getTree` instead.
 | Field | Description |
 | --- | --- |
 | `position` | Tree base position. Required. |
-| `species` | One of the species below. Required. |
+| `species` | One of the species below. Defaults to pine. |
 | `height` | Total height in metres. |
 | `crownRadius` | Crown radius in metres. |
 | `trunkRadius` | Trunk base radius in metres. |
 | `trunkHeightFraction` | Fraction of height below the crown, `0`–`1`. |
 | `elevation` | Base elevation in metres. |
 | `season` | `spring`, `summer`, `autumn` or `winter`. |
-| `crop` | Optional [`CropConfig`](#cropconfig). Trees never get crops unless you supply them. |
-| `wind` | `true`, `false` or a bend fraction up to `0.2`. Defaults to `windStrength`. |
+| `crop` | A [`CropConfig`](#cropconfig) value or `null`. |
+| `growth` | Fraction of the tree's development, from 0 to 1. Defaults to 1. |
+| `health` | Foliage health, from 0 to 1. Defaults to 1. |
+| `foliage` | Leaf coverage, from 0 to 1. Defaults to the season. |
+| `flush` | Amount of new growth color, from 0 to 1. Defaults to 0. |
+| `lean` | Tuple of tilt and compass bearing in degrees. Broadleaf templates show a root plate when a tree leans far enough to lift it. |
+| `damage` | Limb damage, from 0 to 1. Defaults to 0. |
+| `decay` | Wood and leaf decay, from 0 to 1. Defaults to 0. |
 | `characteristics` | Per-tree [characteristics](#characteristics), merged over the layer prop. |
 | `trunkColor` | RGBA bark color override. |
 | `canopyColor` | RGBA foliage color override. |
@@ -112,15 +154,15 @@ birch and cherry lose their leaves in winter; the others are evergreen.
 | --- | --- |
 | `color` | RGBA crop color. |
 | `count` | Crops attached inside the crown. |
-| `radius` | Enclosing radius in metres. Crops too large to fit the crown are omitted. |
-| `droppedCount` | Optional crops scattered on the ground. |
+| `radius` | Enclosing radius in metres. |
+| `droppedCount` | Crops scattered on the ground, in addition to `count`. |
 | `kind` | `fruit` (default), `lemon`, `cone`, `acorn`, `catkin`, `flower` or `propagule`. |
 
 ### Characteristics
 
-Characteristics shape broadleaf crowns and leaves. Pine and palm keep their own silhouettes.
-Changing them regenerates the shared templates, so keep the number of distinct combinations
-small.
+Characteristics shape broadleaf crowns and leaves. Pine uses its own branching tiers and
+needle shapes. For palm, `seed` varies the frond template. Changing characteristics regenerates
+shared templates, so keep the number of distinct combinations small.
 
 | Field | Default | Range | Effect |
 | --- | --- | --- | --- |
@@ -133,21 +175,43 @@ small.
 | `internodeLength` | `1` | `0.7`–`1.4` | Branch segment length. |
 | `leafSize` | `1` | `0.5`–`1.8` | Leaf size. |
 | `leafDensity` | `1` | `0.25`–`2` | Leaf count. |
+| `branchWander` | `1` | `0`–`2` | Curvature of limbs and shoots. |
+| `twigDroop` | `1` | `0`–`2` | Droop of outer shoots and twigs. |
+
+## Wind
+
+Add a [WindEffect](./wind-effect.md) to Deck’s `effects` with `strength`, `direction` and
+optional `time`. Gust fronts travel downwind across the grove. Strength controls bend and
+gust intensity, and the effect clock drives sway, flutter and falling leaves. Use `windEnabled: false`
+for a sheltered layer.
 
 ## Shadows
 
-Trees cast and receive deck.gl `LightingEffect` shadows on WebGL2, like other deck.gl layers.
-Opt out with deck.gl's standard `shadowEnabled: false`.
+Use deck.gl's `LightingEffect` with a `DirectionalLight` whose `castShadows` is `true`. The effect
+sets the shadow map's coverage, resolution and color. `TreeLayer` casts and receives shadows on
+WebGL2 and WebGPU and keeps its caster geometry stable across visible canopy LOD changes.
+Set `shadowEnabled: false` to stop trees from casting. Separate ground and terrain layers need
+shader support for receiving shadows on their backend. Seasonal Farm supplies a receiver for
+its plots and paths on WebGL2 and WebGPU.
 
 ## Limitations
 
 - Supports `MapView`, `GlobeView` and Cartesian views. With `MapView.repeat`, trees render in the
-  primary world copy only. See [SplatLayer limitations](./splat-layer.md#limitations).
+  primary world copy only.
 - On `GlobeView`, wood, crops and canopies share one east-north-up pose per tree, unchanged across
   the zoom-12 switch to Web Mercator. Canopies and connected wood behind the horizon are skipped;
   crops rely on a globe surface's depth, such as MapLibre's globe, to hide the far side.
 - In Cartesian and metre-offset coordinates, `modelMatrix` supports translation only.
 
+## Migrating from the Gaussian canopy renderer
+
+Remove `maxCanopySplats`, `maxCanopyPixels` and `foveationStrength`. If you used a preview build,
+remove its `quality` switch as well. Set
+`lodBias` to tune the distance at which trees use coarser detail. Use the source row's
+`TreeSpec` or field accessors to control appearance. Custom sublayer overrides that target
+Gaussian canopies need to move to the tree's supported material, accessor or extension
+properties. A standalone Gaussian canopy can still use [`SplatLayer`](./splat-layer.md).
+
 ## Source
 
-[modules/layers/src/tree-layer](https://github.com/visgl/deck.gl-community/tree/master/modules/layers/src/tree-layer)
+[modules/layers/src/vegetation-layers/tree-layer](https://github.com/visgl/deck.gl-community/tree/master/modules/layers/src/vegetation-layers/tree-layer)

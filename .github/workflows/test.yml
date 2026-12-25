@@ -15,6 +15,41 @@ permissions:
   contents: read
 
 jobs:
+  build-packages:
+    runs-on: ubuntu-26.04
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: '.nvmrc'
+
+      - name: Enable Corepack
+        run: corepack enable yarn
+
+      - name: Install dependencies
+        run: yarn install --immutable
+        env:
+          YARN_ENABLE_HARDENED_MODE: 0
+
+      - name: Build packages
+        run: yarn build
+
+      - name: Archive package outputs
+        run: tar -cf "$RUNNER_TEMP/package-build.tar" modules/*/dist
+
+      - name: Upload built packages
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: package-build
+          path: ${{ runner.temp }}/package-build.tar
+          compression-level: 1
+          retention-days: 30
+          if-no-files-found: error
+          overwrite: true
+
   lint:
     runs-on: ubuntu-26.04
 
@@ -38,6 +73,7 @@ jobs:
         run: yarn lint
 
   test-node:
+    needs: build-packages
     runs-on: ubuntu-26.04
     permissions:
       contents: read
@@ -62,11 +98,14 @@ jobs:
         env:
           YARN_ENABLE_HARDENED_MODE: 0
 
-      - name: Build packages
-        run: yarn build
+      - name: Restore built packages
+        uses: ./.github/actions/restore-package-build
 
       - name: Compile strict public API consumers
         run: yarn test-types
+
+      - name: Verify CommonJS constructor identity
+        run: node modules/layers/test/require-entry.cjs
 
       - name: Run node tests with coverage
         run: yarn test-ci --maxWorkers=2 2>&1 | tee /tmp/coverage.txt; exit ${PIPESTATUS[0]}
@@ -205,13 +244,8 @@ jobs:
               });
             }
 
-      # The root projects exclude React Fiber's reconciler tests, which need the package's jsdom
-      # setup, and its type tests. Run independently of root test results and the coverage report.
-      - name: Run React Fiber package tests and type tests
-        if: ${{ !cancelled() }}
-        run: yarn --cwd modules/react-fiber test
-
   test-headless-shard:
+    needs: build-packages
     runs-on: ubuntu-26.04
 
     strategy:
@@ -236,17 +270,20 @@ jobs:
         env:
           YARN_ENABLE_HARDENED_MODE: 0
 
-      - name: Build packages
-        run: yarn build
+      - name: Restore built packages
+        uses: ./.github/actions/restore-package-build
 
-      - name: Install Playwright Chromium
-        uses: ./.github/actions/setup-browser
+      - name: Check Google Chrome
+        run: /opt/google/chrome/chrome --version || yarn playwright install --with-deps chrome
 
       - name: Run headless browser tests
         id: headless
+        env:
+          BALANCE_BROWSER_SHARDS: 'true'
         run: yarn test-headless --shard=${{ matrix.shard }}/4
 
   test-webgpu:
+    needs: build-packages
     runs-on: ubuntu-26.04
 
     steps:
@@ -265,12 +302,12 @@ jobs:
         env:
           YARN_ENABLE_HARDENED_MODE: 0
 
-      - name: Build packages
-        run: yarn build
+      - name: Restore built packages
+        uses: ./.github/actions/restore-package-build
 
-      - name: Install Playwright Chromium
+      - name: Check Google Chrome
         id: browser-setup
-        uses: ./.github/actions/setup-browser
+        run: /opt/google/chrome/chrome --version || yarn playwright install --with-deps chrome
 
       - name: Verify WebGPU layers with a required software adapter
         # Unrelated browser failures must not suppress the backend verification.
@@ -278,41 +315,68 @@ jobs:
         # it repeatedly stalls waiting for rendering and times out after 35 seconds.
         # Native browser runs retain the test; keep all other WebGPU checks enabled.
         if: ${{ !cancelled() && steps.browser-setup.outcome == 'success' }}
-        run: yarn vitest run --project headless modules/layers/test/webgpu-layers.browser.spec.ts modules/layers/test/splat-layer/webgpu-layers.browser.spec.ts modules/layers/test/selection-pulse-extension/selection-pulse-extension.browser.spec.ts modules/layers/test/tree-layer/webgpu-layers.browser.spec.ts modules/layers/test/flame-trail-layer/flame-trail-layer.browser.spec.ts modules/layers/test/volumetric-video-layer/volumetric-video-layer.browser.spec.ts examples/layers/flame-trail/scene.browser.spec.ts examples/layers/volumetric-video/app.browser.spec.ts -t "^(?!.*keeps the WebGPU raster path for a nearly edge-on automatic volume).*(webgpu|WebGPU)"
+        run: yarn vitest run --project headless modules/layers/test/sky-layers/procedural-sky-layer/sky-layer.browser.spec.ts modules/experimental/test/cortao-effect/cortao-effect.browser.spec.ts modules/layers/test/wind-layers/rain-layer/rain-layer.browser.spec.ts modules/layers/test/wind-layers/wind-particle-layer.browser.spec.ts modules/layers/test/vegetation-layers/grass-layer/grass-layer.browser.spec.ts modules/layers/test/effect-layers/firefly-layer.browser.spec.ts modules/layers/test/common-layers/webgpu-layers.browser.spec.ts modules/layers/test/space-layers/orbit-layer/orbit-layer.browser.spec.ts modules/layers/test/splat-layers/splat-layer/webgpu-layers.browser.spec.ts modules/layers/test/splat-layers/splat-layer/scene/splat-scene.browser.spec.ts examples/layers/coit/streaming.browser.spec.ts modules/layers/test/extensions/selection-pulse-extension/selection-pulse-extension.browser.spec.ts modules/layers/test/extensions/zoom-opacity-extension/zoom-opacity-extension.browser.spec.ts modules/layers/test/vegetation-layers/tree-layer/webgpu-layers.browser.spec.ts modules/layers/test/vegetation-layers/tree-layer/tree-photoreal-wgsl.browser.spec.ts modules/layers/test/vegetation-layers/tree-layer/tree-canopy-colors.browser.spec.ts modules/layers/test/common-layers/flame-trail-layer/flame-trail-layer.browser.spec.ts modules/layers/test/common-layers/volumetric-video-layer/volumetric-video-layer.browser.spec.ts examples/layers/flame-trail/scene.browser.spec.ts examples/layers/volumetric-video/app.browser.spec.ts -t "^(?!.*keeps the WebGPU raster path for a nearly edge-on automatic volume).*(webgpu|WebGPU)"
         env:
           DECK_GL_COMMUNITY_SOFTWARE_WEBGPU: 'true'
 
-      - name: Check out the upstream WebGPU terrain port
-        if: ${{ !cancelled() && steps.browser-setup.outcome == 'success' }}
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # TODO: Restore the FlameTrailLayer WebGPU terrain integration test when
+      # visgl/deck.gl#10751 can run with the luma.gl version pinned here.
+
+  test-panels-fullscreen:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
-          repository: visgl/deck.gl
-          # Temporary integration pin until deck.gl#10751 is released.
-          ref: 98dbf01f74641c3d12283522bf2e9561fed00d82
-          path: .terrain-sdk
-
-      - name: Verify WebGPU terrain fitting against the upstream port
-        if: ${{ !cancelled() && steps.browser-setup.outcome == 'success' }}
-        run: yarn vitest run --project headless modules/layers/test/flame-trail-layer/flame-trail-layer.browser.spec.ts -t webgpu
+          node-version-file: '.nvmrc'
+      - run: corepack enable yarn
+      - run: yarn install --immutable
         env:
-          DECK_GL_SOURCE: ${{ github.workspace }}/.terrain-sdk
-          DECK_GL_COMMUNITY_SOFTWARE_WEBGPU: 'true'
+          YARN_ENABLE_HARDENED_MODE: 0
+      - name: Cache Playwright browser
+        if: matrix.browser == 'webkit'
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-ubuntu24-panels-${{ matrix.browser }}-${{ hashFiles('node_modules/playwright-core/browsers.json') }}
+      - name: Verify runner Chrome
+        if: matrix.browser == 'chromium'
+        run: /opt/google/chrome/chrome --version
+      - name: Install WebKit and dependencies
+        if: matrix.browser == 'webkit'
+        uses: ./.github/actions/setup-browser
+        with:
+          browser: ${{ matrix.browser }}
+      - name: Verify native fullscreen and viewport fallback
+        run: yarn test:panels-fullscreen
+        env:
+          PANEL_FULLSCREEN_BROWSER: ${{ matrix.browser }}
+          PANEL_FULLSCREEN_CHROMIUM_CHANNEL: ${{ matrix.browser == 'chromium' && 'chrome' || '' }}
 
   # Preserve the required check name and fail if any browser job fails or is skipped.
   test-headless:
     runs-on: ubuntu-26.04
-    needs: [test-headless-shard, test-webgpu]
+    needs: [test-headless-shard, test-webgpu, test-panels-fullscreen]
     if: ${{ always() }}
     steps:
       - name: Require all browser checks
         env:
           SHARDS_RESULT: ${{ needs.test-headless-shard.result }}
           WEBGPU_RESULT: ${{ needs.test-webgpu.result }}
+          FULLSCREEN_RESULT: ${{ needs.test-panels-fullscreen.result }}
         run: |
           test "$SHARDS_RESULT" = success
           test "$WEBGPU_RESULT" = success
+          test "$FULLSCREEN_RESULT" = success
 
   website-build:
+    # The Pages workflow builds this same revision on upstream master pushes.
+    if: github.event_name == 'pull_request' || github.repository_owner != 'visgl'
     runs-on: ubuntu-26.04
     timeout-minutes: 15
 

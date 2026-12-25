@@ -88,7 +88,16 @@ test('covers upstream layer props, view props and view-state props including inh
   const concrete = exports.filter(
     s =>
       /Layer$/.test(s.name) &&
-      !['_AggregationLayer', '_GeoCellLayer', 'Layer', 'CompositeLayer'].includes(s.name)
+      ![
+        '_AggregationLayer',
+        '_GeoCellLayer',
+        'Layer',
+        'CompositeLayer',
+        // Experimental in deck.gl 10.0.0-rc.2; no playground schemas yet.
+        '_Tile2DLayer',
+        '_MVT2DLayer',
+        '_Terrain2DLayer'
+      ].includes(s.name)
   );
   expect(
     Object.values(DeckGLLayerSchemas)

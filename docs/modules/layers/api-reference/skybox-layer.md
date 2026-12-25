@@ -13,20 +13,20 @@ import LayerLiveExample from '@site/src/components/docs/layer-live-example';
 
 Renders a camera-centered cubemap background using a luma.gl cube texture.
 
-See the [SkyboxLayer MapView example](/examples/layers/skybox-map-view), the
-[SkyboxLayer GlobeView example](/examples/layers/skybox-globe), and the
-[SkyboxLayer FirstPersonView example](/examples/layers/skybox-first-person).
+See the [SkyboxLayer MapView example](/examples/sky-layers/skybox-map-view), the
+[SkyboxLayer GlobeView example](/examples/sky-layers/skybox-globe), and the
+[SkyboxLayer FirstPersonView example](/examples/sky-layers/skybox-first-person).
 
 ## Import
 
 ```ts
-import {SkyboxLayer} from '@deck.gl-community/layers';
+import {SkyboxLayer} from '@deck.gl-community/layers/sky-layers';
 ```
 
 ## Example
 
 ```ts
-import {SkyboxLayer} from '@deck.gl-community/layers';
+import {SkyboxLayer} from '@deck.gl-community/layers/sky-layers';
 
 new SkyboxLayer({
   id: 'skybox',
@@ -67,6 +67,16 @@ Controls how the cubemap faces should be interpreted relative to deck.gl's Z-up 
 - Use `'default'` for cubemaps already authored in deck.gl's expected orientation.
 - Use `'y-up'` for cubemaps authored for Y-up scenes where the source `+Y` face should
   align with deck.gl's vertical `+Z` axis.
+
+### `modelMatrix` (number[16], optional)
+
+Rotates the sky in the world, after `orientation`. Use it to turn a cubemap from its own frame
+into the frame of the scene, for example from equatorial to ecliptic axes.
+
+The layer applies only the rotation and reflection of the matrix. It ignores translation, scale
+and shear: it uses the nearest orthogonal matrix (the polar decomposition of the upper-left 3x3
+part). A reflection mirrors the sky, and the layer changes its face culling to match. A singular
+matrix gives the identity rotation and a warning.
 
 ### `loadOptions` (TextureCubeLoaderOptions, optional)
 

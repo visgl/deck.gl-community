@@ -6,7 +6,6 @@ import {mountSharedTile2DLayerExample} from '../../../examples/geo-layers/shared
 import styles from './geo-layers.module.css';
 
 import {
-  GreatCircleLayer,
   S2Layer,
   TileLayer,
   TripsLayer,
@@ -49,20 +48,6 @@ export function SharedTile2DLayerDemo() {
     </BrowserOnly>
   );
 }
-
-export const GreatCircleLayerDemo = makeLayerDemo({
-  Layer: GreatCircleLayer,
-  getTooltip: '({object}) => object && `${object.from.name} to ${object.to.name}`',
-  props: `{
-    data: '${DATA_URI}/flights.json',
-    getSourcePosition: d => d.from.coordinates,
-    getTargetPosition: d => d.to.coordinates,
-    getSourceColor: [64, 255, 0],
-    getTargetColor: [0, 128, 200],
-    widthMinPixels: 5,
-    pickable: true
-  }`
-});
 
 export const GeohashLayerDemo = makeLayerDemo({
   Layer: GeohashLayer,

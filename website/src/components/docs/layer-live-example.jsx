@@ -1,3 +1,4 @@
+import FullscreenExample from '../example/fullscreen-example';
 import React, {useEffect, useRef} from 'react';
 import {EXAMPLE_PANEL_STYLE} from '../../../../examples/utils/panel-theme';
 import BrowserOnly from '@docusaurus/BrowserOnly';
@@ -46,11 +47,6 @@ const GRAPH_LAYER_HIGHLIGHTS = new Set([
 ]);
 
 const INFO_COPY = {
-  'arrow-layers': {
-    title: 'GeoArrow layers',
-    markdown:
-      'The Arrow layer APIs render Arrow-backed columnar data through deck.gl layer adapters. This embedded canvas keeps the docs page live while the aggregate Arrow reference remains a compact index.'
-  },
   'data-driven-tile-3d-layer': {
     title: 'DataDrivenTile3DLayer',
     markdown:
@@ -104,7 +100,9 @@ function LayerLiveExampleHost({highlight, height}) {
     };
   }, [highlight]);
 
-  return <div ref={hostRef} style={{...WRAPPER_STYLE, height}} />;
+  return <FullscreenExample style={{...WRAPPER_STYLE, height}}>
+    <div ref={hostRef} style={{width: '100%', height: '100%'}} />
+  </FullscreenExample>;
 }
 
 export default function LayerLiveExample({highlight, size = 'narrow', height}) {
@@ -121,10 +119,12 @@ async function mountLayerDocsExample(container, highlight, mountProps = {}) {
   switch (highlight) {
     case 'skybox-layer': {
       const {mountSkyboxMapViewExample} = await import(
-        '../../../../examples/layers/skybox-map-view/app'
+        '../../../../examples/sky-layers/skybox-map-view/app'
       );
       return mountSkyboxMapViewExample(container, {showInfoOverlay: false, ...mountProps});
     }
+    case 'pin-layer':
+      return mountPinLayerExample(container, mountProps);
     case 'dependency-arrow-layer':
     case 'path-marker-layer':
     case 'path-outline-layer': {
@@ -165,7 +165,7 @@ async function mountLayerDocsExample(container, highlight, mountProps = {}) {
       return mountGettingStartedExample(container, {showControlsWidget: false, ...mountProps});
     }
     case 'tree-layer': {
-      const {mountSeasonalFarmExample} = await import('../../../../examples/layers/seasonal-farm/app');
+      const {mountSeasonalFarmExample} = await import('../../../../examples/vegetation-layers/seasonal-farm/app');
       return mountSeasonalFarmExample(container, mountProps);
     }
     case 'flame-trail-layer': {
@@ -184,13 +184,13 @@ async function mountLayerDocsExample(container, highlight, mountProps = {}) {
     }
     case 'horizon-graph-layer': {
       const {mountHorizonGraphLayerExample} = await import(
-        '../../../../modules/timeline-layers/examples/horizon-graph-layer/app'
+        '../../../../examples/layers/horizon-graph-layer/app'
       );
       return mountHorizonGraphLayerExample(container, {showInfoWidget: false, ...mountProps});
     }
     case 'multi-horizon-graph-layer': {
       const {mountMultiHorizonGraphLayerExample} = await import(
-        '../../../../modules/timeline-layers/examples/horizon-graph-layer/app'
+        '../../../../examples/layers/horizon-graph-layer/app'
       );
       return mountMultiHorizonGraphLayerExample(container, {showInfoWidget: false, ...mountProps});
     }
@@ -198,13 +198,16 @@ async function mountLayerDocsExample(container, highlight, mountProps = {}) {
       return mountTimeAxisLayerExample(container, mountProps);
     case 'vertical-grid-layer':
       return mountVerticalGridLayerExample(container, mountProps);
-    case 'animation-layer':
-    case 'block-layer':
     case 'time-delta-layer': {
-      const {mountInfovisLayerPrimitivesExample} = await import(
-        '../../../../examples/infovis-layers/layer-primitives/app'
+      const {mountTimeDeltaExample} = await import('../../../../examples/layers/time-delta-layer/app');
+      return mountTimeDeltaExample(container, {showInfoOverlay: false, ...mountProps});
+    }
+    case 'animation-layer':
+    case 'block-layer': {
+      const {mountAnimatedBlocksExample} = await import(
+        '../../../../examples/layers/animated-blocks/app'
       );
-      return mountInfovisLayerPrimitivesExample(container, {
+      return mountAnimatedBlocksExample(container, {
         highlight,
         showInfoOverlay: false,
         ...mountProps
@@ -214,17 +217,48 @@ async function mountLayerDocsExample(container, highlight, mountProps = {}) {
       if (GRAPH_LAYER_HIGHLIGHTS.has(highlight)) {
         return mountGraphLayerDocsExample(container, highlight, mountProps);
       }
-      return mountInfoDeck(
-        container,
-        INFO_COPY[highlight] ?? INFO_COPY['arrow-layers'],
-        mountProps
-      );
+      if (INFO_COPY[highlight]) return mountInfoDeck(container, INFO_COPY[highlight], mountProps);
+      throw new Error(`Unknown layer example: ${highlight}`);
   }
+}
+
+async function mountPinLayerExample(container, mountProps) {
+  const {Deck} = await import('@deck.gl/core');
+  const {PinLayer} = await import('@deck.gl-community/layers/common-layers');
+  const rootElement = createRoot(container);
+  const data = [
+    {name: 'Golden Gate Bridge', position: [-122.4783, 37.8199]},
+    {name: 'Palace of Fine Arts', position: [-122.4484, 37.8029]},
+    {name: 'Coit Tower', position: [-122.4058, 37.8024]},
+    {name: 'Ferry Building', position: [-122.3933, 37.7955]}
+  ];
+  const deck = new Deck({
+    device: mountProps.device,
+    parent: rootElement,
+    initialViewState: mountProps.initialViewState ?? {
+      longitude: -122.435,
+      latitude: 37.806,
+      zoom: 11.5,
+      pitch: 25
+    },
+    controller: true,
+    parameters: {clearColor: [0.94, 0.97, 1, 1]},
+    widgets: mountProps.widgets,
+    onViewStateChange: mountProps.onViewStateChange,
+    layers: [new PinLayer({id: 'landmark-pins', data, getPosition: (pin) => pin.position, pickable: true})],
+    getTooltip: ({object}) => object?.name
+  });
+  mountProps.onDeckInitialized?.(deck);
+
+  return () => {
+    deck.finalize();
+    rootElement.remove();
+  };
 }
 
 async function mountGlobalGridLayerExample(container, mountProps = {}) {
   const {Deck} = await import('@deck.gl/core');
-  const {GlobalGridLayer, GeohashGrid} = await import('@deck.gl-community/geo-layers');
+  const {GlobalGridLayer, GeohashGrid} = await import('@deck.gl-community/layers/global-grid-layers');
   const rootElement = createRoot(container);
 
   const data = [
@@ -280,7 +314,7 @@ async function mountGlobalGridLayerExample(container, mountProps = {}) {
 
 async function mountTileSourceLayerExample(container, mountProps = {}) {
   const {Deck} = await import('@deck.gl/core');
-  const {TileSourceLayer} = await import('@deck.gl-community/geo-layers');
+  const {TileSourceLayer} = await import('@deck.gl-community/layers/geo-layers');
   const rootElement = createRoot(container);
   const tileSource = createCanvasTileSource(rootElement.ownerDocument);
 
@@ -316,7 +350,7 @@ async function mountTileSourceLayerExample(container, mountProps = {}) {
 }
 
 async function mountGraphLayerDocsExample(container, highlight, mountProps = {}) {
-  const {Deck, OrthographicView, COORDINATE_SYSTEM} = await import('@deck.gl/core');
+  const {Deck, OrthographicView} = await import('@deck.gl/core');
   const {LineLayer, TextLayer} = await import('@deck.gl/layers');
   const rootElement = createRoot(container);
   rootElement.style.background =
@@ -324,7 +358,6 @@ async function mountGraphLayerDocsExample(container, highlight, mountProps = {})
 
   const layer = await createGraphDocsLayer({
     highlight,
-    COORDINATE_SYSTEM,
     LineLayer,
     TextLayer
   });
@@ -350,7 +383,7 @@ async function mountGraphLayerDocsExample(container, highlight, mountProps = {})
   };
 }
 
-async function createGraphDocsLayer({highlight, COORDINATE_SYSTEM, LineLayer, TextLayer}) {
+async function createGraphDocsLayer({highlight, LineLayer, TextLayer}) {
   switch (highlight) {
     case 'graph-layer': {
       const {GraphLayer, SimpleLayout} = await import('@deck.gl-community/graph-layers');
@@ -391,13 +424,13 @@ async function createGraphDocsLayer({highlight, COORDINATE_SYSTEM, LineLayer, Te
           getLineWidth: 2,
           getRadius: (node) => node.radius
         }),
-        coordinateSystem: COORDINATE_SYSTEM.CARTESIAN
+        coordinateSystem: 'cartesian'
       });
     }
     case 'rectangle-layer':
     case 'rounded-rectangle-layer':
     case 'path-rounded-rectangle-layer':
-      return createGraphDocsRectangleLayer({highlight, COORDINATE_SYSTEM});
+      return createGraphDocsRectangleLayer({highlight});
     case 'label-layer': {
       const {LabelLayer} = await import(
         '../../../../modules/graph-layers/src/layers/node-layers/label-layer'
@@ -415,7 +448,7 @@ async function createGraphDocsLayer({highlight, COORDINATE_SYSTEM, LineLayer, Te
           getAngle: 0,
           scaleWithZoom: false
         }),
-        coordinateSystem: COORDINATE_SYSTEM.CARTESIAN
+        coordinateSystem: 'cartesian'
       });
     }
     case 'zoomable-text-layer': {
@@ -434,13 +467,13 @@ async function createGraphDocsLayer({highlight, COORDINATE_SYSTEM, LineLayer, Te
         getAngle: 0,
         scaleWithZoom: true,
         updateTriggers: {},
-        coordinateSystem: COORDINATE_SYSTEM.CARTESIAN
+        coordinateSystem: 'cartesian'
       });
     }
     case 'marker-layer':
     case 'zoomable-marker-layer':
     case 'image-layer':
-      return createGraphDocsMarkerLayer({highlight, COORDINATE_SYSTEM});
+      return createGraphDocsMarkerLayer({highlight});
     case 'grid-layer': {
       const {GridLayer} = await import(
         '../../../../modules/graph-layers/src/layers/common-layers/grid-layer/grid-layer'
@@ -473,16 +506,16 @@ async function createGraphDocsLayer({highlight, COORDINATE_SYSTEM, LineLayer, Te
     case 'spline-layer':
     case 'edge-label-layer':
     case 'edge-arrow-layer':
-      return createGraphDocsEdgeLayer({highlight, COORDINATE_SYSTEM});
+      return createGraphDocsEdgeLayer({highlight});
     case 'flow-layer':
     case 'flow-path-layer':
-      return createStaticFlowDocsLayers({highlight, LineLayer, TextLayer, COORDINATE_SYSTEM});
+      return createStaticFlowDocsLayers({highlight, LineLayer, TextLayer});
     default:
-      return createStaticFlowDocsLayers({highlight, LineLayer, TextLayer, COORDINATE_SYSTEM});
+      return createStaticFlowDocsLayers({highlight, LineLayer, TextLayer});
   }
 }
 
-async function createGraphDocsRectangleLayer({highlight, COORDINATE_SYSTEM}) {
+async function createGraphDocsRectangleLayer({highlight}) {
   const module =
     highlight === 'rounded-rectangle-layer'
       ? await import(
@@ -509,11 +542,11 @@ async function createGraphDocsRectangleLayer({highlight, COORDINATE_SYSTEM}) {
       getLineWidth: 2,
       getCornerRadius: 12
     }),
-    coordinateSystem: COORDINATE_SYSTEM.CARTESIAN
+    coordinateSystem: 'cartesian'
   });
 }
 
-async function createGraphDocsMarkerLayer({highlight, COORDINATE_SYSTEM}) {
+async function createGraphDocsMarkerLayer({highlight}) {
   const {AtlasDataURL} = await import(
     '../../../../modules/graph-layers/src/layers/common-layers/marker-layer/atlas-data-url'
   );
@@ -532,7 +565,7 @@ async function createGraphDocsMarkerLayer({highlight, COORDINATE_SYSTEM}) {
       getMarker: (node) => node.marker,
       getColor: (node) => node.color,
       getSize: 42,
-      coordinateSystem: COORDINATE_SYSTEM.CARTESIAN
+      coordinateSystem: 'cartesian'
     });
   }
 
@@ -555,7 +588,7 @@ async function createGraphDocsMarkerLayer({highlight, COORDINATE_SYSTEM}) {
           iconMapping: MarkerMapping
         }
       ),
-      coordinateSystem: COORDINATE_SYSTEM.CARTESIAN
+      coordinateSystem: 'cartesian'
     });
   }
 
@@ -572,11 +605,11 @@ async function createGraphDocsMarkerLayer({highlight, COORDINATE_SYSTEM}) {
       getSize: 38,
       scaleWithZoom: true
     }),
-    coordinateSystem: COORDINATE_SYSTEM.CARTESIAN
+    coordinateSystem: 'cartesian'
   });
 }
 
-async function createGraphDocsEdgeLayer({highlight, COORDINATE_SYSTEM}) {
+async function createGraphDocsEdgeLayer({highlight}) {
   if (highlight === 'edge-layer') {
     const {EdgeLayer} = await import('../../../../modules/graph-layers/src/layers/edge-layer');
     return new EdgeLayer({
@@ -587,7 +620,7 @@ async function createGraphDocsEdgeLayer({highlight, COORDINATE_SYSTEM}) {
         getColor: [30, 41, 59, 210],
         getWidth: 4
       }),
-      coordinateSystem: COORDINATE_SYSTEM.CARTESIAN
+      coordinateSystem: 'cartesian'
     });
   }
 
@@ -601,7 +634,7 @@ async function createGraphDocsEdgeLayer({highlight, COORDINATE_SYSTEM}) {
       getLayoutInfo: getGraphEdgeLayoutInfo,
       getColor: [37, 99, 235, 230],
       getWidth: 5,
-      coordinateSystem: COORDINATE_SYSTEM.CARTESIAN
+      coordinateSystem: 'cartesian'
     });
   }
 
@@ -616,7 +649,7 @@ async function createGraphDocsEdgeLayer({highlight, COORDINATE_SYSTEM}) {
       getColor: [14, 116, 144, 230],
       getWidth: 6,
       widthUnits: 'pixels',
-      coordinateSystem: COORDINATE_SYSTEM.CARTESIAN
+      coordinateSystem: 'cartesian'
     });
   }
 
@@ -630,7 +663,7 @@ async function createGraphDocsEdgeLayer({highlight, COORDINATE_SYSTEM}) {
       getLayoutInfo: getGraphEdgeLayoutInfo,
       getColor: [124, 58, 237, 235],
       getWidth: 6,
-      coordinateSystem: COORDINATE_SYSTEM.CARTESIAN
+      coordinateSystem: 'cartesian'
     });
   }
 
@@ -646,7 +679,7 @@ async function createGraphDocsEdgeLayer({highlight, COORDINATE_SYSTEM}) {
       getControlPoints: (edge) => edge.controlPoints,
       getColor: [124, 58, 237, 235],
       getWidth: 6,
-      coordinateSystem: COORDINATE_SYSTEM.CARTESIAN
+      coordinateSystem: 'cartesian'
     });
   }
 
@@ -666,7 +699,7 @@ async function createGraphDocsEdgeLayer({highlight, COORDINATE_SYSTEM}) {
         getAlignmentBaseline: 'center',
         scaleWithZoom: false
       }),
-      coordinateSystem: COORDINATE_SYSTEM.CARTESIAN
+      coordinateSystem: 'cartesian'
     });
   }
 
@@ -682,11 +715,11 @@ async function createGraphDocsEdgeLayer({highlight, COORDINATE_SYSTEM}) {
       getSize: 28,
       getOffset: [6, 0]
     }),
-    coordinateSystem: COORDINATE_SYSTEM.CARTESIAN
+    coordinateSystem: 'cartesian'
   });
 }
 
-function createStaticFlowDocsLayers({highlight, LineLayer, TextLayer, COORDINATE_SYSTEM}) {
+function createStaticFlowDocsLayers({highlight, LineLayer, TextLayer}) {
   return [
     new LineLayer({
       id: `${highlight}-docs-flow-bands`,
@@ -696,7 +729,7 @@ function createStaticFlowDocsLayers({highlight, LineLayer, TextLayer, COORDINATE
       getColor: (segment) => segment.color,
       getWidth: (segment) => segment.width,
       widthUnits: 'pixels',
-      coordinateSystem: COORDINATE_SYSTEM.CARTESIAN
+      coordinateSystem: 'cartesian'
     }),
     new TextLayer({
       id: `${highlight}-docs-flow-label`,
@@ -709,7 +742,7 @@ function createStaticFlowDocsLayers({highlight, LineLayer, TextLayer, COORDINATE
       getColor: [15, 23, 42, 230],
       getTextAnchor: 'middle',
       getAlignmentBaseline: 'center',
-      coordinateSystem: COORDINATE_SYSTEM.CARTESIAN
+      coordinateSystem: 'cartesian'
     })
   ];
 }
@@ -717,7 +750,7 @@ function createStaticFlowDocsLayers({highlight, LineLayer, TextLayer, COORDINATE
 async function mountTimeAxisLayerExample(container, mountProps = {}) {
   const {Deck, OrthographicView} = await import('@deck.gl/core');
   const {LineLayer, TextLayer} = await import('@deck.gl/layers');
-  const {TimeAxisLayer} = await import('@deck.gl-community/timeline-layers');
+  const {TimeAxisLayer} = await import('@deck.gl-community/layers/timeline-layers');
   const rootElement = createRoot(container);
   const {startTimeMs, endTimeMs, checkpoints} = createTimelineDocsData();
 
@@ -777,7 +810,7 @@ async function mountTimeAxisLayerExample(container, mountProps = {}) {
 async function mountVerticalGridLayerExample(container, mountProps = {}) {
   const {Deck, OrthographicView} = await import('@deck.gl/core');
   const {LineLayer, TextLayer} = await import('@deck.gl/layers');
-  const {VerticalGridLayer} = await import('@deck.gl-community/timeline-layers');
+  const {VerticalGridLayer} = await import('@deck.gl-community/layers/timeline-layers');
   const rootElement = createRoot(container);
   const {startTimeMs, endTimeMs, checkpoints} = createTimelineDocsData();
 

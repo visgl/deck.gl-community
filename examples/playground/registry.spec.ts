@@ -7,15 +7,15 @@ import * as layers from '@deck.gl/layers';
 import * as aggregation from '@deck.gl/aggregation-layers';
 import * as geo from '@deck.gl/geo-layers';
 import * as mesh from '@deck.gl/mesh-layers';
-import * as arrow from '@deck.gl-community/arrow-layers';
 import * as editable from '@deck.gl-community/editable-layers';
 import * as experimental from '@deck.gl-community/experimental';
-import * as communityGeo from '@deck.gl-community/geo-layers';
+import * as communityGeo from '@deck.gl-community/layers/geo-layers';
+import {SkyboxLayer, ProceduralSkyLayer} from '@deck.gl-community/layers/sky-layers';
+import * as communityWind from '@deck.gl-community/layers/wind-layers';
+import * as communityGrids from '@deck.gl-community/layers/global-grid-layers';
 import * as graph from '@deck.gl-community/graph-layers';
-import * as infovis from '@deck.gl-community/infovis-layers';
 import * as communityLayers from '@deck.gl-community/layers';
-import * as timeline from '@deck.gl-community/timeline-layers';
-import {tableFromArrays} from 'apache-arrow';
+import * as timeline from '@deck.gl-community/layers/timeline-layers';
 import ts from 'typescript';
 import {z} from 'zod';
 import {afterAll, afterEach, expect, test, vi} from 'vitest';
@@ -31,16 +31,25 @@ const PACKAGES = {
   '@deck.gl/aggregation-layers': aggregation,
   '@deck.gl/geo-layers': geo,
   '@deck.gl/mesh-layers': mesh,
-  '@deck.gl-community/arrow-layers': arrow,
   '@deck.gl-community/editable-layers': editable,
   '@deck.gl-community/experimental': experimental,
-  '@deck.gl-community/geo-layers': communityGeo,
+  '@deck.gl-community/layers/geo-layers': communityGeo,
+  '@deck.gl-community/layers/global-grid-layers': communityGrids,
+  '@deck.gl-community/layers/wind-layers': communityWind,
+  '@deck.gl-community/layers/sky-layers': {SkyboxLayer, ProceduralSkyLayer},
   '@deck.gl-community/graph-layers': graph,
-  '@deck.gl-community/infovis-layers': infovis,
   '@deck.gl-community/layers': communityLayers,
-  '@deck.gl-community/timeline-layers': timeline
+  '@deck.gl-community/layers/timeline-layers': timeline
 };
-const ABSTRACT_LAYERS = new Set(['_AggregationLayer', '_GeoCellLayer']);
+const UNREGISTERED_LAYERS = new Set([
+  // Abstract upstream bases are exported for subclassing, not standalone rendering.
+  '_AggregationLayer',
+  '_GeoCellLayer',
+  // Experimental in deck.gl 10.0.0-rc.2; no playground schemas yet.
+  '_Tile2DLayer',
+  '_MVT2DLayer',
+  '_Terrain2DLayer'
+]);
 
 test('gallery examples use distinct document names to reset state on selection', () => {
   const names = new Set<string>();
@@ -74,7 +83,7 @@ test('registers every concrete public layer from each package without losing nam
   for (const [packageName, exports] of Object.entries(PACKAGES)) {
     for (const [name, constructor] of Object.entries(exports)) {
       if (typeof constructor !== 'function' || !(constructor.prototype instanceof Layer)) continue;
-      if (ABSTRACT_LAYERS.has(name)) {
+      if (UNREGISTERED_LAYERS.has(name)) {
         expect(registry.layers).not.toHaveProperty(name);
         continue;
       }
@@ -120,10 +129,15 @@ test('workspace layer exports cannot be added without a website registration', (
 
 test('editor schema discriminators cover exactly the registered layer and view names', () => {
   const types = new Set<string>();
+  // zod moves a discriminated union's literals into $defs, so follow references to them.
+  const definitions = (resolver.jsonSchema.$defs ?? {}) as Record<string, {const?: unknown}>;
+  type SchemaNode = {const?: unknown; $ref?: string};
+  const dereference = (schema?: SchemaNode) =>
+    schema?.$ref?.startsWith('#/$defs/') ? definitions[schema.$ref.slice(8)] : schema;
   function visit(value: unknown) {
     if (!value || typeof value !== 'object') return;
-    const node = value as {properties?: Record<string, {const?: unknown}>};
-    const discriminator = node.properties?.['@@type']?.const;
+    const node = value as {properties?: Record<string, SchemaNode>};
+    const discriminator = dereference(node.properties?.['@@type'])?.const;
     if (typeof discriminator === 'string') types.add(discriminator);
     for (const child of Object.values(node)) visit(child);
   }
@@ -132,6 +146,7 @@ test('editor schema discriminators cover exactly the registered layer and view n
     [
       ...Object.keys(registry.layers),
       'MapView',
+      'GlobeView',
       '_GlobeView',
       'OrbitView',
       'OrthographicView',
@@ -161,8 +176,6 @@ test('every public layer default prop has a schema property', () => {
       for (const prop of Object.keys(type.defaultProps)) {
         // Composition hooks are host-owned, not JSON document properties.
         if (prop.startsWith('_')) continue;
-        // GeoArrow explicitly omits binary text backgrounds from its public props.
-        if (name === '_GeoArrowTextLayer' && prop === 'background') continue;
         // BitmapLayer draws its image prop and intentionally omits inherited row data.
         if (name === 'BitmapLayer' && prop === 'data') continue;
         if (!(prop in shape)) missing.push(`${name}.${prop}`);
@@ -199,18 +212,12 @@ for (const [name, template] of Object.entries(TEMPLATES)) {
   });
 }
 
-test('host Arrow resources and edit modes resolve by reference through the shared catalog', () => {
-  const table = tableFromArrays({label: ['@@#ordinary-row-text']});
-  const labels = table.getChild('label');
-  const native = createPlaygroundResolver({
-    ...registry,
-    constants: {...registry.constants, table, labels}
-  });
+test('edit modes resolve by reference through the shared catalog', () => {
+  const native = createPlaygroundResolver(registry);
   try {
     const result = native.resolve(
       {
         layers: [
-          {id: 'labels', '@@type': '_GeoArrowTextLayer', data: '@@#table', getText: '@@#labels'},
           {
             id: 'edit',
             '@@type': 'EditableGeoJsonLayer',
@@ -222,9 +229,7 @@ test('host Arrow resources and edit modes resolve by reference through the share
       {}
     );
     const resolved = result.props.layers as Layer[];
-    expect(resolved[0].props.data).toBe(table);
-    expect((resolved[0] as arrow._GeoArrowTextLayer).props.getText).toBe(labels);
-    expect((resolved[1] as editable.EditableGeoJsonLayer).props.mode).toBe(editable.ModifyMode);
+    expect((resolved[0] as editable.EditableGeoJsonLayer).props.mode).toBe(editable.ModifyMode);
   } finally {
     native.finalize();
   }

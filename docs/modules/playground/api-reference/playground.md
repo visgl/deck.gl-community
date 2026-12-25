@@ -39,7 +39,7 @@ Use `{type, schema}` for custom layers, schema extensions, or aliases. For examp
 without colliding with deck.gl's aggregation `GridLayer`. Schemas are bundled independently of
 constructors; importing the playground does not enable or import the full layer catalog.
 
-The five core views (`MapView`, `OrthographicView`, `OrbitView`, `FirstPersonView`, and `_GlobeView`)
+The five core views (`MapView`, `OrthographicView`, `OrbitView`, `FirstPersonView`, and `GlobeView`)
 are available by default. `registry.views` adds constructors with matching schemas; custom views
 currently use the built-in camera-state schemas.
 
@@ -398,7 +398,7 @@ Rows remain opaque to configuration conversion. Imports take inline content; the
 or executable-configuration tool. One import runs at a time per registration. Invalid imports, cancellation,
 or a source replacement during decoding leave the existing source intact.
 
-Arrow decoding uses `@loaders.gl/arrow` in a dedicated worker with a five-second timeout and no
+Arrow decoding uses Apache Arrow in a dedicated worker with a five-second timeout and no
 main-thread fallback. Scalar columns, scalar dictionaries, lists, and structs become JSON rows;
 64-bit integers become exact decimal strings, and dates and second/millisecond timestamps become
 UTC epoch milliseconds. Binary, decimal, map, union, time, duration, and sub-millisecond timestamp

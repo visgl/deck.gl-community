@@ -13,7 +13,7 @@ import {
   type SettingsSchema
 } from '@deck.gl-community/panels';
 import {BoxPanelWidget} from '@deck.gl-community/widgets';
-import {webgpuAdapter} from '@luma.gl/webgpu';
+import {webgpuAdapter} from '@luma.gl/core/webgpu';
 import {
   VolumetricVideoLayer,
   getVolumetricVideoHistoryBytes,
@@ -280,8 +280,9 @@ export function mountVolumetricVideoExample(
   let playbackStart = 0;
   let playbackTime = 0;
   let destroyed = false;
+  const initialDevice = options.device instanceof Promise ? null : options.device;
   let requestedBackend: 'webgl' | 'webgpu' =
-    options.device?.type === 'webgpu' || (!options.device && PREFER_WEBGPU) ? 'webgpu' : 'webgl';
+    initialDevice?.type === 'webgpu' || (!options.device && PREFER_WEBGPU) ? 'webgpu' : 'webgl';
   let useWebGPU = requestedBackend === 'webgpu';
   let backendRequestGeneration = 0;
   let deckGeneration = 0;

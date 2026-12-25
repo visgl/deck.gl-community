@@ -8,10 +8,10 @@ import {ThemeWidget, DarkTheme, LightTheme} from '@deck.gl/widgets';
 import {ScatterplotLayer, TextLayer} from '@deck.gl/layers';
 import {AccordionPanel, ColumnPanel, MarkdownPanel, StatsPanel} from '../../../modules/panels/src';
 import {BoxPanelWidget} from '../../../modules/widgets/src';
-import {SharedTile2DLayer, TileGridLayer} from '../../../modules/geo-layers/src';
-import {SharedTileset2D} from '../../../modules/geo-layers/src/tileset';
-import {TableTileSource} from '@loaders.gl/mvt';
-import type {TileSource} from '@loaders.gl/loader-utils';
+import {SharedTile2DLayer, TileGridLayer} from '../../../modules/layers/src/geo-layers';
+import {SharedTileset2D} from '../../../modules/layers/src/geo-layers/tileset';
+import {TableTileLoader} from '@loaders.gl/tiles/mvt/bundled';
+import type {TileSource} from '@loaders.gl/core/loader-utils';
 
 import '@deck.gl/widgets/stylesheet.css';
 
@@ -304,7 +304,7 @@ function attachEstimatedByteLength(features: SharedPointFeature[]): TileContent 
 }
 
 function createSharedTileSource(): TileSource {
-  const source = TableTileSource.createDataSource(createSharedGeojsonTable(), {
+  const source = TableTileLoader.createDataSourceSync(createSharedGeojsonTable(), {
     table: {
       coordinates: 'local',
       maxZoom: 14,
@@ -376,7 +376,7 @@ function buildInfoPanel(
         id: 'shared-tile-2d-layer-overview',
         title: '',
         markdown: [
-          'One shared auto-tiled GeoJSON `TableTileSource` and one shared `SharedTileset2D` feed styled `SharedTile2DLayer` comparisons plus a minimap.',
+          'One shared auto-tiled GeoJSON `TableTileLoader` and one shared `SharedTileset2D` feed styled `SharedTile2DLayer` comparisons plus a minimap.',
           `Hovered feature: **${hoveredId ?? 'none'}**`,
           `Selected feature: **${selectedId ?? 'none'}**`
         ].join('\n\n')
@@ -466,6 +466,9 @@ export function mountSharedTile2DLayerExample(
 
   const deck = new Deck({
     parent: root,
+    // deck.gl 10.0.0-rc.2 cannot clear views on WebGPU: the clear pass begins while the layer
+    // pass is open. Remove once deck.gl clears views outside the layer pass.
+    deviceProps: {type: 'webgl'},
     width: '100%',
     height: '100%',
     views: createViews(mode, state.themeMode),

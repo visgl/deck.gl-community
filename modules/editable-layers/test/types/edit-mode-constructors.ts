@@ -13,11 +13,10 @@ import type {
   GeoJsonEditModeType,
   GuideFeatureCollection,
   ModeProps,
-  Position,
   SimpleFeature,
   SimpleFeatureCollection
 } from '@deck.gl-community/editable-layers';
-import type {FeatureCollection} from 'geojson';
+import type {FeatureCollection, Position} from 'geojson';
 import type {Units} from '@turf/helpers';
 
 class CustomMode extends EditableLayers.GeoJsonEditMode {

@@ -1,6 +1,6 @@
 {
   "name": "@deck.gl-community/experimental",
-  "version": "9.4.10",
+  "version": "10.0.0-alpha.4",
   "description": "Experimental layers for deck.gl",
   "license": "MIT",
   "repository": {
@@ -30,30 +30,29 @@
   },
   "files": [
     "dist",
-    "src"
+    "src",
+    "THIRD-PARTY-NOTICES.md"
   ],
   "scripts": {
     "test": "vitest run",
     "test-watch": "vitest"
   },
   "dependencies": {
-    "@loaders.gl/i3s": "^4.5.1",
-    "@loaders.gl/loader-utils": "^4.5.1",
-    "@loaders.gl/schema": "^4.5.1",
-    "@loaders.gl/tiles": "^4.5.1",
-    "@luma.gl/shadertools": "~9.4.2"
+    "@loaders.gl/tiles": "^5.0.10",
+    "@loaders.gl/tiles-3d": "^5.0.10",
+    "@luma.gl/shaders": "^10.0.6"
   },
   "peerDependencies": {
-    "@deck.gl/core": "~9.4.1",
-    "@deck.gl/geo-layers": "~9.4.1",
-    "@deck.gl/layers": "~9.4.1",
-    "@deck.gl/mesh-layers": "~9.4.1",
-    "@loaders.gl/core": "^4.5.1",
-    "@luma.gl/core": "~9.4.2",
-    "@luma.gl/engine": "~9.4.2"
+    "@deck.gl/core": "10.0.0-rc.2",
+    "@deck.gl/geo-layers": "10.0.0-rc.2",
+    "@deck.gl/layers": "10.0.0-rc.2",
+    "@deck.gl/mesh-layers": "10.0.0-rc.2",
+    "@loaders.gl/core": "^5.0.10",
+    "@luma.gl/core": "^10.0.6",
+    "@luma.gl/engine": "^10.0.6"
   },
   "devDependencies": {
-    "@loaders.gl/core": "^4.5.1",
-    "@luma.gl/core": "~9.4.2"
+    "@loaders.gl/core": "^5.0.10",
+    "@luma.gl/core": "^10.0.6"
   }
 }

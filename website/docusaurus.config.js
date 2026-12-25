@@ -66,7 +66,17 @@ const config = {
     ]
   ],
 
+  staticDirectories: ['static', '.standalone-static'],
   plugins: [
+    function standaloneExamples() {
+      return {
+        name: 'standalone-examples',
+        async loadContent() {
+          const {buildStandaloneExamples} = await import('./scripts/build-standalone-examples.mjs');
+          await buildStandaloneExamples();
+        }
+      };
+    },
     [
       '@signalwire/docusaurus-plugin-llms-txt',
       {
@@ -98,6 +108,8 @@ const config = {
       '@docusaurus/plugin-client-redirects',
       {
         redirects: [
+          {from: '/examples/editable-layers/widget', to: '/examples/editable-layers/editor'},
+          {from: '/docs/category/components', to: '/docs/category/packages'},
           {
             from: [
               '/docs/modules/basemap-layers/api-reference/basemap-layer',
@@ -121,7 +133,7 @@ const config = {
           },
           {
             from: ['/examples/three/seasonal-farm'],
-            to: '/examples/layers/seasonal-farm'
+            to: '/examples/vegetation-layers/seasonal-farm'
           }
         ]
       }
@@ -151,48 +163,29 @@ const config = {
           // particular, loaders.gl and MapLibre may require different pbf majors.
           modules: ['node_modules', resolve('node_modules'), resolve('../node_modules')],
           alias: {
-            '@deck.gl-community/bing-maps': resolve('../modules/bing-maps/src'),
             '@deck.gl-community/leaflet': resolve('../modules/leaflet/src'),
-            '@deck.gl-community/geo-layers': resolve('../modules/geo-layers/src'),
             '@deck.gl-community/graph-layers': resolve('../modules/graph-layers/src'),
-            '@deck.gl-community/infovis-layers': resolve('../modules/infovis-layers/src'),
-            '@deck.gl-community/timeline-layers': resolve('../modules/timeline-layers/src'),
             '@deck.gl-community/react': resolve('../modules/react/src'),
-            '@deck.gl-community/react-fiber': resolve('../modules/react-fiber/src/dom'),
             '@deck.gl-community/layers': resolve('../modules/layers/src'),
-            '@deck.gl-community/arrow-layers': resolve('../modules/arrow-layers/src'),
             '@deck.gl-community/editable-layers': resolve('../modules/editable-layers/src'),
             '@deck.gl-community/experimental': resolve('../modules/experimental/src'),
             '@deck.gl-community/panels': resolve('../modules/panels/src'),
             '@deck.gl-community/playground': resolve('../modules/playground/src'),
             '@deck.gl-community/widgets': resolve('../modules/widgets/src'),
-            '@deck.gl/aggregation-layers': resolve('../node_modules/@deck.gl/aggregation-layers'),
-            '@deck.gl/arcgis': resolve('../node_modules/@deck.gl/arcgis'),
-            '@deck.gl/carto': resolve('../node_modules/@deck.gl/carto'),
-            '@deck.gl/core': resolve('../node_modules/@deck.gl/core'),
-            '@deck.gl/extensions': resolve('../node_modules/@deck.gl/extensions'),
-            '@deck.gl/geo-layers': resolve('../node_modules/@deck.gl/geo-layers'),
-            '@deck.gl/google-maps': resolve('../node_modules/@deck.gl/google-maps'),
-            '@deck.gl/json': resolve('../node_modules/@deck.gl/json'),
-            '@deck.gl/layers': resolve('../node_modules/@deck.gl/layers'),
-            '@deck.gl/mapbox': resolve('../node_modules/@deck.gl/mapbox'),
-            '@deck.gl/mesh-layers': resolve('../node_modules/@deck.gl/mesh-layers'),
-            '@deck.gl/react': resolve('node_modules/@deck.gl/react'),
-            '@luma.gl/webgl/constants': resolve('../node_modules/@luma.gl/webgl/dist/constants/index.js'),
-            '@math.gl': resolve('../node_modules/@math.gl'),
+            '@deck.gl/aggregation-layers$': resolve('../node_modules/@deck.gl/aggregation-layers'),
+            '@deck.gl/arcgis$': resolve('../node_modules/@deck.gl/arcgis'),
+            '@deck.gl/carto$': resolve('../node_modules/@deck.gl/carto'),
+            '@deck.gl/core$': resolve('../node_modules/@deck.gl/core'),
+            '@deck.gl/extensions$': resolve('../node_modules/@deck.gl/extensions'),
+            '@deck.gl/geo-layers$': resolve('../node_modules/@deck.gl/geo-layers'),
+            '@deck.gl/google-maps$': resolve('../node_modules/@deck.gl/google-maps'),
+            '@deck.gl/json$': resolve('../node_modules/@deck.gl/json'),
+            '@deck.gl/layers$': resolve('../node_modules/@deck.gl/layers'),
+            '@deck.gl/mapbox$': resolve('../node_modules/@deck.gl/mapbox'),
+            '@deck.gl/mesh-layers$': resolve('../node_modules/@deck.gl/mesh-layers'),
             // Force the hoisted ESM entry. Webpack otherwise resolves to the
             // package's UMD main, which breaks default imports in vis.gl S2 code.
             long: resolve('../node_modules/long/index.js'),
-            '@loaders.gl/csv': resolve('node_modules/@loaders.gl/csv'),
-            '@loaders.gl/graphs/dot-loader$': resolve(
-              'node_modules/@loaders.gl/graphs/dist/dot-loader.js'
-            ),
-            '@loaders.gl/json': resolve('node_modules/@loaders.gl/json'),
-            '@loaders.gl/i3s': resolve('node_modules/@loaders.gl/i3s'),
-            '@loaders.gl/las': resolve('node_modules/@loaders.gl/las'),
-            '@loaders.gl/obj': resolve('node_modules/@loaders.gl/obj'),
-            '@loaders.gl/ply': resolve('node_modules/@loaders.gl/ply'),
-            '@loaders.gl': resolve('../node_modules/@loaders.gl'),
             'preact$': resolve('node_modules/preact/dist/preact.module.js'),
             'preact/hooks': resolve('node_modules/preact/hooks/dist/hooks.module.js'),
             'preact/jsx-runtime': resolve(
@@ -215,6 +208,10 @@ const config = {
           // These modules break server side bundling
           new rspack.IgnorePlugin({
             resourceRegExp: /asciify-image/
+          }),
+          // The satellite.js WASM threads build imports these only when it runs in Node.
+          new rspack.IgnorePlugin({
+            resourceRegExp: /^node:(module|worker_threads)$/
           })
         ],
         module: {
@@ -222,7 +219,7 @@ const config = {
             // Vega and its d3 dependencies need native package exports and versions.
             {
               include: [
-                resolve('../modules/vega'),
+                resolve('../modules/playground/src/vega-layers'),
                 /[\\/]node_modules[\\/](?:vega(?:-[^\\/]*)?|d3-[^\\/]*)[\\/]/
               ],
               resolve: {alias: [], modules: ['node_modules']}
@@ -268,7 +265,7 @@ const config = {
             // Modules using TypeScript `declare` class fields need allowDeclareFields
             {
               test: /\.[jt]sx?$/,
-              include: [resolve('../modules/layers/src'), resolve('../modules/arrow-layers/src')],
+              include: [resolve('../modules/layers/src')],
               use: [
                 {
                   loader: require.resolve('babel-loader'),
@@ -346,9 +343,22 @@ const config = {
             label: 'Playground'
           },
           {
-            href: 'https://github.com/visgl/deck.gl-community',
-            label: 'GitHub',
-            position: 'right'
+            className: 'navbar-badge',
+            type: 'html',
+            position: 'right',
+            value: '<a class="navbar-package-badge" href="https://www.npmjs.com/package/@deck.gl-community/editable-layers" aria-label="Monthly downloads for @deck.gl-community/editable-layers on npm" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/npm/dm/@deck.gl-community/editable-layers?style=flat-square&amp;label=downloads" alt="" height="20" /><span>npm</span></a>'
+          },
+          {
+            className: 'navbar-badge',
+            type: 'html',
+            position: 'right',
+            value: '<a class="navbar-package-badge" href="https://github.com/visgl/deck.gl-community" aria-label="deck.gl-community on GitHub" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/github/stars/visgl/deck.gl-community?style=flat-square&amp;label=%E2%98%85&amp;logo=github&amp;logoColor=white&amp;color=24292f&amp;labelColor=24292f" alt="" height="20" /><span>GitHub</span></a>'
+          },
+          {
+            className: 'navbar-badge',
+            type: 'html',
+            position: 'right',
+            value: '<a class="navbar-openjs" href="https://openvisualization.org/" aria-label="Open Visualization at the OpenJS Foundation" target="_blank" rel="noopener noreferrer"><img class="openjs-logo-light" src="https://raw.githubusercontent.com/openjs-foundation/artwork/main/openjs_foundation/openjs_foundation-logo-horizontal-color.svg" alt="" width="86" /><img class="openjs-logo-dark" src="https://raw.githubusercontent.com/openjs-foundation/artwork/main/openjs_foundation/openjs_foundation-logo-horizontal-color-dark_background.svg" alt="" width="86" /></a>'
           }
         ]
       },

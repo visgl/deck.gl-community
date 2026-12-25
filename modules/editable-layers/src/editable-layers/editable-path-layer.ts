@@ -4,7 +4,7 @@
 
 import type {PathLayerProps} from '@deck.gl/layers';
 import {PathLayer} from '@deck.gl/layers';
-import type {ShaderModule} from '@luma.gl/shadertools';
+import type {ShaderModule} from '@luma.gl/shaders';
 
 import {insertBefore} from '../utils/utils';
 
@@ -58,16 +58,18 @@ export class EditablePathLayer extends PathLayer<any, EditablePathLayerProps> {
        }
       `
     );
-    shaders.source = insertBefore(
-      shaders.source.replace('let widthPixels =', 'var widthPixels ='),
-      'if (path.billboard != 0.0) {',
-      `
+    if (typeof shaders.source === 'string') {
+      shaders.source = insertBefore(
+        shaders.source.replace('let widthPixels =', 'var widthPixels ='),
+        'if (path.billboard != 0.0) {',
+        `
   if (picking.isActive > 0.5) {
     widthPixels += pickingLineWidth.extraPixels;
   }
 
 `
-    );
+      );
+    }
 
     return {
       ...shaders,

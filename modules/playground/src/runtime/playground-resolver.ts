@@ -1,7 +1,7 @@
 // deck.gl-community
 // SPDX-License-Identifier: MIT
 import {
-  _GlobeView,
+  GlobeView,
   type DeckProps,
   FirstPersonView,
   MapView,
@@ -21,6 +21,7 @@ import {CommunityLayerSchemas} from '../schemas/community';
 import {
   FirstPersonViewSchema,
   GlobeViewSchema,
+  _GlobeViewSchema,
   MapViewSchema,
   OrbitViewSchema,
   OrthographicViewSchema
@@ -34,7 +35,9 @@ import type {PlaygroundBindingProvider} from './playground-source-bindings';
 
 const CORE_VIEWS: NonNullable<PlaygroundRegistry['views']> = {
   MapView: {type: MapView, schema: MapViewSchema},
-  _GlobeView: {type: _GlobeView, schema: GlobeViewSchema},
+  GlobeView: {type: GlobeView, schema: GlobeViewSchema},
+  /** deck.gl 9 name, kept so saved playground JSON still loads. */
+  _GlobeView: {type: GlobeView, schema: _GlobeViewSchema},
   OrbitView: {type: OrbitView, schema: OrbitViewSchema},
   OrthographicView: {type: OrthographicView, schema: OrthographicViewSchema},
   FirstPersonView: {type: FirstPersonView, schema: FirstPersonViewSchema}
@@ -230,6 +233,7 @@ export function createPlaygroundResolver(registry: PlaygroundRegistry): Playgrou
         | Record<string, {'@@sql': string; parameters?: unknown}>
         | undefined;
       const sourceLayers = (value as {layers?: Record<string, unknown>[]}).layers ?? [];
+      const inlineQueries = new Map<string, string>();
       const layerBindings = new Map<string, string>();
       const resolvedBindings: PlaygroundBindings = Object.create(null);
       const ids = new Set<string>();
@@ -278,12 +282,22 @@ export function createPlaygroundResolver(registry: PlaygroundRegistry): Playgrou
             typeof data === 'string'
               ? /^\s*SELECT\s+\*\s+FROM\s+(?:"([^"\r\n]+)"|([a-zA-Z0-9_-]+))\s*;?\s*$/i.exec(data)
               : null;
-          if (sourceUrl || tableQuery || (isRecord(data) && Object.hasOwn(data, '@@data'))) {
+          const inlineQuery =
+            typeof data === 'string' && !tableQuery && /^\s*(?:SELECT|SHOW|DESCRIBE)\b/i.test(data);
+          if (
+            sourceUrl ||
+            tableQuery ||
+            inlineQuery ||
+            (isRecord(data) && Object.hasOwn(data, '@@data'))
+          ) {
             const bindingName = sourceUrl
               ? data.slice('datasource://'.length)
               : tableQuery
                 ? (tableQuery[1] ?? tableQuery[2])
-                : String(data['@@data']);
+                : inlineQuery
+                  ? `${namespace}-sql-${id}`
+                  : String(data['@@data']);
+            if (inlineQuery) inlineQueries.set(bindingName, data as string);
             if (!bindingName.trim()) throw new Error('A datasource URL must contain a source ID');
             const hasOverride = Object.hasOwn(bindings, bindingName);
             const binding = hasOverride ? bindings[bindingName] : dataSources?.get(bindingName);
@@ -346,16 +360,19 @@ export function createPlaygroundResolver(registry: PlaygroundRegistry): Playgrou
       }
       // Complete all synchronous schema, registry, expression, and layer-id validation before
       // starting host work. Invalid edits must not replace sources used by the accepted preview.
-      if (sources) {
+      if (sources || inlineQueries.size) {
         if (!dataSources?.addQuery) {
           throw new Error('SQL sources require a data source manager with a query provider');
         }
-        for (const [dataSourceId, source] of Object.entries(sources)) {
+        for (const [dataSourceId, source] of Object.entries(sources ?? {})) {
           dataSources.addQuery({
             dataSourceId,
             query: {sql: source['@@sql'], parameters: source.parameters as any}
           });
         }
+      }
+      for (const [dataSourceId, sql] of inlineQueries) {
+        dataSources!.addQuery!({dataSourceId, query: {sql}});
       }
       const sourceIds = [...new Set(layerBindings.values())];
       const unavailable = sourceIds.filter(name => !Object.hasOwn(resolvedBindings, name));

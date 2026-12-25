@@ -137,6 +137,8 @@ export function mountDeckPanelExample(container: HTMLElement): () => void {
     const deck = new Deck({
       parent: overviewHost,
       _canvases: rootCanvas ? [rootCanvas] : [],
+      // deck.gl 10.0.0-rc.2 creates opaque WebGPU contexts for `_canvases`, which hide the panels.
+      deviceProps: {type: 'webgl'},
       views: rootCanvas
         ? [new OrthographicView({id: 'overview', canvasId: rootCanvas.id, controller: true})]
         : [],

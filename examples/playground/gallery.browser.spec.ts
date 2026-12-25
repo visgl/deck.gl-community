@@ -6,7 +6,7 @@ import {Deck, Layer} from '@deck.gl/core';
 import {GraphLayer} from '@deck.gl-community/graph-layers';
 import karateDot from '../../modules/graph-layers/test/data/__fixtures__/dot/karate.dot?raw';
 import graphUrlExample from './examples/16-graph-url.json';
-import {SkyboxLayer} from '@deck.gl-community/layers';
+import {SkyboxLayer} from '@deck.gl-community/layers/sky-layers';
 import {page} from 'vitest/browser';
 import {afterEach, expect, test, vi} from 'vitest';
 import {mountStandalonePlayground} from './standalone';
@@ -108,9 +108,9 @@ test('renders the gallery forward, backward, and across different view types', a
     'skybox-map',
     'skybox-first-person',
     'skybox-globe',
-    'infovis-blocks',
+    'animated-blocks',
     'community-mix',
-    'infovis-blocks'
+    'animated-blocks'
   ];
   for (const name of selections) {
     const template = TEMPLATES[name];

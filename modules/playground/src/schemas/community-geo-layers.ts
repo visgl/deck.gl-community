@@ -16,6 +16,7 @@ import {
   Vector2Schema,
   Vector3Schema,
   MaterialSchema,
+  PhongMaterialSchema,
   Vector4Schema,
   defineLayer
 } from './common';
@@ -97,7 +98,7 @@ export const ParticleLayerPropsSchema = WindFieldPropsSchema.extend({
 });
 
 /** JSON props for sampled wind arrows using a prepared WindField. */
-export const WindLayerPropsSchema = WindColorPropsSchema.extend({
+export const WindFieldLayerPropsSchema = WindColorPropsSchema.extend({
   time: z.number().optional(),
   gridWidth: z.number().int().nonnegative().optional(),
   gridHeight: z.number().int().nonnegative().optional(),
@@ -195,6 +196,7 @@ export const DataDrivenTile3DLayerPropsSchema = Tile3DLayerPropsSchema.extend({
     .optional()
 });
 
+const TreeFractionSchema = z.number().min(0).max(1);
 /** JSON props for procedural tree crops. */
 const TreeCropSchema = z
   .object({
@@ -205,6 +207,7 @@ const TreeCropSchema = z
     droppedCount: z.number().optional()
   })
   .strict();
+const OptionalTreeCropSchema = TreeCropSchema.nullable();
 const TreeCharacteristicsSchema = z
   .object({
     seed: z.number().optional(),
@@ -215,7 +218,9 @@ const TreeCharacteristicsSchema = z
     branchLift: z.number().optional(),
     internodeLength: z.number().optional(),
     leafSize: z.number().optional(),
-    leafDensity: z.number().optional()
+    leafDensity: z.number().optional(),
+    branchWander: z.number().optional(),
+    twigDroop: z.number().optional()
   })
   .strict();
 /** Authored traits consumed by TreeLayer's unified getTree accessor. */
@@ -232,16 +237,57 @@ export const TreeSpecSchema = z
     elevation: z.number().optional(),
     season: z.enum(['spring', 'summer', 'autumn', 'winter']).optional(),
     characteristics: TreeCharacteristicsSchema.optional(),
-    crop: TreeCropSchema.nullable().optional(),
-    wind: z.union([z.boolean(), z.number().min(0).max(0.2)]).optional(),
+    crop: OptionalTreeCropSchema.optional(),
+    growth: TreeFractionSchema.optional(),
+    health: TreeFractionSchema.optional(),
+    foliage: TreeFractionSchema.optional(),
+    flush: TreeFractionSchema.optional(),
+    lean: Vector2Schema.optional(),
+    damage: TreeFractionSchema.optional(),
+    decay: TreeFractionSchema.optional(),
     trunkColor: ColorSchema.nullable().optional(),
     canopyColor: ColorSchema.nullable().optional(),
     branchLevels: z.number().optional()
   })
   .strict();
 
+const TreeTransitionSchema = z.union([
+  z.number(),
+  z.strictObject({
+    type: z.literal('interpolation').optional(),
+    duration: z.number(),
+    easing: FunctionSchema.optional()
+  }),
+  z.literal(false),
+  z.null()
+]);
+const TreeTransitionKeySchema = z.enum([
+  'getTree',
+  'getGrowth',
+  'getHealth',
+  'getFoliage',
+  'getFlush',
+  'getLean',
+  'getDamage',
+  'getDecay',
+  'getPosition',
+  'getElevation',
+  'getHeight',
+  'getCanopyRadius',
+  'getTrunkRadius',
+  'getTrunkHeightFraction',
+  'getCanopyColor',
+  'getSeason',
+  'getTrunkColor',
+  'getCrop'
+]);
+
 /** JSON props for the canonical TreeLayer, including constants and serialized accessors. */
 export const TreeLayerPropsSchema = CompositeLayerPropsSchema.extend({
+  transitions: z.partialRecord(TreeTransitionKeySchema, TreeTransitionSchema).nullable().optional(),
+  woodMaterial: PhongMaterialSchema.nullable().optional(),
+  foliageMaterial: PhongMaterialSchema.nullable().optional(),
+  cropMaterial: PhongMaterialSchema.nullable().optional(),
   getTree: createAccessorSchema(TreeSpecSchema).optional(),
   getPosition: PositionAccessorSchema.optional(),
   getElevation: NumberAccessorSchema.optional(),
@@ -256,21 +302,32 @@ export const TreeLayerPropsSchema = CompositeLayerPropsSchema.extend({
   getCanopyColor: createAccessorSchema(ColorSchema.nullable()).optional(),
   getSeason: createAccessorSchema(z.enum(['spring', 'summer', 'autumn', 'winter'])).optional(),
   getBranchLevels: NumberAccessorSchema.optional(),
-  getCrop: createAccessorSchema(TreeCropSchema.nullable()).optional(),
+  getCrop: createAccessorSchema(OptionalTreeCropSchema).optional(),
+  getGrowth: createAccessorSchema(TreeFractionSchema).optional(),
+  getHealth: createAccessorSchema(TreeFractionSchema).optional(),
+  getFoliage: createAccessorSchema(TreeFractionSchema).optional(),
+  getFlush: createAccessorSchema(TreeFractionSchema).optional(),
+  getLean: createAccessorSchema(Vector2Schema).optional(),
+  getDamage: createAccessorSchema(TreeFractionSchema).optional(),
+  getDecay: createAccessorSchema(TreeFractionSchema).optional(),
   getCoverageWeight: NumberAccessorSchema.optional(),
   sizeScale: z.number().nonnegative().optional(),
   characteristics: TreeCharacteristicsSchema.optional(),
-  windStrength: z.number().min(0).max(0.2).optional(),
-  windTime: z.number().nullable().optional(),
-  foveationStrength: z.number().min(0).max(1).optional(),
-  maxCanopySplats: z.union([z.literal('auto'), z.number().nonnegative()]).optional(),
-  maxCanopyPixels: z.number().positive().optional()
+  lodBias: z.number().optional(),
+  shadowEnabled: z.boolean().optional(),
+  windEnabled: z.boolean().optional()
 });
 
-/** Prepared Gaussian assets, including their hierarchies, remain host-owned constants. */
+/** Gaussian buffers remain host-owned constants; file and RAD scenes use ordinary URL data. */
 export const SplatLayerPropsSchema = CompositeLayerPropsSchema.extend({
   getSource: createAccessorSchema(ConstantSchema).optional(),
-  transparency: z.enum(['weighted', 'sorted']).optional(),
+  transparency: z.enum(['auto', 'weighted', 'sorted']).optional(),
+  workerFactory: FunctionSchema.optional(),
+  maxActiveSplats: z.number().nonnegative().optional(),
+  maxResidentSplats: z.number().positive().optional(),
+  maxConcurrentLoads: z.number().int().positive().optional(),
+  sortDomain: z.string().optional(),
+  onStatusChange: FunctionSchema.optional(),
   maxTotalSplats: z.number().nonnegative().optional(),
   getPosition: PositionAccessorSchema.optional(),
   getOrientation: createAccessorSchema(Vector3Schema).optional(),
@@ -278,10 +335,7 @@ export const SplatLayerPropsSchema = CompositeLayerPropsSchema.extend({
   getTranslation: createAccessorSchema(Vector3Schema).optional(),
   getTransformMatrix: createAccessorSchema(z.array(z.number()).length(16).nullable()).optional(),
   getColor: createAccessorSchema(ColorSchema).optional(),
-  getDeformation: createAccessorSchema(Vector3Schema).optional(),
   getCoverageWeight: NumberAccessorSchema.optional(),
-  deformationStrength: z.number().nonnegative().optional(),
-  deformationTime: z.number().nullable().optional(),
   kernelVariance: z.number().nonnegative().optional(),
   alphaCutoff: z.number().min(0).max(1).optional(),
   support: z.number().positive().optional(),
@@ -315,8 +369,8 @@ export const DelaunayCoverLayerSchema = defineLayer(
 export const ElevationLayerSchema = defineLayer('ElevationLayer', ElevationLayerPropsSchema);
 /** JSON representation of ParticleLayer. */
 export const ParticleLayerSchema = defineLayer('ParticleLayer', ParticleLayerPropsSchema);
-/** JSON representation of WindLayer. */
-export const WindLayerSchema = defineLayer('WindLayer', WindLayerPropsSchema);
+/** JSON representation of WindFieldLayer. */
+export const WindFieldLayerSchema = defineLayer('WindFieldLayer', WindFieldLayerPropsSchema);
 /** JSON representation of GlobalGridLayer. */
 export const GlobalGridLayerSchema = defineLayer('GlobalGridLayer', GlobalGridLayerPropsSchema);
 /** JSON representation of BasemapLayer. */
@@ -338,7 +392,7 @@ export const CommunityGeoLayerSchemas = {
   DelaunayCoverLayer: DelaunayCoverLayerSchema,
   ElevationLayer: ElevationLayerSchema,
   ParticleLayer: ParticleLayerSchema,
-  WindLayer: WindLayerSchema,
+  WindFieldLayer: WindFieldLayerSchema,
   GlobalGridLayer: GlobalGridLayerSchema,
   BasemapLayer: BasemapLayerSchema,
   DataDrivenTile3DLayer: DataDrivenTile3DLayerSchema,

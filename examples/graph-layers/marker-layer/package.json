@@ -11,23 +11,17 @@
   },
   "dependencies": {
     "@deck.gl-community/graph-layers": "workspace:*",
-    "@deck.gl/core": "~9.4.1",
-    "@deck.gl/layers": "~9.4.1",
-    "@deck.gl/react": "~9.4.1",
-    "@deck.gl/widgets": "~9.4.1",
-    "@loaders.gl/core": "^4.5.1",
-    "@luma.gl/core": "~9.4.2",
-    "@luma.gl/engine": "~9.4.2",
-    "@luma.gl/shadertools": "~9.4.2",
-    "maplibre-gl": "^4.1.3",
-    "react": "^19.2.8",
-    "react-dom": "^19.2.8",
-    "react-map-gl": "^7.1.7",
+    "@deck.gl/core": "10.0.0-rc.2",
+    "@deck.gl/layers": "10.0.0-rc.2",
+    "@deck.gl/widgets": "10.0.0-rc.2",
+    "@loaders.gl/core": "^5.0.10",
+    "@luma.gl/core": "^10.0.6",
+    "@luma.gl/engine": "^10.0.6",
+    "@luma.gl/shaders": "^10.0.6",
+    "maplibre-gl": "^5.24.1",
     "zod": "^4.0.0"
   },
   "devDependencies": {
-    "@types/react": "^19.2.18",
-    "@types/react-dom": "^19.2.5",
     "vite": "7.3.7"
   }
 }

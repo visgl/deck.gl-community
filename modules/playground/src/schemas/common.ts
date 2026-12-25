@@ -48,6 +48,10 @@ export const CoordinateSystemSchema = z.union([
   z.enum(['default', 'lnglat', 'meter-offsets', 'lnglat-offsets', 'cartesian']),
   ConstantSchema
 ]);
+/** JSON column data or a host-registered Arrow/GPU column reference. */
+export const ColumnSourceSchema: z.ZodType<
+  string | JsonValue[] | {[key: string]: JsonValue} | null
+> = z.union([ConstantSchema, z.array(JsonValueSchema), JsonObjectSchema]).nullable();
 export const NumberAccessorSchema = createAccessorSchema(z.number());
 export const ColorAccessorSchema = createAccessorSchema(ColorSchema);
 export const PositionAccessorSchema = createAccessorSchema(DeckGLPositionSchema);
@@ -56,15 +60,16 @@ export const Vector3AccessorSchema = createAccessorSchema(Vector3Schema);
 export const StringAccessorSchema = createAccessorSchema(z.string());
 /** Optional callback represented as a registered reference or expression. */
 export const CallbackSchema = FunctionSchema.nullable().optional();
-export const MaterialSchema = z.union([
-  z.boolean(),
-  z.strictObject({
-    ambient: z.number().optional(),
-    diffuse: z.number().optional(),
-    shininess: z.number().optional(),
-    specularColor: ColorSchema.optional()
-  })
-]);
+/** Phong lighting coefficients, as luma.gl's `PhongMaterialProps`. */
+export const PhongMaterialSchema = z.strictObject({
+  unlit: z.boolean().optional(),
+  ambient: z.number().optional(),
+  diffuse: z.number().optional(),
+  shininess: z.number().optional(),
+  specularColor: ColorSchema.optional()
+});
+/** A layer `material`: `true` or `false` toggles the default lighting. */
+export const MaterialSchema = z.union([z.boolean(), PhongMaterialSchema]);
 /** GPU parameters are an opaque JSON escape hatch owned by luma.gl, not this catalog. */
 export const ParametersSchema = JsonObjectSchema.describe(
   'luma.gl GPU parameters; backend-specific keys are not validated.'
@@ -144,6 +149,9 @@ export const BaseLayerPropsSchema = z
   .strictObject({
     id: z.string().min(1),
     data: DataSchema.optional(),
+    query: z.string().nullable().optional(),
+    sqlFunctions: ConstantSchema.nullable().optional(),
+    _dataLoadOptions: z.enum(['auto', 'batched', 'snapshots']).optional(),
     dataComparator: CallbackSchema,
     _dataDiff: CallbackSchema,
     dataTransform: CallbackSchema,
@@ -168,10 +176,13 @@ export const BaseLayerPropsSchema = z
     loaders: z.array(ConstantSchema).optional(),
     loadOptions: JsonObjectSchema.optional(),
     getPolygonOffset: CallbackSchema,
+    autoDepthBias: z.boolean().optional(),
+    shadowEnabled: z.boolean().optional(),
     autoHighlight: z.boolean().optional(),
     highlightedObjectIndex: z.number().int().nullable().optional(),
     highlightColor: ColorAccessorSchema.optional(),
     onDataLoad: CallbackSchema,
+    onDataProgress: CallbackSchema,
     onError: CallbackSchema,
     onHover: CallbackSchema,
     onClick: CallbackSchema,

@@ -35,7 +35,7 @@ const cases = {
     {windField: '@@#weather', numParticles: 200, trailLength: 12},
     {windField: '@@#weather', numParticles: 2.5}
   ],
-  WindLayer: [
+  WindFieldLayer: [
     {windField: '@@#weather', gridWidth: 32, gridHeight: 16, time: 2.5},
     {windField: {stations: [], frames: []}}
   ],
@@ -115,6 +115,25 @@ test('shared tile layers accept only the named refinement strategies', () => {
   }
 });
 
+test('accepts the public static and RAD scene controls in SplatLayer documents', () => {
+  const document = {
+    id: 'scene',
+    '@@type': 'SplatLayer',
+    data: '/scene.rad',
+    transparency: 'auto',
+    maxActiveSplats: 1000,
+    maxResidentSplats: 4000,
+    maxConcurrentLoads: 4,
+    workerFactory: '@@#workers',
+    onStatusChange: '@@#status',
+    sortDomain: 'scene'
+  };
+  expect(CommunityGeoLayerSchemas.SplatLayer.safeParse(document).success).toBe(true);
+  expect(
+    CommunityGeoLayerSchemas.SplatLayer.safeParse({...document, maxConcurrentLoads: -1}).success
+  ).toBe(false);
+});
+
 test('the existing global-grid gallery document uses the strict community schema', () => {
   const example = JSON.parse(
     readFileSync(
@@ -157,7 +176,7 @@ test('basemap style documents retain JSON expressions without admitting executab
 
 test('prepared wind fields, tile sources, headers and grid adapters require host references', () => {
   for (const [schema, key] of [
-    [CommunityGeoLayerSchemas.WindLayer, 'windField'],
+    [CommunityGeoLayerSchemas.WindFieldLayer, 'windField'],
     [CommunityGeoLayerSchemas.ParticleLayer, 'windField'],
     [CommunityGeoLayerSchemas.DelaunayCoverLayer, 'windField'],
     [CommunityGeoLayerSchemas.TileSourceLayer, 'tileSource'],
@@ -184,10 +203,14 @@ test('tree accessors accept typed constants and serialized functions', () => {
     getTrunkColor: null,
     getCanopyColor: [30, 120, 40],
     getCrop: {kind: 'lemon', color: [255, 220, 10], count: 4, radius: 0.1},
+    getGrowth: 0.8,
+    getLean: [20, 110],
     getCoverageWeight: 0.5
   };
   expect(schema.safeParse({...layer, ...constants}).success).toBe(true);
-  expect(schema.safeParse({...layer, maxCanopySplats: 'auto'}).success).toBe(true);
+  expect(
+    schema.safeParse({...layer, lodBias: -1, windEnabled: false, shadowEnabled: false}).success
+  ).toBe(true);
   for (const key of Object.keys(schema.shape).filter(
     name => name.startsWith('get') && name !== 'getPolygonOffset'
   )) {
@@ -197,16 +220,50 @@ test('tree accessors accept typed constants and serialized functions', () => {
   }
   for (const invalid of [
     {getTreeType: 'maple'},
+    {getCrop: [constants.getCrop]},
+    {getCrop: {...constants.getCrop, ripeness: 0.7}},
     {getPosition: [1]},
     {getSeason: 'monsoon'},
     {getCrop: {kind: 'orange', color: [255, 0, 0], count: 4, radius: 0.1}},
-    {foveationStrength: 2},
+    {getGrowth: 1.5},
+    {quality: 'photoreal'},
+    {foveationStrength: 0.2},
     {characteristics: {leafColor: 1}},
-    {maxCanopyPixels: 0},
+    {maxCanopySplats: 'auto'},
+    {maxCanopyPixels: 10_000},
     {maxShadowSplats: 1},
-    {shadowEnabled: true}
+    {shadowEnabled: 'true'}
   ]) {
     expect(schema.safeParse({...layer, ...invalid}).success).toBe(false);
+  }
+});
+
+test('tree transitions validate interpolation settings and accessor keys', () => {
+  const schema = CommunityGeoLayerSchemas.TreeLayer;
+  const layer = {id: 'trees', '@@type': 'TreeLayer'};
+  expect(
+    schema.safeParse({
+      ...layer,
+      transitions: {
+        getTree: 1000,
+        getGrowth: {type: 'interpolation', duration: 800, easing: '@@#ease'},
+        getCrop: {duration: 300},
+        getDamage: false,
+        getLean: null
+      }
+    }).success
+  ).toBe(true);
+  expect(schema.safeParse({...layer, transitions: null}).success).toBe(true);
+  for (const transitions of [
+    {getGrowth: {type: 'spring'}},
+    {getGrowth: {duration: 1000, enter: '@@#enter'}},
+    {getGrowth: {duration: 1000, onStart: '@@#start'}},
+    {getGrowth: {duration: 1000, onEnd: '@@#end'}},
+    {getGrowth: {duration: 1000, onInterrupt: '@@#interrupt'}},
+    {getGrowth: {easing: '@@#ease'}},
+    {getTreeType: 1000}
+  ]) {
+    expect(schema.safeParse({...layer, transitions}).success).toBe(false);
   }
 });
 
@@ -219,8 +276,9 @@ test('supports unified authored traits without requiring renderer configuration'
       height: 5,
       crownRadius: 2,
       season: 'winter',
-      wind: true,
-      characteristics: {leafSize: 1.2}
+      health: 0.75,
+      damage: 0.1,
+      characteristics: {leafSize: 1.2, twigDroop: 0.9}
     }
   };
   expect(CommunityGeoLayerSchemas.TreeLayer.safeParse(valid).success).toBe(true);
@@ -264,7 +322,7 @@ test('flat splat inputs accept host assets, typed affine transforms and explicit
 });
 
 test('registers the exported SharedMVTLayer with its built-in playground schema', async () => {
-  const {SharedMVTLayer} = await import('../../geo-layers/src/index');
+  const {SharedMVTLayer} = await import('../../layers/src/geo-layers');
   const {createPlaygroundResolver} = await import('../src/runtime/playground-resolver');
   expect(() => createPlaygroundResolver({layers: {SharedMVTLayer}})).not.toThrow();
 });

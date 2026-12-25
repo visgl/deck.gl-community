@@ -1,6 +1,49 @@
 # deck.gl-community CHANGELOG
 
-## Unreleased
+## v10.0.0-alpha.4
+
+- Upgrade to deck.gl `10.0.0-alpha.3`, luma.gl `^10.0.0`, loaders.gl
+  `^5.0.3`, and math.gl `^5.0.5`. Fullscreen effects use luma.gl's effect definitions.
+- Remove the standalone Arrow, Bing Maps, Geo, Infovis, and Timeline workspaces.
+  Find the supported layer entry points in the [upgrade guide](docs/upgrade-guide.md#v1000-alpha4).
+- Add PinLayer, EdgeMarkerLayer, OrbitLayer, and ZoomOpacityExtension.
+- Stream RAD and static Gaussian splat scenes with SplatLayer, and supply scene wind with WindEffect.
+- Resolve source CRS definitions in RasterSourceLayer and expose the drawn selection polygon in SelectionLayer.
+- Move the React Fiber renderer to deck.gl and expose the community panel bridge from
+  `@deck.gl-community/react`. See [What's New](docs/whats-new.md#v1000-alpha4) for the full list.
+
+## v10.0.0-alpha.3
+
+- `TreeLayer` now preserves authored canopy hues through `getCanopyColor` and
+  `TreeSpec.canopyColor`; return `null` for natural species and season colors.
+  Natural and authored colors can share one layer, without a separate mode property (#1095).
+- **Behavior change:** explicit canopy colors bypass botanical pigment and lifecycle recoloring.
+  Unlit foliage displays authored RGB directly. See the [upgrade guide](docs/upgrade-guide.md#v1000-alpha3).
+- Keep cached tree geometry and detail selection during RGB updates and transitions, and retain
+  mature-leaf shading, conservative culling and opaque blending with `SelectionPulseExtension`.
+- Correct premultiplied WebGPU transparency and match authored shell lighting to resolved leaves.
+
+## v10.0.0-alpha.2
+
+- **Breaking:** Replace the Gaussian `TreeLayer` canopy with procedural wood, foliage, and crops
+  across all eight species on WebGL2 and WebGPU. Use `lodBias` in place of the Gaussian canopy
+  budget controls. Fitted canopies and individual leaves share a foliage palette across detail levels.
+
+- Keep tree shadows stable through zoom and LOD changes, retain nearby small-tree detail,
+  and reduce branch and foliage render work while preserving conservative culling.
+- Update Seasonal Farm and the TreeLayer API and migration documentation (#1065).
+- Add a 20,000-tree development playground and repeatable WebGL2/WebGPU benchmark (#1078).
+- Add a React Fiber Google Maps root, attach map overlays through a `map` prop, and
+  cover widget and StrictMode behavior (#1085, #1089, #1090, #1091).
+
+## v10.0.0-alpha.1
+
+- **Breaking:** Require deck.gl `10.0.0-alpha.1` and luma.gl `10.0.0-alpha.14`.
+  Update loaders.gl and math.gl to `5.0.0-beta.8` and probe.gl to `5.0.0` (#1079).
+- Migrate to string coordinate systems, consolidated loader packages, and shader
+  plugins. See the [upgrade guide](docs/upgrade-guide.md#v1000-alpha1).
+- Temporarily skip the unreleased WebGPU terrain height-map integration check.
+  FlameTrailLayer WebGPU tests continue to run against the published SDK.
 
 ## v9.4.10
 

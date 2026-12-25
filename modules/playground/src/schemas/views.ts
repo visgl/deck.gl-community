@@ -88,13 +88,7 @@ export const MapViewStateSchema = ViewTransitionPropsSchema.extend({
   nearZ: z.number().optional(),
   farZ: z.number().optional()
 }).meta({id: 'MapViewState'});
-export const GlobeViewStateSchema = MapViewStateSchema.omit({
-  pitch: true,
-  bearing: true,
-  minPitch: true,
-  maxPitch: true,
-  position: true
-}).meta({id: 'GlobeViewState'});
+export const GlobeViewStateSchema = MapViewStateSchema.extend({}).meta({id: 'GlobeViewState'});
 export const OrbitViewStateSchema = ViewTransitionPropsSchema.extend({
   target: Vector3Schema,
   zoom: z.number(),
@@ -131,6 +125,7 @@ export const FirstPersonViewStateSchema = ViewTransitionPropsSchema.extend({
 
 /** Shared view constructor props. Camera state is validated separately per view. */
 export const BaseViewPropsSchema = z.strictObject({
+  resolution: z.number().nonnegative().optional(),
   id: z.string().optional(),
   canvasId: z.string().optional(),
   x: LayoutSchema.optional(),
@@ -160,6 +155,7 @@ export const MapViewPropsSchema = BaseViewPropsSchema.extend({
   repeat: z.boolean().optional(),
   nearZMultiplier: z.number().optional(),
   farZMultiplier: z.number().optional(),
+  minimumElevation: z.number().optional(),
   projectionMatrix: MatrixSchema.optional(),
   fovy: z.number().optional(),
   altitude: z.number().optional(),
@@ -168,9 +164,10 @@ export const MapViewPropsSchema = BaseViewPropsSchema.extend({
 /** JSON-safe props for GlobeView; compose or extend with Zod. */
 export const GlobeViewPropsSchema = BaseViewPropsSchema.extend({
   viewState: viewState(GlobeViewStateSchema),
-  resolution: z.number().positive().optional(),
+  resolution: z.number().nonnegative().optional(),
   nearZMultiplier: z.number().optional(),
   farZMultiplier: z.number().optional(),
+  minimumElevation: z.number().optional(),
   altitude: z.number().optional()
 });
 /** JSON-safe props for OrbitView; compose or extend with Zod. */
@@ -197,8 +194,12 @@ export const MapViewSchema = MapViewPropsSchema.extend({'@@type': z.literal('Map
   id: 'MapViewSchema'
 });
 export const GlobeViewSchema = GlobeViewPropsSchema.extend({
-  '@@type': z.literal('_GlobeView')
+  '@@type': z.literal('GlobeView')
 }).meta({id: 'GlobeViewSchema'});
+/** @deprecated Use {@link GlobeViewSchema}. Accepts the `_GlobeView` name from deck.gl 9. */
+export const _GlobeViewSchema = GlobeViewPropsSchema.extend({
+  '@@type': z.literal('_GlobeView')
+}).meta({id: '_GlobeViewSchema'});
 export const OrbitViewSchema = OrbitViewPropsSchema.extend({'@@type': z.literal('OrbitView')}).meta(
   {id: 'OrbitViewSchema'}
 );
@@ -227,7 +228,8 @@ export const DeckGLViewSchema = z.discriminatedUnion('@@type', [
   FirstPersonViewSchema,
   OrbitViewSchema,
   OrthographicViewSchema,
-  GlobeViewSchema
+  GlobeViewSchema,
+  _GlobeViewSchema
 ]);
 export const DeckGLViewStateSchema = z.union([
   MapViewStateSchema,

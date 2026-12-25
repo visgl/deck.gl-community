@@ -11,12 +11,10 @@ This layer can be used to select deck.gl objects using mouse drawing.
 ```js
 import * as React from 'react';
 import ReactDOM from 'react-dom';
-import DeckGL from '@deck.gl/react';
+import {DeckGL, Html} from '@deck.gl/react';
 import { ScatterplotLayer } from '@deck.gl/layers';
 import { SelectionLayer } from '@deck.gl-community/editable-layers';
-import { StaticMap } from 'react-map-gl';
-
-const MAPBOX_ACCESS_TOKEN = ''; // add your mapbox token here
+import { Map } from 'react-map-gl/maplibre';
 
 const initialViewState = {
   longitude: -73.986022,
@@ -62,8 +60,16 @@ const App = function () {
   ];
 
   return (
-    <DeckGL initialViewState={initialViewState} controller={true} layers={layers}>
-      <StaticMap mapboxApiAccessToken={MAPBOX_ACCESS_TOKEN} />
+    // SelectionLayer picks synchronously, which deck.gl supports only on WebGL.
+    <DeckGL
+      deviceProps={{ type: 'webgl' }}
+      initialViewState={initialViewState}
+      controller={true}
+      layers={layers}
+    >
+      <Html behind>
+        <Map mapStyle="https://tiles.openfreemap.org/styles/positron" />
+      </Html>
     </DeckGL>
   );
 };
@@ -95,13 +101,18 @@ SelectionLayer's internal `EditableGeoJsonLayer`; inactive selection uses `ViewM
 
 - Default: `null`
 
-Element receiving selection gestures. For overlaid `MapboxOverlay`, use `map.getCanvas()`.
+Element receiving selection gestures. For an overlaid `MapLibreOverlay` or `MapboxOverlay`, use `map.getCanvas()`.
 
 #### `onSelect` (Function, required)
 
-Called when selection is completed with `{pickingInfos}`. Each entry is the original
+Called when selection is completed with `{pickingInfos, selection}`.
+
+`pickingInfos` lists the selected objects. Each entry is the original
 [deck.gl picking info](https://deck.gl/docs/developer-guide/interactivity#the-picking-info-object),
 including the selected object, source layer, and object index.
+
+`selection` is the shape the user drew: `{type, geometry}`, where `type` is `rectangle` or
+`polygon` and `geometry` is a GeoJSON `Polygon` in the map coordinates the gesture was drawn in.
 
 Edit guides are excluded using the picking info's `isGuide` marker. Application feature
 properties, including `guideType`, do not exclude features from selection.
@@ -109,7 +120,8 @@ properties, including `guideType`, do not exclude features from selection.
 Both selection modes use deck.gl's WebGL GPU picking. Polygon selection masks pixels outside
 the drawn lasso, including for wide, diagonal, and concave lassos. Objects are selected when visible rendered
 pixels intersect the selection; overlapping objects hidden behind another object are not included.
-The layer does not scan target data or require a `getPosition` accessor.
+The layer does not scan target data or require a `getPosition` accessor. To select by position
+instead, test your data against `selection.geometry`.
 
 #### `layerIds` (String[], required)
 

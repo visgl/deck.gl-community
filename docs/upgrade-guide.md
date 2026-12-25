@@ -6,6 +6,52 @@ Please refer the documentation of each module for detailed upgrade guides.
 
 ## Unreleased
 
+Update deck.gl to `10.0.0-rc.2`, luma.gl to `^10.0.6`, loaders.gl to `^5.0.10` and
+math.gl to `^5.0.6`. See the deck.gl v10 upgrade guide for the framework changes. Changes
+that affect `@deck.gl-community` code:
+
+- Custom layers pass layer parameters to their models with
+  `model.draw(renderPass, this.getModelDrawOptions(model, opts))`. deck.gl no longer applies
+  `parameters` globally on WebGL, and it ignores WebGL parameter names such as `depthTest`,
+  `depthMask` and `blendFunc`. Use luma.gl names such as `depthCompare`,
+  `depthWriteEnabled` and `blendColorSrcFactor`.
+- Deck, view and layer `parameters` now override the parameters a layer sets on its model.
+  A layer that needs its own state, such as `SkyboxLayer`'s front-face culling under
+  `GlobeView`'s default `cullMode: 'back'`, merges it into the draw options'
+  `pipelineParameters`.
+- Effects receive the output framebuffer as `framebuffer` instead of `target`.
+- `parameters: {clearColor}` has no effect on WebGPU. Set a CSS background with `style`
+  instead.
+- luma.gl 10.0.7 raised the atmosphere module's default `exposure` from 1 to 3.
+  `AtmosphereLayer` and `SkyLayer` keep `exposure: 1` as their default. Code that uses the
+  luma.gl `atmosphere` module directly can pass `exposure: 1` to keep its previous look.
+- Use `castShadows` on `DirectionalLight` instead of `_shadow`.
+- `LightingEffect` now renders shadows with deck.gl's cascaded shadow maps (`deckShadowMap`)
+  instead of the deprecated `shadow` module. `TreeLayer` and `SplatLayer` cast into these maps,
+  and trees receive them. On WebGL2 trees tint toward the effect's `shadowColor`, like deck.gl's
+  own layers; on WebGPU they lose direct light by the alpha of `shadowColor`.
+  Tree shadows no longer use their own soft-edged filter or blend between map sizes. A
+  transparent layer no longer catches shadows, because deck.gl 10 keeps the receiver's alpha
+  ([visgl/deck.gl#11826](https://github.com/visgl/deck.gl/issues/11826)).
+- deck.gl now creates a WebGPU device when the browser supports one. Editable layers pick
+  synchronously, which needs WebGL, so pass `deviceProps: {type: 'webgl'}` to a `Deck` or
+  `DeckGL` that draws them. On WebGPU, `DeckPanel` canvases are opaque in this release, so
+  pass the same option where the page should show through a panel. The Leaflet
+  `DeckOverlay` defaults to WebGL for its synchronous pick methods; pass `deviceProps` to
+  choose another device.
+- deck.gl removes `@deck.gl/react/legacy`. `DeckGL` from `@deck.gl/react` is now a React
+  renderer whose children are deck.gl elements; see deck.gl's
+  [migration guide](https://github.com/visgl/deck.gl/blob/master/docs/developer-guide/react/migrate-from-deckgl-react.md).
+  The React snippets in these docs import `{DeckGL}` from `@deck.gl/react`, and put
+  react-map-gl maps in `<Html behind>`.
+- With a MapLibre map, use `MapLibreOverlay` from `@deck.gl/maplibre`. `MapboxOverlay` now
+  throws on MapLibre maps. The examples and docs use `MapLibreOverlay`.
+- Use `GlobeView` instead of `_GlobeView`. In playground JSON, use `"@@type": "GlobeView"`;
+  `_GlobeView` still loads but is deprecated.
+- The playground no longer has a `GreatCircleLayer` schema, because deck.gl removed the layer.
+  Use `ArcLayer` with `greatCircle: true`. The playground also dropped deprecated props that
+  deck.gl removed, such as `ScatterplotLayer` `outline` and `TextLayer` `backgroundColor`.
+
 ### Distance measurement units
 
 `MeasureDistanceMode` now returns geographic distances in `turfOptions.units`. Remove workarounds
@@ -13,6 +59,118 @@ that convert kilometers to an already requested unit. Native values use the defa
 Custom geographic adapters must honor the optional `options.units` argument in `distance(a, b, options)`
 and use `formatTooltip` for custom unit labels. See
 [Coordinate units](./modules/editable-layers/api-reference/edit-modes/measurement-modes.md#coordinate-units).
+
+## v10.0.0-alpha.4
+
+Update deck.gl to `10.0.0-alpha.3`, luma.gl to `^10.0.0`, loaders.gl to
+`^5.0.3`, math.gl to `^5.0.5`, and Probe.gl to `5.0.0`. Import Web Mercator
+utilities from `@math.gl/geospatial/web-mercator`.
+
+This release removes the `@deck.gl-community/bing-maps` overlay package.
+
+### Infovis and timeline packages
+
+Install `@deck.gl-community/layers` and update imports from the former standalone packages.
+
+| Previous import | New import |
+| --- | --- |
+| Infovis animation, block, text, view and Arrow helpers | `@deck.gl-community/layers/common-layers` |
+| Infovis time delta, synchronized views and trace formatters | `@deck.gl-community/layers/timeline-layers` |
+| `@deck.gl-community/timeline-layers` | `@deck.gl-community/layers/timeline-layers` |
+
+The `/infovis-layers` subpath has been removed. Its time formatters are now `formatTraceTimeMs` and `formatTraceTimeRangeMs`.
+
+### Vegetation and sky imports
+
+Use `@deck.gl-community/layers/vegetation-layers` for `TreeLayer` and `GrassLayer`. Import `SkyboxLayer` and `ProceduralSkyLayer` from `@deck.gl-community/layers/sky-layers`. The former wind subpath exported the procedural layer as `SkyLayer`. The celestial composite retains the name `SkyLayer`.
+
+### Wind field visualization
+
+Rename `WindLayer` to `WindFieldLayer` and `WindLayerProps` to `WindFieldLayerProps` in
+`@deck.gl-community/layers/wind-layers`. In serialized layers, use
+`"@@type": "WindFieldLayer"`.
+
+### Scene wind and splats
+
+Import `WindEffect` from `@deck.gl-community/layers/wind-layers/wind-effect` and add it to
+Deck’s `effects`. Move the former `TreeLayer` wind strength, direction and clock to
+`WindEffect({strength, direction, time})`. Set `windEnabled: false` on sheltered tree
+layers. For a mix of sheltered and exposed trees, use a layer for each group.
+
+The canonical SplatLayer import is `@deck.gl-community/layers/splat-layers`. The package
+root and Common Layers also export it. Remove the splat deformation props from standalone
+splat layers.
+
+## v10.0.0-alpha.3
+
+### TreeLayer canopy colors
+
+Explicit `getCanopyColor` results and `TreeSpec.canopyColor` now preserve authored hues,
+with neutral lighting instead of botanical pigment and lifecycle recoloring. Return
+`null` from a custom accessor, or leave `TreeSpec.canopyColor` unset, for the natural
+species/season palette. Existing applications using explicit colors as botanical tints
+will see a different result. No additional color-mode property is needed.
+
+WebGPU transparency now follows Deck's premultiplied blend convention, avoiding excessive
+brightness through overlapping surfaces. See [canopy colors](./modules/layers/api-reference/tree-layer.md#canopy-colors).
+
+## v10.0.0-alpha.2
+
+### TreeLayer renderer
+
+Remove `maxCanopySplats`, `maxCanopyPixels`, and `foveationStrength` from `TreeLayer`.
+If you used a preview build, remove its `quality` switch as well. Use `lodBias` to tune how
+far individual leaves remain visible before switching to fitted canopy shells. Replace custom
+Gaussian canopy overrides with TreeLayer materials and accessors. Use standalone `SplatLayer`
+for Gaussian data. See the
+[TreeLayer reference](./modules/layers/api-reference/tree-layer.md#migrating-from-the-gaussian-canopy-renderer).
+
+## v10.0.0-alpha.1
+
+### deck.gl v10 prerelease
+
+Update the ecosystem dependencies together:
+
+| Library | Version |
+| --- | --- |
+| deck.gl | `10.0.0-alpha.1` |
+| luma.gl | `10.0.0-alpha.14` |
+| loaders.gl | `5.0.0-beta.8` |
+| math.gl | `5.0.0-beta.8` |
+| probe.gl | `5.0.0` |
+
+Replace `COORDINATE_SYSTEM` constants with string values: `default`, `cartesian`,
+`lnglat`, `lnglat-offsets`, and `meter-offsets`. Geographic coordinates now apply
+`coordinateOrigin` before projection, including `lnglat` positions.
+
+Import device adapters from `@luma.gl/core/webgl` and `@luma.gl/core/webgpu`,
+shader utilities from `@luma.gl/shaders`, and instrumentation from `probe.gl/log`
+or `probe.gl/stats`. Shader-module injections move to shader plugins.
+
+Loaders.gl consolidates format packages into `tables`, `tiles`, `tiles-3d`,
+`scene`, `images`, `raster`, `pointclouds`, `geospatial`, and `ogc`. Import MVT
+loaders from `@loaders.gl/tiles/mvt`, I3S utilities from `@loaders.gl/tiles-3d/i3s`,
+and loader utilities from `@loaders.gl/core/loader-utils`. Respect package exports
+when configuring bundler aliases. DOT loading for `ClassicGraph` must explicitly
+set `loadOptions: {dot: {shape: 'plain-graph-data'}}`.
+
+### React Fiber
+
+`@deck.gl-community/react-fiber` is removed. The renderer moved to deck.gl, where it is
+`@deck.gl/react` from v10. Change the imports from `@deck.gl-community/react-fiber` to
+`@deck.gl/react`, with the same subpaths, such as `ScatterplotLayer` from `@deck.gl/react/layers`.
+deck.gl's [migration guide](https://github.com/visgl/deck.gl/blob/master/docs/developer-guide/react/migrate-from-deckgl-react.md) lists the changes from the previous `@deck.gl/react`.
+
+The root of `@deck.gl-community/react` now exports a JSX `Panel` component for the
+upstream Fiber renderer. Update existing imports for the DOM `Panel` and `useReactPanel` to
+`@deck.gl-community/react/legacy`. Import `DeckCanvas` from `@deck.gl-community/react`.
+deck.gl 10 has no classic `DeckGL` wrapper: import `{DeckGL}` from `@deck.gl/react`, which needs
+React 19.
+
+The React `Button`, `Icon`, `LongPressButton`, `Modal`, and `ReactPanel` exports are removed.
+Use `useReactPanel` with the DOM `Panel` for React content and `ModalPanelContainer`
+from `@deck.gl-community/panels` for modal panels. Replace the former controls
+with a native `<button>` and your application’s icon component.
 
 ### Consolidated sidebars
 
@@ -75,9 +233,6 @@ new SplatLayer({data: rows, source, hierarchy});
 new SplatLayer({data: rows, getSource: {type: 'prepared-splats', source, hierarchy}});
 ```
 
-TreeLayer canopy overrides follow the same rule: set `getSource` in `_subLayerProps` instead of
-`source` or `hierarchy`.
-
 ## v9.4.7
 
 ### `@deck.gl-community/layers`: tree and splat shadows
@@ -88,6 +243,37 @@ sub-layers. Pass `shadowEnabled: false` to either layer to keep the old behavior
 `SimpleMeshLayer` ground plane under a shadow light should also set `shadowEnabled: false`: in
 deck.gl 9.4 it writes a shaded depth and shadows itself. See
 [TreeLayer shadows](./modules/layers/api-reference/tree-layer.md#shadows).
+
+### `@deck.gl-community/editable-layers`
+
+#### Public export cleanup {/* #public-export-cleanup */}
+
+v10 removes redundant GeoJSON aliases and implementation helpers
+from `@deck.gl-community/editable-layers`. This is a breaking change to public imports:
+
+| Removed export | Migration |
+| --- | --- |
+| `Position`, `Point`, `LineString`, `Polygon`, `MultiPoint`, `MultiLineString`, `MultiPolygon`, `Feature`, `FeatureCollection` | Import the same type directly from `geojson`. |
+| `AnyGeoJson` | Use `SimpleFeatureCollection` for editable data, or a union of `Feature` and `FeatureCollection` from `geojson` for the former broad union. |
+| `Style` | Define the styles your application uses through the layer's typed props. The old type was not used by the editing API. |
+| `toDeckColor`, `utils`, `_memoize` | Move general color, array, and memoization helpers into your application or use an existing application utility. These are implementation details rather than editing APIs. |
+
+```ts
+import type {Feature, FeatureCollection, Point, Position} from 'geojson';
+import type {
+  Color,
+  SimpleFeatureCollection,
+  SimpleGeometry,
+  Viewport
+} from '@deck.gl-community/editable-layers';
+```
+
+`SimpleFeature`, `SimpleFeatureCollection`, `SimpleGeometry`,
+`SimpleGeometryCoordinates`, and `PolygonGeometry` remain available, as do `Color`,
+`Viewport`, edit-event types, and the helpers for custom edit handles. `Viewport` is
+the editing mode's viewport state shape; it is distinct from deck.gl's viewport class.
+Layer, widget, and edit-mode exports keep their existing names and behavior.
+Imports of standard GeoJSON types preserve their geometry and property generics.
 
 ## v9.4.6
 
