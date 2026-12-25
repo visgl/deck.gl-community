@@ -5,6 +5,7 @@ import {DrawPointMode} from '../../src/edit-modes/draw-point-mode';
 import {DrawPolygonMode} from '../../src/edit-modes/draw-polygon-mode';
 import {DrawPolygonByDraggingMode} from '../../src/edit-modes/draw-polygon-by-dragging-mode';
 import {DrawRectangleMode} from '../../src/edit-modes/draw-rectangle-mode';
+import {MeasureDistanceMode} from '../../src/edit-modes/measure-distance-mode';
 import {ModifyMode} from '../../src/edit-modes/modify-mode';
 import {ViewMode} from '../../src/edit-modes/view-mode';
 import {TranslateMode} from '../../src/edit-modes/translate-mode';
@@ -471,6 +472,84 @@ test.each(['webgl', 'webgpu'])('hiding an active %s drag cancels it and clears t
   expect(layer.state._editableLayerState.pointerDownMapCoords).toBeNull();
   layer._onpanend(createGestureEvent());
   expect(mode.handleStopDragging).not.toHaveBeenCalled();
+});
+
+test('hiding an unfinished measurement sends Escape with working event methods', () => {
+  const {layer} = createGestureLayer();
+  const mode = new MeasureDistanceMode();
+  layer.state.mode = mode;
+  layer._onpanstart(createGestureEvent({button: 0, buttons: 1}));
+  layer.updateState({
+    props: {...layer.props, visible: false},
+    oldProps: layer.props,
+    changeFlags: {propsOrDataChanged: true},
+    context: layer.context
+  } as any);
+  expect(mode._isMeasuringSessionFinished).toBe(true);
+  expect(layer.state.isDraggingWithPrimaryButton).toBe(false);
+});
+
+test.each([
+  ['different id', false],
+  ['anonymous replacement', false],
+  ['removed', false],
+  ['same id', true],
+  ['tentative edit', true],
+  ['unchanged row', true]
+] as const)('WebGPU checks selected features during a delayed release with %s', async (reason, accepted) => {
+  const {layer: base, mode} = createGestureLayer();
+  const data = createFeatureCollection();
+  const original = {...data.features[0]};
+  if (reason.includes('id')) original.id = 0;
+  data.features[0] = original;
+  const layer = base.clone({data, selectedFeatureIndexes: [0]});
+  layer.context = base.context;
+  layer.state = base.state;
+  Object.assign(layer.context, {device: {type: 'webgpu'}});
+  const pick = vi.fn().mockResolvedValue(null);
+  Object.assign(layer.context.deck, {pickObjectAsync: pick});
+  vi.spyOn(layer, 'getSubLayers').mockReturnValue([]);
+  layer.updateState({
+    props: layer.props,
+    oldProps: base.props,
+    changeFlags: {propsOrDataChanged: true},
+    context: layer.context
+  } as any);
+  layer._onpanstart(createGestureEvent({button: 0, buttons: 1}));
+  await vi.waitFor(() => expect(mode.handleStartDragging).toHaveBeenCalledOnce());
+
+  const next = createFeatureCollection();
+  next.features[0] = {...original};
+  if (reason === 'different id') next.features[0].id = 1;
+  if (reason === 'removed') next.features = [];
+  if (reason === 'unchanged row') next.features[0] = original;
+  if (reason === 'tentative edit') {
+    layer
+      .getModeProps(layer.props)
+      .onEdit({updatedData: next, editType: 'translating', editContext: {}});
+  }
+  let release: () => void;
+  pick.mockReturnValueOnce(
+    new Promise(resolve => {
+      release = () => resolve(null);
+    })
+  );
+  layer._onpanend(createGestureEvent({buttons: 0}));
+  const replacement = layer.clone({data: next});
+  replacement.state = layer.state;
+  replacement.context = layer.context;
+  vi.spyOn(layer, 'getCurrentLayer').mockReturnValue(replacement);
+  replacement.updateState({
+    props: replacement.props,
+    oldProps: layer.props,
+    changeFlags: {propsOrDataChanged: true, dataChanged: true},
+    context: layer.context
+  } as any);
+  release!();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  expect(mode.handleStopDragging).toHaveBeenCalledTimes(accepted ? 1 : 0);
+  expect(mode.handleKeyUp).toHaveBeenCalledTimes(accepted ? 0 : 1);
+  expect(replacement.state._editableLayerState.pointerDownMapCoords).toBeNull();
 });
 
 test('WebGPU coalesces only built-in anchored drags and preserves custom and freehand samples', () => {

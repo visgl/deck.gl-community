@@ -573,8 +573,8 @@ export abstract class EditableLayer<
       coalesce:
         event.type === 'pointermove' && !(sourceEvent as MouseEvent).buttons
           ? 'hover'
-          : event.type === 'panmove' && this._canCoalesceDrag()
-            ? 'drag'
+          : (event.type === 'pointermove' || event.type === 'panmove') && this._canCoalesceDrag()
+            ? event.type
             : undefined,
       run: async isCurrent => {
         try {

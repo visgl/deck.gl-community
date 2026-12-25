@@ -628,6 +628,48 @@ test('WebGPU coalesces queued hover samples without dropping or reordering click
 });
 
 test.each([
+  {mode: 'anchored', coalesce: true, samples: [40]},
+  {mode: 'freehand or custom', coalesce: false, samples: [20, 30, 40]}
+])('WebGPU keeps the required pointer and pan samples for $mode drags', async ({
+  coalesce,
+  samples
+}) => {
+  const pick = setupWebGPUInput();
+  const blocked = deferredPick();
+  pick.mockReturnValueOnce(blocked.promise);
+  Object.assign(layer, {_canCoalesceDrag: () => coalesce});
+  const received: string[] = [];
+  const record = (type: string) => (event: BasePointerEvent) => {
+    received.push(`${type} ${event.screenCoords[0]}`);
+  };
+  layer.onPointerMove = record('pointer');
+  layer.onStartDragging = record('start');
+  layer.onDragging = record('drag');
+  layer.onStopDragging = record('end');
+
+  // Mjolnir forwards the pressed pointermove before recognizing a pan from that same event.
+  for (const x of [10, 20, 30, 40]) {
+    const event = {
+      ...makeMockGestureEvent('pointermove'),
+      offsetCenter: {x, y: 0},
+      srcEvent: {type: 'pointermove', buttons: 1}
+    };
+    layer._forwardEventToCurrentLayer({...event, type: 'pointermove'});
+    layer._forwardEventToCurrentLayer({...event, type: x === 10 ? 'panstart' : 'panmove'});
+  }
+  layer._forwardEventToCurrentLayer({...makeMockGestureEvent('pointerup'), type: 'panend'});
+  expect(pick).toHaveBeenCalledOnce();
+  blocked.resolve(MOCK_EVENT_PICK);
+  await vi.waitFor(() => expect(received.at(-1)).toBe('end 50'));
+  expect(received).toEqual([
+    'pointer 10',
+    'start 10',
+    ...samples.flatMap(x => [`pointer ${x}`, `drag ${x}`]),
+    'end 50'
+  ]);
+});
+
+test.each([
   'Escape',
   'pancancel',
   'finalize',

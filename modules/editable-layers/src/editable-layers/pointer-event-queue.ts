@@ -3,18 +3,28 @@
 // Copyright (c) vis.gl contributors
 
 type PendingInput = {
-  coalesce?: 'hover' | 'drag';
+  coalesce?: 'hover' | 'pointermove' | 'panmove';
   run: (isCurrent: () => boolean) => Promise<void>;
 };
 
-/** Orders WebGPU readbacks across layer replacements. Coalesce only adjacent samples of the same kind. */
+/** Orders WebGPU readbacks across layer replacements and keeps the latest pending move samples. */
 export class PointerEventQueue {
   private inputs: PendingInput[] = [];
   private active = false;
 
   enqueue(input: PendingInput) {
-    if (input.coalesce && this.inputs.at(-1)?.coalesce === input.coalesce) {
+    const kind = input.coalesce;
+    const last = this.inputs.at(-1)?.coalesce;
+    if (kind && last === kind) {
       this.inputs.pop();
+    } else if (
+      ((kind === 'pointermove' && last === 'panmove') ||
+        (kind === 'panmove' && last === 'pointermove')) &&
+      this.inputs.at(-2)?.coalesce === kind
+    ) {
+      // Mjolnir alternates pressed pointermove and panmove. Keep the latest of each
+      // in delivery order, without crossing a press, release or other queued event.
+      this.inputs.splice(-2, 1);
     }
     this.inputs.push(input);
     if (!this.active) void this.drain();
