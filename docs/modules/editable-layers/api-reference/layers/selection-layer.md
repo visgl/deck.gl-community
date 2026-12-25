@@ -73,6 +73,32 @@ const App = function () {
 };
 ```
 
+## Select covered points by position
+
+When one point completely covers another, a single picking pass sees only the front point.
+To include both, test your source points against `selection.geometry` in the same map
+coordinate system. Install `@turf/boolean-point-in-polygon` in your app for this example.
+Here, `data` is the GeoJSON FeatureCollection used by `EditableGeoJsonLayer`, and
+`setSelectedFeatureIndexes` updates that layer's `selectedFeatureIndexes`.
+
+```js
+import {booleanPointInPolygon} from '@turf/boolean-point-in-polygon';
+
+function onSelect({selection}) {
+  const indexes = data.features.flatMap(({geometry}, index) =>
+    geometry?.type === 'Point' && booleanPointInPolygon(geometry, selection.geometry)
+      ? [index]
+      : []
+  );
+  setSelectedFeatureIndexes(indexes);
+}
+```
+
+This example scans the source array once per selection. It includes points on the boundary
+and ignores marker size, altitude and visibility. If your layer filters points, apply the
+same filter inside the callback to preserve the original feature indexes. Use the drawn
+polygon itself so that points in the cutout of a concave lasso stay excluded.
+
 ## Properties
 
 Inherits all [deck.gl's Base Layer](https://deck.gl/docs/api-reference/core/layer) properties.
