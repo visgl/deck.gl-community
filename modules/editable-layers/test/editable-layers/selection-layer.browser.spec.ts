@@ -5,10 +5,12 @@
 import {Deck} from '@deck.gl/core';
 import type {PickingInfo} from '@deck.gl/core';
 import {GeoJsonLayer, PathLayer, ScatterplotLayer} from '@deck.gl/layers';
+import {booleanPointInPolygon} from '@turf/boolean-point-in-polygon';
 import {expect, test, vi} from 'vitest';
 import {requireWebGPUAdapter} from '../../../layers/test/common-layers/webgpu-test-utils';
 import {SelectionLayer} from '../../src/editable-layers/selection-layer';
 import {EditableGeoJsonLayer} from '../../src/editable-layers/editable-geojson-layer';
+import {ViewMode} from '../../src/edit-modes/view-mode';
 import {ModifyMode} from '../../src/edit-modes/modify-mode';
 
 const DIAGONAL_LASSO = [
@@ -105,13 +107,18 @@ test.each([
   }
 }, 15000);
 
-async function withTarget(target, run, backend: 'webgl' | 'webgpu' = 'webgl') {
+async function withTarget(
+  target,
+  run,
+  backend: 'webgl' | 'webgpu' = 'webgl',
+  selectionType: 'rectangle' | 'polygon' = 'polygon'
+) {
   const size = 600;
   const zoom = 4;
   const onSelect = vi.fn();
   const selection = new SelectionLayer({
     id: 'selection',
-    selectionType: 'polygon',
+    selectionType,
     layerIds: [target.id],
     onSelect
   });
@@ -141,6 +148,128 @@ async function withTarget(target, run, backend: 'webgl' | 'webgpu' = 'webgl') {
     host.remove();
   }
 }
+
+function getSelectionGestures(deck: Deck) {
+  const canvas = deck.getCanvas()!;
+  const rect = canvas.getBoundingClientRect();
+  const clientPoint = (coordinate: number[]) => {
+    const [x, y] = deck.getViewports()[0].project(coordinate);
+    return {clientX: x + rect.left, clientY: y + rect.top, bubbles: true};
+  };
+  // Queue each complete lasso before any asynchronous click can resolve.
+  const drawLasso = (coordinates: number[][][]) => {
+    for (const coordinate of coordinates[0]) {
+      canvas.dispatchEvent(new MouseEvent('click', clientPoint(coordinate)));
+    }
+  };
+  const drag = (type: string, coordinate: number[]) => {
+    const event = new PointerEvent(type, {
+      ...clientPoint(coordinate),
+      pointerId: 1,
+      pointerType: 'mouse',
+      isPrimary: true,
+      buttons: type === 'pointerup' ? 0 : 1,
+      button: type === 'pointermove' ? -1 : 0
+    });
+    (type === 'pointerdown' ? canvas : window).dispatchEvent(event);
+  };
+  return {drawLasso, drag};
+}
+
+test.for([
+  {backend: 'webgl', shape: 'rectangle'},
+  {backend: 'webgl', shape: 'polygon'},
+  {backend: 'webgpu', shape: 'rectangle'},
+  {backend: 'webgpu', shape: 'polygon'}
+] as const)(
+  '$backend $shape selection geometry recovers all 15 stacked pairs',
+  async ({backend, shape}, {skip}) => {
+    if (backend === 'webgpu') await requireWebGPUAdapter(skip);
+
+    // #1100 / #1176: 15 separate stacks, two objects apiece, along both arms of the L.
+    // Stack 0 sits in the lasso cutout or just outside the rectangle, with its marker
+    // overlapping the right edge (0.1 degrees is about 2 pixels at zoom 4).
+    const positions: [number, number][] = [shape === 'polygon' ? [0, 0] : [8.1, 0]];
+    for (let x = -7; x <= 7; x += 2) positions.push([x, -7]);
+    for (let y = -5; y <= 7; y += 2) positions.push([-7, y]);
+    const features = positions.flatMap((coordinates, stack) =>
+      [0, 1].map(depth => ({
+        type: 'Feature' as const,
+        geometry: {type: 'Point' as const, coordinates},
+        properties: {stack, depth}
+      }))
+    );
+    const target =
+      shape === 'rectangle'
+        ? new ScatterplotLayer({
+            id: 'points',
+            data: features,
+            getPosition: feature => feature.geometry.coordinates,
+            getRadius: 6,
+            radiusUnits: 'pixels',
+            pickable: true
+          })
+        : new EditableGeoJsonLayer({
+            id: 'editable',
+            data: {type: 'FeatureCollection', features},
+            mode: ViewMode,
+            selectedFeatureIndexes: [],
+            pointRadiusMinPixels: 6,
+            pickable: true
+          });
+
+    await withTarget(
+      target,
+      async ({deck, onSelect}) => {
+        // A single GPU pass sees one member per stack, including the excluded pair.
+        const {width, height} = deck.getViewports()[0];
+        const visible = await deck.pickObjectsAsync({
+          x: 0,
+          y: 0,
+          width,
+          height,
+          layerIds: [target.id]
+        });
+        expect(visible).toHaveLength(positions.length);
+        const visibleStacks = new Set(visible.map(info => info.object.properties.stack));
+        expect(visibleStacks).toEqual(new Set(positions.keys()));
+
+        const {drawLasso, drag} = getSelectionGestures(deck);
+        if (shape === 'polygon') {
+          drawLasso(CONCAVE_LASSO);
+        } else {
+          drag('pointerdown', [-8, -8]);
+          drag('pointermove', [-7.6, -7.6]);
+          drag('pointermove', [8, 8]);
+          drag('pointerup', [8, 8]);
+        }
+        await expect.poll(() => onSelect.mock.calls.length, {timeout: 15000}).toBe(1);
+        const {selection, pickingInfos} = onSelect.mock.calls[0][0];
+        expect(selection.type).toBe(shape);
+
+        // Check which stacks were hit independently of how many depths the GPU can pick.
+        const picked = new Set(pickingInfos.map(info => info.object));
+        expect(picked.size).toBe(pickingInfos.length);
+        for (const {object} of visible) {
+          expect(picked.has(object)).toBe(shape === 'rectangle' || object.properties.stack !== 0);
+        }
+        for (const {object, index} of pickingInfos) {
+          expect(object).toBe(features[index]);
+          if (shape === 'polygon') expect(object.properties.stack).not.toBe(0);
+        }
+
+        // Run the documented source-data selection against the actual gesture, preserving indexes.
+        const indexes = features.flatMap(({geometry}, index) =>
+          booleanPointInPolygon(geometry, selection.geometry) ? [index] : []
+        );
+        expect(indexes).toEqual(Array.from({length: 30}, (_, i) => i + 2));
+      },
+      backend,
+      shape
+    );
+  },
+  60000
+);
 
 test.each([
   'rectangle',
@@ -379,18 +508,7 @@ test('WebGPU selects visible pins with rectangle and repeated lasso masks', asyn
       const results = () =>
         onSelect.mock.calls.map(([{pickingInfos}]) => pickingInfos.map(info => info.object));
 
-      const canvas = deck.getCanvas();
-      const rect = canvas.getBoundingClientRect();
-      const clientPoint = (coordinate: number[]) => {
-        const [x, y] = deck.getViewports()[0].project(coordinate);
-        return {clientX: x + rect.left, clientY: y + rect.top, bubbles: true};
-      };
-      // Queue each complete lasso before any asynchronous click can resolve.
-      const drawLasso = (coordinates: number[][][]) => {
-        for (const coordinate of coordinates[0]) {
-          canvas.dispatchEvent(new MouseEvent('click', clientPoint(coordinate)));
-        }
-      };
+      const {drawLasso, drag} = getSelectionGestures(deck);
       drawLasso(DIAGONAL_LASSO);
       expect(onSelect).not.toHaveBeenCalled();
       await expect.poll(results, {timeout: 15000}).toEqual([[data[0]]]);
@@ -403,17 +521,6 @@ test('WebGPU selects visible pins with rectangle and repeated lasso masks', asyn
       const rectangle = selection.clone({selectionType: 'rectangle'});
       deck.setProps({layers: [target, rectangle]});
       deck.layerManager.updateLayers();
-      const drag = (type: string, coordinate: number[]) => {
-        const event = new PointerEvent(type, {
-          ...clientPoint(coordinate),
-          pointerId: 1,
-          pointerType: 'mouse',
-          isPrimary: true,
-          buttons: type === 'pointerup' ? 0 : 1,
-          button: type === 'pointermove' ? -1 : 0
-        });
-        (type === 'pointerdown' ? canvas : window).dispatchEvent(event);
-      };
       drag('pointerdown', [4, -4]);
       drag('pointermove', [4.4, -4.4]);
       // Only the release position expands the rectangle to include the pin at [5, -5].
