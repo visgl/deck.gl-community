@@ -9,8 +9,6 @@ import type {MjolnirGestureEvent} from 'mjolnir.js';
 import {GeoJsonLayer, ScatterplotLayer, IconLayer, TextLayer} from '@deck.gl/layers';
 import {
   EditAction,
-  ScreenCoordinates,
-  Pick,
   ClickEvent,
   StartDraggingEvent,
   StopDraggingEvent,
@@ -21,8 +19,6 @@ import {
 } from '../edit-modes/types';
 import {fromDeckCoordinateSystem} from '../edit-modes/coordinate-system';
 import {createLayerProjection} from '../utils/layer-projection';
-import {unprojectOnTargetPlane} from '../utils/camera-target';
-import {isNearGeometry} from './press-hit-test';
 
 import {ViewMode} from '../edit-modes/view-mode';
 import {TranslateMode} from '../edit-modes/translate-mode';
@@ -118,10 +114,6 @@ function getEditHandleColor(handle) {
 
 function getEditHandleOutlineColor(handle) {
   return DEFAULT_EDITING_POINT_OUTLINE_COLOR;
-}
-
-function getHandleNumber(handle: Feature, accessor: number | ((handle: Feature) => number)) {
-  return typeof accessor === 'function' ? accessor(handle) : accessor;
 }
 
 function getEditHandleRadius(handle) {
@@ -482,125 +474,9 @@ export class EditableGeoJsonLayer extends EditableLayer<
     return Boolean(this.state.mode) && !(this.state.mode instanceof ViewMode);
   }
 
-  _ownsPointerDown(event: MouseEvent, coords?: ScreenCoordinates): boolean {
-    const getEvent = () =>
-      this.context.device?.type === 'webgpu'
-        ? this._getPressEvent(event, coords || (this.getScreenCoords(event) as ScreenCoordinates))
-        : this.toBasePointerEvent(event);
+  _ownsPointerDown(event: MouseEvent): boolean {
+    const getEvent = () => this.toBasePointerEvent(event);
     return isPointerDownOwned(this.getActiveMode(), getEvent, this.getModeProps(this.props));
-  }
-
-  // Map and controller gesture ownership must be decided in the current DOM event.
-  // Project for the current viewport. A prior hover at this pixel may predate a pan or zoom.
-  private _getPressEvent(sourceEvent: MouseEvent, screenCoords: ScreenCoordinates) {
-    const [x, y] = screenCoords;
-    const mapCoords = unprojectOnTargetPlane(this.context.viewport, screenCoords);
-    if (!mapCoords) return null;
-    const picks: Pick[] = [];
-    const pointer = {screenCoords, mapCoords, sourceEvent, picks};
-    if (!this.props.pickable) return pointer;
-
-    // Only approximate handle bounds for gesture routing. The edit uses the actual GPU pick.
-    const guides = this.getSubLayers().find(layer => layer.id === `${this.id}-guides`);
-    const features = (guides?.props.data as FeatureCollection)?.features || [];
-    const index = features.findIndex(feature => {
-      if (feature.geometry?.type !== 'Point' || feature.properties?.guideType !== 'editHandle')
-        return false;
-      const [px, py] = this.project(feature.geometry.coordinates);
-      return this._isNearHandle(feature, x - px, y - py);
-    });
-    if (index >= 0) {
-      picks.push({index, isGuide: true, object: features[index]});
-    } else if (this.state.mode.constructor !== ModifyMode) {
-      // A press inside a selected shape can start a translation without touching a handle.
-      for (const selected of this.props.selectedFeatureIndexes || []) {
-        const object = this.props.data.features[selected];
-        if (
-          object?.geometry &&
-          isNearGeometry(
-            object.geometry,
-            screenCoords,
-            this._getPressRadius(object),
-            position => this.project(position),
-            this.props.filled,
-            this.props.stroked
-          )
-        ) {
-          picks.push({index: selected, object});
-          break;
-        }
-      }
-    }
-    return pointer;
-  }
-
-  private _sizeInPixels(value: number, units: string, min = 0, max = Infinity): number {
-    const {metersPerPixel, scale} = this.context.viewport;
-    const pixels =
-      units === 'meters' ? value / metersPerPixel : units === 'common' ? value * scale : value;
-    return Math.min(max, Math.max(min, pixels || 0));
-  }
-
-  private _isNearHandle(handle: Feature, dx: number, dy: number): boolean {
-    const props = this.props;
-    if (props.editHandleType === 'icon') {
-      const size = this._sizeInPixels(
-        getHandleNumber(handle, props.getEditHandleIconSize) * props.editHandleIconSizeScale,
-        props.editHandleIconSizeUnits
-      );
-      const icon = props.getEditHandleIcon(handle);
-      const frame = typeof icon === 'string' ? props.editHandleIconMapping?.[icon] : icon;
-      const {width = 1, height = 1, anchorX = width / 2, anchorY = height / 2} = frame || {};
-      // IconLayer scales by height and rotates around the anchor. Undo that rotation
-      // before measuring the distance from the press to the icon rectangle.
-      if (width <= 0 || height <= 0 || size <= 0) return false;
-      const scale = size / height;
-      const angle = (getHandleNumber(handle, props.getEditHandleIconAngle) * Math.PI) / 180;
-      const cos = Math.cos(angle);
-      const sin = Math.sin(angle);
-      const x = dx * cos - dy * sin + anchorX * scale;
-      const y = dx * sin + dy * cos + anchorY * scale;
-      return (
-        Math.hypot(Math.max(0, -x, x - width * scale), Math.max(0, -y, y - size)) <=
-        props.pickingRadius
-      );
-    }
-    const radius = getHandleNumber(handle, props.getEditHandlePointRadius);
-    const pixels = this._sizeInPixels(
-      radius * props.editHandlePointRadiusScale,
-      props.editHandlePointRadiusUnits,
-      props.editHandlePointRadiusMinPixels,
-      props.editHandlePointRadiusMaxPixels
-    );
-    // ScatterplotLayer applies half the outline width outside the clamped circle.
-    const outline = props.editHandlePointOutline
-      ? this._sizeInPixels(
-          props.editHandlePointStrokeWidth * props.lineWidthScale,
-          props.lineWidthUnits,
-          props.lineWidthMinPixels,
-          props.lineWidthMaxPixels
-        )
-      : 0;
-    return Math.hypot(dx, dy) <= props.pickingRadius + pixels + outline / 2;
-  }
-
-  // Include rendered point and line sizes when the user touches a feature away from
-  // its center. At high pitch this remains an estimate for routing the gesture.
-  private _getPressRadius(feature: Feature): number {
-    const props = this.props;
-    const type = feature.geometry.type;
-    const isPoint = type === 'Point' || type === 'MultiPoint';
-    const isPolygon = type === 'Polygon' || type === 'MultiPolygon';
-    const accessor = isPoint ? props.getRadius : props.getLineWidth;
-    const value = typeof accessor === 'function' ? accessor(feature, true, props.mode) : accessor;
-    const pixels = this._sizeInPixels(
-      value * (isPoint ? props.pointRadiusScale : props.lineWidthScale),
-      isPoint ? 'meters' : props.lineWidthUnits,
-      isPoint ? props.pointRadiusMinPixels : props.lineWidthMinPixels,
-      isPoint ? props.pointRadiusMaxPixels : props.lineWidthMaxPixels
-    );
-    const extra = isPolygon ? props.pickingLineWidthExtraPixels : 0;
-    return props.pickingRadius + (isPoint ? pixels : pixels / 2 + extra);
   }
 
   getModeProps<DataT>(props: EditableGeoJsonLayerProps<DataT>): ModeProps<DataT> {

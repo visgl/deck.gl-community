@@ -1,9 +1,5 @@
-import {WebMercatorViewport} from '@deck.gl/core';
 import {test, expect, vi} from 'vitest';
-import {
-  EditableGeoJsonLayer,
-  type EditableGeoJsonLayerProps
-} from '../../src/editable-layers/editable-geojson-layer';
+import {EditableGeoJsonLayer} from '../../src/editable-layers/editable-geojson-layer';
 import {EditableH3ClusterLayer} from '../../src/editable-layers/editable-h3-cluster-layer';
 import {DrawPointMode} from '../../src/edit-modes/draw-point-mode';
 import {DrawPolygonMode} from '../../src/edit-modes/draw-polygon-mode';
@@ -11,12 +7,10 @@ import {DrawPolygonByDraggingMode} from '../../src/edit-modes/draw-polygon-by-dr
 import {DrawRectangleMode} from '../../src/edit-modes/draw-rectangle-mode';
 import {ModifyMode} from '../../src/edit-modes/modify-mode';
 import {ViewMode} from '../../src/edit-modes/view-mode';
-import {TranslateMode} from '../../src/edit-modes/translate-mode';
 import {TransformMode} from '../../src/edit-modes/transform-mode';
 import {
   createClickEvent,
   createFeatureCollection,
-  createPointerMoveEvent,
   createStartDraggingEvent
 } from '../edit-modes/test-utils';
 
@@ -324,168 +318,4 @@ test('tooltips are not pickable, so edit modes never read them as features', () 
   const [tooltipsLayer] = layer.createTooltipsLayers();
   expect(layer.props.pickable).toBe(true);
   expect(tooltipsLayer.props.pickable).toBe(false);
-});
-
-test('a fast drag inserts an intermediate vertex from the press before moving it', () => {
-  const onEdit = vi.fn();
-  const feature = {
-    type: 'Feature',
-    properties: {},
-    geometry: {
-      type: 'LineString',
-      coordinates: [
-        [0, 0],
-        [10, 0]
-      ]
-    }
-  };
-  const mode = new ModifyMode();
-  const event = createStartDraggingEvent([5, 3], [5, 0]);
-  event.pointerDownPicks = [
-    {
-      index: 2,
-      isGuide: true,
-      object: {
-        properties: {
-          guideType: 'editHandle',
-          editHandleType: 'intermediate',
-          featureIndex: 0,
-          positionIndexes: [1]
-        }
-      }
-    }
-  ];
-  mode.handleStartDragging(event, {
-    data: {type: 'FeatureCollection', features: [feature]},
-    selectedIndexes: [0],
-    onEdit
-  } as any);
-  expect(onEdit).toHaveBeenCalledOnce();
-  expect(onEdit.mock.calls[0][0].updatedData.features[0].geometry.coordinates).toEqual([
-    [0, 0],
-    [5, 3],
-    [10, 0]
-  ]);
-});
-
-test('WebGPU reserves presses inside a wide selected point, but leaves the background to the map', () => {
-  const layer = new EditableGeoJsonLayer({
-    id: 'wide-point',
-    data: {
-      type: 'FeatureCollection',
-      features: [{type: 'Feature', properties: {}, geometry: {type: 'Point', coordinates: [0, 0]}}]
-    },
-    selectedFeatureIndexes: [0],
-    getRadius: 48,
-    pointRadiusMaxPixels: 24,
-    pickingRadius: 1,
-    mode: TranslateMode
-  });
-  layer.state = {mode: new TranslateMode()} as any;
-  layer.context = {
-    device: {type: 'webgpu'},
-    viewport: {unproject: coords => coords, metersPerPixel: 1}
-  } as any;
-  vi.spyOn(layer, 'project').mockReturnValue([100, 100]);
-  expect(layer._ownsPointerDown({} as MouseEvent, [116, 100])).toBe(true);
-  expect(layer._ownsPointerDown({} as MouseEvent, [126, 100])).toBe(false);
-});
-
-test('WebGPU releases the previous hover pixel to the map after a pan', () => {
-  const layer = new EditableGeoJsonLayer({
-    id: 'panned',
-    data: {
-      type: 'FeatureCollection',
-      features: [{type: 'Feature', properties: {}, geometry: {type: 'Point', coordinates: [0, 0]}}]
-    },
-    selectedFeatureIndexes: [0],
-    mode: TranslateMode
-  });
-  const pick = {index: 0, object: layer.props.data.features[0]};
-  layer.state = {
-    ...layer.state,
-    mode: new TranslateMode(),
-    lastPointerMoveEvent: createPointerMoveEvent([0, 0], [pick], [400, 300])
-  };
-  const viewport = new WebMercatorViewport({width: 800, height: 600, zoom: 8, longitude: 0.5});
-  layer.context = {device: {type: 'webgpu'}, viewport} as unknown as typeof layer.context;
-  vi.spyOn(layer, 'project').mockImplementation(position => viewport.project(position));
-  expect(layer._ownsPointerDown({} as MouseEvent, [400, 300])).toBe(false);
-  expect(layer._ownsPointerDown({} as MouseEvent, [218, 300])).toBe(true);
-});
-
-const PRESS_HANDLE = {
-  type: 'Feature',
-  geometry: {type: 'Point', coordinates: [0, 0]},
-  properties: {guideType: 'editHandle', editHandleType: 'existing', featureIndex: 0}
-};
-
-test.each([
-  {units: 'pixels', value: 5, scale: 1, min: 1, max: 1000, pixels: 5},
-  {units: 'meters', value: 12, scale: 2, min: 1, max: 1000, pixels: 12},
-  {units: 'common', value: 2, scale: 1, min: 1, max: 1000, pixels: 8},
-  {units: 'pixels', value: 1, scale: 1, min: 4, max: 20, pixels: 4},
-  {units: 'pixels', value: 5, scale: 3, min: 4, max: 8, pixels: 8}
-])('WebGPU press uses rendered handle size and leaves background drags to the map ($units, $pixels px)', ({
-  units,
-  value,
-  scale,
-  min,
-  max,
-  pixels
-}) => {
-  const layer = createHandlePressLayer({
-    pickingRadius: 2,
-    editHandlePointRadiusUnits: units,
-    editHandlePointRadiusScale: scale,
-    editHandlePointRadiusMinPixels: min,
-    editHandlePointRadiusMaxPixels: max,
-    editHandlePointOutline: false,
-    getEditHandlePointRadius: feature => (feature === PRESS_HANDLE ? value : 0)
-  });
-  expect(layer._ownsPointerDown({} as MouseEvent, [100 + pixels + 2, 100])).toBe(true);
-  expect(layer._ownsPointerDown({} as MouseEvent, [100 + pixels + 3, 100])).toBe(false);
-});
-
-function createHandlePressLayer(props: Partial<EditableGeoJsonLayerProps>) {
-  const layer = new EditableGeoJsonLayer({
-    id: 'sized',
-    data: createFeatureCollection(),
-    mode: ModifyMode,
-    selectedFeatureIndexes: [0],
-    ...props
-  });
-  layer.state = {mode: new ModifyMode()} as any;
-  layer.context = {
-    device: {type: 'webgpu'},
-    viewport: {unproject: coords => coords, metersPerPixel: 2, scale: 4}
-  } as any;
-  vi.spyOn(layer, 'getSubLayers').mockReturnValue([
-    {id: 'sized-guides', props: {data: {features: [PRESS_HANDLE]}}} as any
-  ]);
-  vi.spyOn(layer, 'project').mockReturnValue([100, 100]);
-  return layer;
-}
-
-test('WebGPU reserves square icon corners without claiming nearby map drags', () => {
-  const layer = createHandlePressLayer({
-    editHandleType: 'icon',
-    editHandleIconMapping: {existing: {width: 100, height: 100}},
-    getEditHandleIconSize: 100
-  });
-  expect(layer._ownsPointerDown({} as MouseEvent, [145, 145])).toBe(true);
-  expect(layer._ownsPointerDown({} as MouseEvent, [160, 100])).toBe(true);
-  expect(layer._ownsPointerDown({} as MouseEvent, [161, 100])).toBe(false);
-});
-
-test('WebGPU rotates a rectangular icon around its atlas anchor', () => {
-  const layer = createHandlePressLayer({
-    editHandleType: 'icon',
-    editHandleIconMapping: {existing: {width: 40, height: 20, anchorX: 0, anchorY: 5}},
-    getEditHandleIconSize: 100,
-    getEditHandleIconAngle: () => -90
-  });
-  // The rotated bounds are x = 25..125 and y = 100..300.
-  expect(layer._ownsPointerDown({} as MouseEvent, [60, 290])).toBe(true);
-  expect(layer._ownsPointerDown({} as MouseEvent, [136, 290])).toBe(false);
 });
