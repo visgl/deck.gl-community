@@ -449,10 +449,10 @@ export class EditableGeoJsonLayer extends EditableLayer<
         selected !== previous &&
         (selected.length !== previous.length || selected.some((index, i) => index !== previous[i]));
       if (selectionChanged || this._hasReplacedDragTarget(props.data, selected)) {
-        this._cancelPendingInput();
-        if (this.state.isDraggingWithPrimaryButton) {
-          this.onLayerKeyUp(createEscapeEvent());
-        }
+        // Selecting a newly added feature is a normal controlled update. Invalidate only
+        // the old drag target, keeping the current edit and subsequent input in order.
+        this.state._editableLayerState.dragTargetRevision = Symbol();
+        if (this.state.isDraggingWithPrimaryButton) this._cancelDrag();
       }
       const modePropChanged = Object.keys(oldProps).length === 0 || props.mode !== oldProps.mode;
       if (modePropChanged) {

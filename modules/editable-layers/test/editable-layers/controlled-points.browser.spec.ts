@@ -37,7 +37,8 @@ test.for([
       coordinateSystem: 'cartesian',
       mode: DrawPointMode,
       data,
-      selectedFeatureIndexes: [],
+      // Accepting a point can also select it while another click is queued.
+      selectedFeatureIndexes: data.features.length ? [data.features.length - 1] : [],
       onEdit: ({updatedData}) => {
         edits.push(updatedData);
         if (timing === 'setState') {

@@ -496,13 +496,19 @@ export abstract class EditableLayer<
     if (state.blockPan) event.stopImmediatePropagation();
     // Deck's controller can wait for the rendered hit. Keep the original sequence
     // even if the release arrives first. Native maps already decided at mousedown.
+    const targetRevision = state.dragTargetRevision;
     const pending = state.blockPan && this._hasController(press) ? [event] : null;
     state.pendingPan = pending;
     this._dispatchPointer(
       event,
       (layer, pointer, down) => {
+        const input = layer.state._editableLayerState;
+        // A pick started for a different selection cannot start moving the new one.
+        if (input.dragTargetRevision !== targetRevision) {
+          if (down) down.picks = [];
+          if (pointer) pointer.picks = [];
+        }
         if (pending) {
-          const input = layer.state._editableLayerState;
           const editing = Boolean(down && layer._ownsDrag(down));
           if (input.pendingPan === pending) {
             input.pendingPan = null;

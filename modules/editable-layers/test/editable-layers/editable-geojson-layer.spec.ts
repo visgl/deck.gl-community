@@ -480,7 +480,7 @@ test('queued WebGPU edits use the settings at input time and the current layer c
 test.each([
   'webgl',
   'webgpu'
-])('two queued %s points respect the controlled edit result', async type => {
+])('queued %s points and Enter wait for selection and the controlled edit result', async type => {
   const {layer: base} = createGestureLayer();
   const updates: number[][] = [];
   let release!: () => void;
@@ -493,11 +493,16 @@ test.each([
     onEdit: ({updatedData}) => {
       updates.push(updatedData.features.map(feature => feature.geometry.coordinates[0]));
       if (updates.length === 1) {
-        return commit.then(() => {
-          current = layer.clone({data: updatedData});
-          current.context = layer.context;
-          current.state = layer.state;
-        });
+        current = layer.clone({data: updatedData, selectedFeatureIndexes: [0]});
+        current.context = layer.context;
+        current.state = layer.state;
+        current.updateState({
+          props: current.props,
+          oldProps: layer.props,
+          changeFlags: {propsOrDataChanged: true, dataChanged: true},
+          context: current.context
+        } as any);
+        return commit;
       }
       // Reject the second edit by leaving the collection alone.
     }
@@ -508,13 +513,42 @@ test.each([
   Object.assign(layer.context, {device: {type}});
   Object.assign(layer.context.layerManager, {updateLayers: vi.fn()});
   vi.spyOn(layer, 'getCurrentLayer').mockImplementation(() => current);
-  for (const x of [10, 20, 30]) {
+  const enter = vi.spyOn(layer.state.mode, 'handleKeyUp');
+  const click = (x: number) =>
     layer._onclick({...createGestureEvent(), type: 'click', offsetCenter: {x, y: 1}});
-  }
+  click(10);
+  click(20);
+  layer._onkeyup({srcEvent: {key: 'Enter'}} as any);
   await vi.waitFor(() => expect(updates.length).toBeGreaterThan(0));
+  click(30);
+  await new Promise(resolve => setTimeout(resolve, 0));
+  expect(updates).toEqual([[10]]);
+  expect(enter).not.toHaveBeenCalled();
   release();
   await layer.state._editableLayerState.inputQueue.whenIdle();
   expect(updates).toEqual([[10], [10, 20], [10, 30]]);
+  expect(enter).toHaveBeenCalledOnce();
+});
+
+test('a press cannot pick up a new selection while waiting for the first drag sample', async () => {
+  const {layer, mode} = createGestureLayer();
+  Object.assign(layer.context.deck, {pickObjectAsync: async () => HANDLE_PICK});
+  layer._onpanstart({...createGestureEvent({buttons: 1}), type: 'panstart', deltaX: 2});
+  const next = layer.clone({selectedFeatureIndexes: [0]});
+  next.context = layer.context;
+  next.state = layer.state;
+  vi.spyOn(layer, 'getCurrentLayer').mockReturnValue(next);
+  next.updateState({
+    props: next.props,
+    oldProps: layer.props,
+    changeFlags: {propsOrDataChanged: true},
+    context: next.context
+  } as any);
+  await next.state._editableLayerState.inputQueue.whenIdle();
+  expect(mode.handleStartDragging).toHaveBeenCalledWith(
+    expect.objectContaining({picks: [], pointerDownPicks: []}),
+    expect.anything()
+  );
 });
 
 test.each([false, true])('WebGPU keeps two queued rectangle drags (overlap: %s)', async overlap => {
