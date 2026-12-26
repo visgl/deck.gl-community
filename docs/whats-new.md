@@ -13,6 +13,9 @@ This page lists module additions and major changes in each release. For detailed
   `^5.0.10` and math.gl `^5.0.6`. See the [upgrade guide](./upgrade-guide.md#unreleased).
 - **layers:** `TreeLayer` casts and receives deck.gl 10's cascaded `LightingEffect` shadows on
   WebGL2 and WebGPU. `SplatLayer` casts them on WebGL2.
+- **editable-layers:** `EditableGeoJsonLayer` reuses unchanged selections and avoids
+  rebuilding paths when selection changes. `ModifyMode` reuses existing edit handles
+  on pointer moves and supports selected geometries with over 150,000 positions.
 - **playground:** schemas cover the `autoDepthBias` and `shadowEnabled` layer props and the
   `TileLayer` `lodStrategy` and `_maxNewTilesPerFrame` props.
 - **layers:** [GlobeAtmosphereLayer](./modules/layers/api-reference/sky-layers.md#globe-atmosphere)

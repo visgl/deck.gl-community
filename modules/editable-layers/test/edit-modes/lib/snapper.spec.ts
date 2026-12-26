@@ -46,6 +46,19 @@ test('default snapper tolerates absent config and invalid radius', () => {
   }
 });
 
+test('large snap targets retain every vertex and its source index', () => {
+  const props = createProps();
+  const coordinates = Array.from({length: 150_000}, (_, i) => [i, 0]);
+  props.data.features = [point, {...point, geometry: {type: 'LineString', coordinates}}];
+  const handles = getSnapTargetHandles(props, [0]);
+  expect(handles).toHaveLength(coordinates.length);
+  expect(handles.at(-1).properties).toMatchObject({
+    featureIndex: 1,
+    positionIndexes: [coordinates.length - 1],
+    editHandleType: 'snap-target'
+  });
+});
+
 test('external targets have no editable feature index and survive editable exclusions', () => {
   const props = createProps();
   props.data.features = [{...point, geometry: {...point.geometry, coordinates: [50, 50]}}];

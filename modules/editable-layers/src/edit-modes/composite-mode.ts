@@ -73,7 +73,9 @@ export class CompositeMode extends GeoJsonEditMode {
 
     const allGuides: GuideFeature[] = [];
     for (const mode of this._modes) {
-      allGuides.push(...mode.getGuides(props).features);
+      for (const guide of mode.getGuides(props).features) {
+        allGuides.push(guide);
+      }
     }
 
     return {

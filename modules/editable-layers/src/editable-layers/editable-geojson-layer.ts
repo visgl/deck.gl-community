@@ -17,14 +17,15 @@ import {
   DraggingEvent,
   PointerMoveEvent,
   DoubleClickEvent,
-  ModeProps
+  ModeProps,
+  GuideFeatureCollection
 } from '../edit-modes/types';
 import {fromDeckCoordinateSystem} from '../edit-modes/coordinate-system';
 import {createLayerProjection} from '../utils/layer-projection';
 
 import {ViewMode} from '../edit-modes/view-mode';
 import {TranslateMode} from '../edit-modes/translate-mode';
-import {ModifyMode} from '../edit-modes/modify-mode';
+import {getExistingGuides, ModifyMode} from '../edit-modes/modify-mode';
 import {ScaleMode} from '../edit-modes/scale-mode';
 import {RotateMode} from '../edit-modes/rotate-mode';
 import {ResizeCircleMode} from '../edit-modes/resize-circle-mode';
@@ -144,6 +145,7 @@ export type EditableGeoJsonLayerProps<DataT = any> = EditableLayerProps & {
   mode?: any;
   /** Mode settings captured when each input arrives. */
   modeConfig?: any;
+  /** Selected features in index order. Equal index sequences reuse the selection. */
   selectedFeatureIndexes?: number[];
   /**
    * Reports proposed edits asynchronously in input order. Return a promise for a deferred
@@ -211,6 +213,7 @@ export type EditableGeoJsonLayerProps<DataT = any> = EditableLayerProps & {
 
 const defaultProps: DefaultProps<EditableGeoJsonLayerProps<any>> = {
   mode: DEFAULT_EDIT_MODE,
+  selectedFeatureIndexes: {type: 'array', value: [], compare: true},
 
   // Edit and interaction events
   onEdit: () => {},
@@ -325,10 +328,15 @@ export class EditableGeoJsonLayer extends EditableLayer<
     tentativeFeature?: Feature;
     editHandles: any[];
     selectedFeatures: Feature[];
+    selectedFeatureSet: Set<Feature>;
+    selectionData?: SimpleFeatureCollection;
+    selectedFeatureIndexes: number[];
+    existingGuides?: GuideFeatureCollection;
   } = undefined!;
 
-  // setState: ($Shape<State>) => void;
   renderLayers() {
+    const {mode, updateTriggers, getLineColor, getFillColor, getRadius, getLineWidth} = this.props;
+    const selection = this.state?.selectedFeatureIndexes ?? this.props.selectedFeatureIndexes;
     const subLayerProps = this.getSubLayerProps({
       id: 'geojson',
 
@@ -347,51 +355,28 @@ export class EditableGeoJsonLayer extends EditableLayer<
       pointRadiusScale: this.props.pointRadiusScale,
       pointRadiusMinPixels: this.props.pointRadiusMinPixels,
       pointRadiusMaxPixels: this.props.pointRadiusMaxPixels,
-      getLineColor: this.selectionAwareAccessor(this.props.getLineColor),
-      getFillColor: this.selectionAwareAccessor(this.props.getFillColor),
-      getPointRadius: this.selectionAwareAccessor(this.props.getRadius),
-      getLineWidth: this.selectionAwareAccessor(this.props.getLineWidth),
+      getLineColor: this.selectionAwareAccessor(getLineColor),
+      getFillColor: this.selectionAwareAccessor(getFillColor),
+      getPointRadius: this.selectionAwareAccessor(getRadius),
+      getLineWidth: this.selectionAwareAccessor(getLineWidth),
 
+      // Selection affects styles only. A path-wide trigger also invalidates tessellation.
       _subLayerProps: {
-        linestrings: {
-          billboard: this.props.billboard,
-          updateTriggers: {
-            // required to update dashed array attribute
-            all: [this.props.selectedFeatureIndexes, this.props.mode]
-          }
-        },
+        linestrings: {billboard: this.props.billboard},
         'polygons-stroke': {
           billboard: this.props.billboard,
           pickingLineWidthExtraPixels: this.props.pickingLineWidthExtraPixels,
-          type: EditablePathLayer,
-          updateTriggers: {
-            // required to update dashed array attribute
-            all: [this.props.selectedFeatureIndexes, this.props.mode]
-          }
+          type: EditablePathLayer
         }
       },
 
       updateTriggers: {
-        getLineColor: [
-          this.props.updateTriggers.getLineColor,
-          this.props.selectedFeatureIndexes,
-          this.props.mode
-        ],
-        getFillColor: [
-          this.props.updateTriggers.getFillColor,
-          this.props.selectedFeatureIndexes,
-          this.props.mode
-        ],
-        getPointRadius: [
-          this.props.updateTriggers.getPointRadius,
-          this.props.selectedFeatureIndexes,
-          this.props.mode
-        ],
-        getLineWidth: [
-          this.props.updateTriggers.getLineWidth,
-          this.props.selectedFeatureIndexes,
-          this.props.mode
-        ]
+        getLineColor: [getLineColor, selection, mode].concat(updateTriggers.getLineColor),
+        getFillColor: [getFillColor, selection, mode].concat(updateTriggers.getFillColor),
+        getPointRadius: [getRadius, selection, mode, updateTriggers.getPointRadius].concat(
+          updateTriggers.getRadius
+        ),
+        getLineWidth: [getLineWidth, selection, mode].concat(updateTriggers.getLineWidth)
       }
     });
 
@@ -407,6 +392,8 @@ export class EditableGeoJsonLayer extends EditableLayer<
 
     this.setState({
       selectedFeatures: [],
+      selectedFeatureSet: new Set(),
+      selectedFeatureIndexes: [],
       editHandles: [],
       isDraggingWithPrimaryButton: false
     });
@@ -442,9 +429,14 @@ export class EditableGeoJsonLayer extends EditableLayer<
       });
     }
 
-    if (changeFlags.propsOrDataChanged) {
+    // A dataComparator can defer a replacement until a later state-only update.
+    // GeoJsonLayer receives the current objects, so membership must match their identity.
+    const dataChanged = changeFlags.dataChanged || this.state.selectionData !== props.data;
+    if (changeFlags.propsOrDataChanged || dataChanged) {
+      // The prop comparison skips equal selections alone. Keep triggers stable when
+      // another prop changes alongside an equal (but newly allocated) array.
       const selected = props.selectedFeatureIndexes || [];
-      const previous = oldProps.selectedFeatureIndexes || [];
+      const previous = this.state.selectedFeatureIndexes;
       const selectionChanged =
         selected !== previous &&
         (selected.length !== previous.length || selected.some((index, i) => index !== previous[i]));
@@ -488,20 +480,28 @@ export class EditableGeoJsonLayer extends EditableLayer<
           this.setState({mode, cursor: null, isDraggingWithPrimaryButton: false});
         }
       }
-    }
 
-    let selectedFeatures = [];
-    if (
-      Array.isArray(props.selectedFeatureIndexes) &&
-      typeof props.data === 'object' &&
-      'features' in props.data
-    ) {
-      // TODO: needs improved testing, i.e. checking for duplicates, NaNs, out of range numbers, ...
-      const propsData = props.data;
-      selectedFeatures = props.selectedFeatureIndexes.map(elem => propsData.features[elem]);
+      if (dataChanged || selectionChanged) {
+        const selectedFeatures = props.data?.features
+          ? selected.map(index => props.data.features[index])
+          : [];
+        this.setState({
+          selectionData: props.data,
+          selectedFeatureIndexes: selected,
+          selectedFeatures,
+          selectedFeatureSet: new Set(selectedFeatures)
+        });
+      }
+      if (dataChanged || selectionChanged || modePropChanged) {
+        // Other modes, including snapping wrappers, can change any guide on a pointer move.
+        const existingGuides =
+          this.state.mode.getGuides === ModifyMode.prototype.getGuides &&
+          this.state.mode.constructor === ModifyMode
+            ? getExistingGuides(props.data, selected)
+            : undefined;
+        this.setState({existingGuides});
+      }
     }
-
-    this.setState({selectedFeatures});
   }
 
   _isEditing(): boolean {
@@ -641,14 +641,7 @@ export class EditableGeoJsonLayer extends EditableLayer<
   }
 
   isFeatureSelected(feature: Feature) {
-    if (!this.props.data || !this.props.selectedFeatureIndexes) {
-      return false;
-    }
-    if (!this.props.selectedFeatureIndexes.length) {
-      return false;
-    }
-
-    return this.state.selectedFeatures.includes(feature);
+    return this.state.selectedFeatureSet.has(feature);
   }
 
   getPickingInfo({info, sourceLayer}: Record<string, any>) {
@@ -675,7 +668,23 @@ export class EditableGeoJsonLayer extends EditableLayer<
 
   createGuidesLayers() {
     const mode = this.getActiveMode();
-    const guides: FeatureCollection = mode.getGuides(this.getModeProps(this.props));
+    const props = this.getModeProps(this.props);
+    const {existingGuides} = this.state;
+    const guides: FeatureCollection =
+      existingGuides && mode instanceof ModifyMode
+        ? mode.getGuides(props, existingGuides)
+        : mode.getGuides(props);
+
+    // Only the trailing insertion point can change on a stock ModifyMode pointer move.
+    // Leave endRow open so removing the point also drops the old row. Prop changes must
+    // still invalidate all relevant attributes, including custom handle accessors.
+    const _dataDiff =
+      existingGuides?.features.length && !this.getChangeFlags()?.propsOrDataChanged
+        ? (_next: FeatureCollection, previous: FeatureCollection | Feature[]) =>
+            !Array.isArray(previous) && previous?.features?.[0] === existingGuides.features[0]
+              ? [{startRow: existingGuides.features.length}]
+              : null
+        : undefined;
 
     if (!guides || !guides.features.length) {
       return [];
@@ -694,6 +703,8 @@ export class EditableGeoJsonLayer extends EditableLayer<
       }
     };
 
+    const handleTrigger = (name: keyof EditableGeoJsonLayerProps) =>
+      [this.props[name]].concat(this.props.updateTriggers[name]);
     if (this.props.editHandleType === 'icon') {
       subLayerProps['points-icon'] = {
         type: IconLayer,
@@ -705,6 +716,12 @@ export class EditableGeoJsonLayer extends EditableLayer<
         getSize: guideAccessor(this.props.getEditHandleIconSize),
         getColor: guideAccessor(this.props.getEditHandleIconColor),
         getAngle: guideAccessor(this.props.getEditHandleIconAngle),
+        updateTriggers: {
+          getIcon: handleTrigger('getEditHandleIcon'),
+          getSize: handleTrigger('getEditHandleIconSize'),
+          getColor: handleTrigger('getEditHandleIconColor'),
+          getAngle: handleTrigger('getEditHandleIconAngle')
+        },
         billboard: this.props.billboard
       };
     } else {
@@ -719,6 +736,11 @@ export class EditableGeoJsonLayer extends EditableLayer<
         getRadius: guideAccessor(this.props.getEditHandlePointRadius),
         getFillColor: guideAccessor(this.props.getEditHandlePointColor),
         getLineColor: guideAccessor(this.props.getEditHandlePointOutlineColor),
+        updateTriggers: {
+          getRadius: handleTrigger('getEditHandlePointRadius'),
+          getFillColor: handleTrigger('getEditHandlePointColor'),
+          getLineColor: handleTrigger('getEditHandlePointOutlineColor')
+        },
         billboard: this.props.billboard
       };
     }
@@ -727,6 +749,7 @@ export class EditableGeoJsonLayer extends EditableLayer<
       this.getSubLayerProps({
         id: 'guides',
         data: guides,
+        _dataDiff,
         fp64: this.props.fp64,
         _subLayerProps: subLayerProps,
         lineWidthScale: this.props.lineWidthScale,
