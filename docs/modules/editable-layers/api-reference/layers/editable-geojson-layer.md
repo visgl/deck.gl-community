@@ -40,8 +40,7 @@ class App extends React.Component {
       },
     });
 
-    // Editing picks synchronously, which deck.gl supports only on WebGL.
-    return <DeckGL {...this.props.viewport} deviceProps={{type: 'webgl'}} layers={[layer]} />;
+    return <DeckGL {...this.props.viewport} layers={[layer]} />;
   }
 }
 ```
@@ -83,10 +82,15 @@ There are a extensive number of modes that come out-of-the-box with from '@deck.
 
 - Default: `true`
 
-Keeps the presses the mode uses (edit handles, the `TranslateMode` selection, drag-to-draw) from
-the parent MapLibre/Mapbox map; other mouse presses pan and click the map. Modes declare these
-presses with `ownsPointerDown()`. Multi-touch navigation remains available; set to `false` to
-manage gesture propagation yourself.
+Modes declare which presses they use with `ownsPointerDown()`. On a standalone Deck canvas
+with its controller enabled, the layer waits for the rendered hit and passes background
+drags to the controller. An interleaved MapLibre or Mapbox map needs a decision at mouse
+down. The layer can check the WebGL hit immediately for that decision.
+
+With a separate WebGPU overlay, the native map can start panning before picking completes.
+While a feature is selected or a handle is active, the editor reserves the primary press,
+including on empty space. Switch to `ViewMode` for navigation or set this prop to `false`
+and coordinate the map yourself. Multi-touch navigation remains available.
 
 #### `eventTarget` (HTMLElement, optional) {/* #eventtarget */}
 
@@ -145,7 +149,13 @@ _Note: make sure to pass in the same array instance on each render if you are no
 
 #### `onEdit` (Function, optional)
 
-The `onEdit` event is the core event provided by this layer and must be handled in order to accept and render edits. The `event` argument includes the following properties:
+Supply the accepted collection on the next render. In React, call your state setter in
+`onEdit`. If your application defers a decision beyond that render, return a promise from
+`onEdit` and resolve it after applying the change or deciding to ignore it. Later queued
+input waits for the promise and reads the collection supplied to the layer. An ignored
+proposal never becomes the basis of the next edit.
+
+The event includes the following properties.
 
 - `updatedData` (Object): A new `FeatureCollection` with the edit applied.
 
@@ -427,13 +437,36 @@ Number of pixels around the mouse cursor used for picking. This value determines
 
 - Default: `5`
 
-Number of layers of overlapping features that will be picked. Useful in cases where features overlap.
+This limits the number of hits requested at the pointer. At depth one, modes receive the
+closest visible hit. At greater depths the layer uses asynchronous multi-object picking
+when Deck provides it.
+
+With deck.gl 10 RC2, asynchronous point queries return one visible hit. When guides are
+present, the layer queries handles and data separately and delivers at most one of each,
+handle first. This lets a vertex remain draggable over a polygon. A covered feature can
+still be identified by a WebGL press check, but custom modes should not assume that a click
+returns all overlapping data.
+
+On both backends, wait for `onEdit` before reading the result of a pointer event. Enter
+finishes the preceding clicks in order. Escape cancels pending input immediately.
+Each input keeps the `modeConfig` it arrived with. Replace the settings object when
+changing tools so a pending polygon completion keeps the intended operation.
+
+During a drag, pass `updatedData` from `onEdit` back to the layer. If you rebuild the
+selected features, preserve each feature's GeoJSON `id`. Replacing a selected feature
+without a stable ID can cancel the drag to protect a new feature at the same index.
+A boolean operation requires one selected Polygon or MultiPolygon when the drawing
+finishes. You can still place vertices while the selection changes. If a pending finish
+loses its target, the draft stays open. Check the selection and finish again to apply
+the operation to the current polygon.
 
 ### 3D Terrain Support
 
 `EditableGeoJsonLayer` automatically detects when other layers in the deck have `pickable: '3d'` set (e.g. Google 3D Tiles) and uses deck.gl's 3D picking to obtain accurate map coordinates on the terrain surface. No additional configuration is needed on the editable layer itself.
 
-When a 3D pick is performed, only the longitude and latitude are used — the Z (elevation) coordinate is discarded so that extensions like `TerrainExtension` can drape the edited geometry onto the terrain without double-offsetting. If the 3D pick misses (e.g. the user clicks on empty sky), the layer falls back to the standard 2D `viewport.unproject`.
+When a 3D pick is performed, only the longitude and latitude are used — the Z (elevation) coordinate is discarded so that extensions like `TerrainExtension` can drape the edited geometry onto the terrain without double-offsetting. If the 3D pick misses (for example, over empty sky), the layer ignores that input. When there are no 3D targets, the layer unprojects onto the camera target plane.
+
+The 3D Tiles example uses WebGL because deck.gl 10 RC2's `TerrainController` needs synchronous camera-target picks.
 
 Requires deck.gl 9.3+.
 

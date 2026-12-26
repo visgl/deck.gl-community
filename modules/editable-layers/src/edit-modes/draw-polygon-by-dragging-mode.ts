@@ -102,6 +102,7 @@ export class DrawPolygonByDraggingMode extends DrawPolygonMode {
 
   handleKeyUp(event: KeyboardEvent, props: ModeProps<SimpleFeatureCollection>) {
     if (event.key === 'Enter') {
+      if (!this.canFinishPolygon(props)) return;
       const clickSequence = this.getClickSequence();
       if (clickSequence.length > 2) {
         const polygonToAdd: Polygon = {

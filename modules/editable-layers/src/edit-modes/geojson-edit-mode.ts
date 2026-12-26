@@ -216,6 +216,13 @@ export class GeoJsonEditMode implements EditMode<SimpleFeatureCollection, GuideF
     };
   }
 
+  /** A draft can collect vertices without a selection. Only its completion needs a target. */
+  protected canFinishPolygon(props: ModeProps<SimpleFeatureCollection>): boolean {
+    if (!props.modeConfig?.booleanOperation) return true;
+    const type = this.getSelectedGeometry(props)?.type;
+    return type === 'Polygon' || type === 'MultiPolygon';
+  }
+
   // eslint-disable-next-line complexity
   getAddFeatureOrBooleanPolygonAction(
     featureOrGeometry: Polygon | Feature,
