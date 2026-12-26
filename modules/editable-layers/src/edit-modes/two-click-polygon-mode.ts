@@ -27,6 +27,7 @@ export class TwoClickPolygonMode extends GeoJsonEditMode implements SnappableEdi
       return;
     }
 
+    if (this.getClickSequence().length >= 1 && !this.canFinishPolygon(props)) return;
     this.addClickSequence(event);
 
     this.checkAndFinishPolygon(props);

@@ -6,6 +6,7 @@ import {ExtendLineStringMode} from '../../src/edit-modes/extend-line-string-mode
 import {DrawPointMode} from '../../src/edit-modes/draw-point-mode';
 import {DrawPolygonMode} from '../../src/edit-modes/draw-polygon-mode';
 import {DrawPolygonByDraggingMode} from '../../src/edit-modes/draw-polygon-by-dragging-mode';
+import {DrawRectangleUsingThreePointsMode} from '../../src/edit-modes/draw-rectangle-using-three-points-mode';
 import {DrawRectangleMode} from '../../src/edit-modes/draw-rectangle-mode';
 import {MeasureDistanceMode} from '../../src/edit-modes/measure-distance-mode';
 import {ModifyMode} from '../../src/edit-modes/modify-mode';
@@ -591,22 +592,22 @@ test.each([
   expect(onEdit.mock.calls[0][0].editContext.featureIndexes).toEqual([selected]);
 });
 
-test.each([
-  'Enter',
-  'dblclick',
-  'handle',
-  'union handle'
-])('selection changes preserve a polygon draft during queued %s', async finish => {
+function createPolygonDrawing(
+  Mode:
+    | typeof DrawPolygonMode
+    | typeof DrawRectangleMode
+    | typeof DrawRectangleUsingThreePointsMode,
+  isUnion = true
+) {
   const {layer: base} = createGestureLayer();
-  const mode = new DrawPolygonMode();
+  const mode = new Mode();
   const onEdit = vi.fn();
   const data = {
     type: 'FeatureCollection',
-    features: [createPolygonFeature(), createPolygonFeature()]
+    features: [createPolygonFeature(), {...createPolygonFeature()}]
   };
-  const isUnion = finish !== 'handle';
   const layer = base.clone({
-    mode: DrawPolygonMode,
+    mode: Mode,
     modeConfig: isUnion ? {booleanOperation: 'union'} : {},
     data,
     selectedFeatureIndexes: [0],
@@ -615,6 +616,56 @@ test.each([
   layer.context = base.context;
   layer.state = {...base.state, mode, selectedFeatures: [data.features[0]]};
   Object.assign(layer.context.layerManager, {updateLayers: vi.fn()});
+  return {layer, mode, onEdit, data};
+}
+
+test.each([
+  {Mode: DrawPolygonMode, anchors: 2, replace: false},
+  {Mode: DrawPolygonMode, anchors: 2, replace: true},
+  {Mode: DrawRectangleMode, anchors: 0, replace: false},
+  {Mode: DrawRectangleUsingThreePointsMode, anchors: 1, replace: false}
+])('a selection change keeps queued vertices in $Mode.name (replace data: $replace)', async ({
+  Mode,
+  anchors,
+  replace
+}) => {
+  const {layer, mode, onEdit, data} = createPolygonDrawing(Mode);
+  if (replace) {
+    Object.assign(layer, {getPicksAsync: async () => [{index: 0, object: data.features[0]}]});
+  }
+  const points = [
+    [0, 0],
+    [2, 0]
+  ].slice(0, anchors);
+  for (const point of points) mode.addClickSequence(createClickEvent(point));
+  layer._onclick({...createGestureEvent(), type: 'click'});
+  const finish = (target: EditableGeoJsonLayer) => {
+    if (Mode === DrawPolygonMode) target._onkeyup({srcEvent: {key: 'Enter'}} as any);
+    else target._onclick({...createGestureEvent(), type: 'click', offsetCenter: {x: 4, y: 3}});
+  };
+  finish(layer);
+  const next = replaceSelection(
+    layer,
+    1,
+    replace ? {...data, features: [...data.features].reverse()} : data
+  );
+  await next.state._editableLayerState.inputQueue.whenIdle();
+  expect(mode.getClickSequence()).toEqual([...points, [10, 20]]);
+  expect(onEdit.mock.calls.every(([edit]) => edit.editType === 'addTentativePosition')).toBe(true);
+  finish(next);
+  await next.state._editableLayerState.inputQueue.whenIdle();
+  expect(onEdit.mock.calls.at(-1)[0].editContext.featureIndexes).toEqual([1]);
+  expect(mode.getClickSequence()).toEqual([]);
+});
+
+test.each([
+  'Enter',
+  'dblclick',
+  'handle',
+  'union handle'
+])('selection changes preserve a polygon draft during queued %s', async finish => {
+  const isUnion = finish !== 'handle';
+  const {layer, mode, onEdit, data} = createPolygonDrawing(DrawPolygonMode, isUnion);
   const vertices = [
     [0, 0],
     [2, 0],

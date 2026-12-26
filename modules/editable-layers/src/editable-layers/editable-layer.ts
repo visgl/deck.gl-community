@@ -755,8 +755,9 @@ export abstract class EditableLayer<
           if (targetChanged || staleHit) {
             if (pointer) pointer.picks = isClick ? pointer.picks.filter(isDrawingHandle) : [];
             if (down) down.picks = [];
-            // Never turn a stale hit on a removed row into a new background click.
-            if (staleHit && !pointer?.picks.length) return;
+            // A retired selection also clears selectedIndexes, so the location is safe
+            // for drawing. Otherwise a stale hit might act on the current selection.
+            if (staleHit && !targetChanged && !pointer?.picks.length) return;
           }
           await current._withInputProps(this.props, targetChanged, () =>
             dispatch(current, pointer, down)

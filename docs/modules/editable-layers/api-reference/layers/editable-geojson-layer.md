@@ -455,9 +455,10 @@ changing tools so a pending polygon completion keeps the intended operation.
 During a drag, pass `updatedData` from `onEdit` back to the layer. If you rebuild the
 selected features, preserve each feature's GeoJSON `id`. Replacing a selected feature
 without a stable ID can cancel the drag to protect a new feature at the same index.
-If the selection changes or the selected polygon is replaced while a boolean operation
-is waiting to finish, the drawing stays open. Check the selection and finish the drawing
-again to apply the operation to the current polygon.
+A boolean operation requires one selected Polygon or MultiPolygon when the drawing
+finishes. You can still place vertices while the selection changes. If a pending finish
+loses its target, the draft stays open. Check the selection and finish again to apply
+the operation to the current polygon.
 
 ### 3D Terrain Support
 
