@@ -56,6 +56,16 @@ function getEditableRows(data: unknown): unknown[] | undefined {
   return undefined;
 }
 
+// Handles on an unfinished drawing have a vertex index but no owner in the data.
+function isDrawingHandle({isGuide, object}: BasePointerEvent['picks'][number]) {
+  const handle = isGuide ? object?.properties : null;
+  return (
+    handle?.guideType === 'editHandle' &&
+    handle.featureIndex === -1 &&
+    Number.isInteger(handle.positionIndexes?.[0])
+  );
+}
+
 /** A queued delete can shift another feature into the clicked row before picking starts. */
 function hasSamePickTargets(
   picks: BasePointerEvent['picks'],
@@ -737,19 +747,16 @@ export abstract class EditableLayer<
               }
             }
           }
-          if (
+          const targetChanged = targetRevision !== current.state._editableLayerState.targetRevision;
+          const staleHit =
             isClick &&
             pointer?.picks.length &&
-            (stalePick || !hasSamePickTargets(pointer.picks, data, pickData))
-          ) {
-            return;
-          }
-          // The location is still useful for drawing. The selection and its handles
-          // belong to the original edit target and must not transfer to a different one.
-          const targetChanged = targetRevision !== current.state._editableLayerState.targetRevision;
-          if (targetChanged) {
-            if (pointer) pointer.picks = [];
+            (stalePick || !hasSamePickTargets(pointer.picks, data, pickData));
+          if (targetChanged || staleHit) {
+            if (pointer) pointer.picks = isClick ? pointer.picks.filter(isDrawingHandle) : [];
             if (down) down.picks = [];
+            // Never turn a stale hit on a removed row into a new background click.
+            if (staleHit && !pointer?.picks.length) return;
           }
           await current._withInputProps(this.props, targetChanged, () =>
             dispatch(current, pointer, down)

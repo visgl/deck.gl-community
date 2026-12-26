@@ -763,15 +763,20 @@ export class EditableGeoJsonLayer extends EditableLayer<
     return [layer];
   }
 
+  private _hasStaleBooleanTarget(): boolean {
+    // A boolean operation needs its original polygon. Leave the drawing intact for a retry.
+    return Boolean(this._input?.targetChanged && this._input.props.modeConfig?.booleanOperation);
+  }
+
   onLayerClick(event: ClickEvent): void {
-    if (!isPrimaryButtonEvent(event)) {
+    if (!isPrimaryButtonEvent(event) || this._hasStaleBooleanTarget()) {
       return;
     }
     this.getActiveMode().handleClick(event, this.getModeProps(this.props));
   }
 
   onLayerDoubleClick(event: DoubleClickEvent): void {
-    if (!isPrimaryButtonEvent(event)) {
+    if (!isPrimaryButtonEvent(event) || this._hasStaleBooleanTarget()) {
       return;
     }
     if (this.getActiveMode().handleDoubleClick) {
@@ -798,6 +803,7 @@ export class EditableGeoJsonLayer extends EditableLayer<
       this._cancelDrag(event);
       return;
     }
+    if (event.key === 'Enter' && this._hasStaleBooleanTarget()) return;
     this.getActiveMode().handleKeyUp(event, this.getModeProps(this.props));
   }
 
@@ -816,7 +822,9 @@ export class EditableGeoJsonLayer extends EditableLayer<
   onStartDragging(event: StartDraggingEvent): void {
     // A native context menu may swallow pointerup, leaving the recognizer active on hover.
     const isDraggingWithPrimaryButton =
-      isPrimaryButtonEvent(event) && event.sourceEvent?.buttons !== 0;
+      isPrimaryButtonEvent(event) &&
+      event.sourceEvent?.buttons !== 0 &&
+      !this._hasStaleBooleanTarget();
     this.setState({
       isDraggingWithPrimaryButton,
       dragEdits: isDraggingWithPrimaryButton ? new WeakSet<object>() : undefined

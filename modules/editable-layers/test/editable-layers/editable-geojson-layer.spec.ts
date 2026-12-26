@@ -17,6 +17,7 @@ import {TransformMode} from '../../src/edit-modes/transform-mode';
 import {
   createClickEvent,
   createFeatureCollection,
+  createPolygonFeature,
   createStartDraggingEvent
 } from '../edit-modes/test-utils';
 
@@ -532,6 +533,20 @@ test.each([
   expect(enter).toHaveBeenCalledOnce();
 });
 
+function replaceSelection(layer: EditableGeoJsonLayer, selected: number, data = layer.props.data) {
+  const next = layer.clone({selectedFeatureIndexes: [selected], data});
+  next.context = layer.context;
+  next.state = layer.state;
+  vi.spyOn(layer, 'getCurrentLayer').mockReturnValue(next);
+  next.updateState({
+    props: next.props,
+    oldProps: layer.props,
+    changeFlags: {propsOrDataChanged: true, dataChanged: data !== layer.props.data},
+    context: next.context
+  } as any);
+  return next;
+}
+
 test.each([
   'selection',
   'feature'
@@ -563,25 +578,82 @@ test.each([
   const click = {...createGestureEvent(), type: 'click'};
   layer._onclick(click);
   const selected = change === 'selection' ? 1 : 0;
-  const next = layer.clone({
-    selectedFeatureIndexes: [selected],
-    data: change === 'selection' ? data : {...data, features: [...data.features].reverse()}
-  });
-  next.context = layer.context;
-  next.state = layer.state;
-  vi.spyOn(layer, 'getCurrentLayer').mockReturnValue(next);
-  next.updateState({
-    props: next.props,
-    oldProps: layer.props,
-    changeFlags: {propsOrDataChanged: true, dataChanged: change === 'feature'},
-    context: next.context
-  } as any);
+  const next = replaceSelection(
+    layer,
+    selected,
+    change === 'selection' ? data : {...data, features: [...data.features].reverse()}
+  );
   await next.state._editableLayerState.inputQueue.whenIdle();
   expect(onEdit).not.toHaveBeenCalled();
   next._onclick(click);
   await next.state._editableLayerState.inputQueue.whenIdle();
   expect(onEdit).toHaveBeenCalledOnce();
   expect(onEdit.mock.calls[0][0].editContext.featureIndexes).toEqual([selected]);
+});
+
+test.each([
+  'Enter',
+  'dblclick',
+  'handle',
+  'union handle'
+])('selection changes preserve a polygon draft during queued %s', async finish => {
+  const {layer: base} = createGestureLayer();
+  const mode = new DrawPolygonMode();
+  const onEdit = vi.fn();
+  const data = {
+    type: 'FeatureCollection',
+    features: [createPolygonFeature(), createPolygonFeature()]
+  };
+  const isUnion = finish !== 'handle';
+  const layer = base.clone({
+    mode: DrawPolygonMode,
+    modeConfig: isUnion ? {booleanOperation: 'union'} : {},
+    data,
+    selectedFeatureIndexes: [0],
+    onEdit
+  });
+  layer.context = base.context;
+  layer.state = {...base.state, mode, selectedFeatures: [data.features[0]]};
+  Object.assign(layer.context.layerManager, {updateLayers: vi.fn()});
+  const vertices = [
+    [0, 0],
+    [2, 0],
+    [0, 2]
+  ];
+  for (const point of vertices) mode.addClickSequence(createClickEvent(point));
+  const enter = {srcEvent: {key: 'Enter'}} as any;
+  if (finish === 'Enter') {
+    layer.state._editableLayerState.inputQueue.enqueue({run: async () => {}});
+    layer._onkeyup(enter);
+  } else if (finish === 'dblclick') {
+    layer._ondblclick({...createGestureEvent(), type: 'dblclick'});
+  } else {
+    // Closing handle belongs to the drawing, even over a replaced data row.
+    const handle = mode.getGuides(layer.getModeProps(layer.props)).features[1];
+    Object.assign(layer, {
+      getPicksAsync: async () => [
+        {isGuide: true, object: handle},
+        {index: 0, object: data.features[0]}
+      ]
+    });
+    layer._onclick({...createGestureEvent(), type: 'click'});
+  }
+  const next = replaceSelection(
+    layer,
+    1,
+    isUnion ? data : {...data, features: [...data.features].reverse()}
+  );
+  const queue = next.state._editableLayerState.inputQueue;
+  await queue.whenIdle();
+  if (isUnion) {
+    expect(onEdit).not.toHaveBeenCalled();
+    expect(mode.getClickSequence()).toEqual(vertices);
+    next._onkeyup(enter);
+    await queue.whenIdle();
+  }
+  expect(onEdit).toHaveBeenCalledOnce();
+  expect(onEdit.mock.calls[0][0].editContext.featureIndexes).toEqual([isUnion ? 1 : 2]);
+  expect(mode.getClickSequence()).toEqual([]);
 });
 
 test('a pending right-angle split loses its guide when the selection is cleared', () => {
