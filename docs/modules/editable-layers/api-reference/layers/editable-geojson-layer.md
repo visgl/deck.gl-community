@@ -82,10 +82,15 @@ There are a extensive number of modes that come out-of-the-box with from '@deck.
 
 - Default: `true`
 
-Keeps the presses the mode uses (edit handles, the `TranslateMode` selection, drag-to-draw) from
-the parent MapLibre/Mapbox map; other mouse presses pan and click the map. Modes declare these
-presses with `ownsPointerDown()`. Multi-touch navigation remains available; set to `false` to
-manage gesture propagation yourself.
+Modes declare which presses they use with `ownsPointerDown()`. On a standalone Deck canvas
+with its controller enabled, the layer waits for the rendered hit and passes background
+drags to the controller. An interleaved MapLibre or Mapbox map needs a decision at mouse
+down. The layer can check the WebGL hit immediately for that decision.
+
+With a separate WebGPU overlay, the native map can start panning before picking completes.
+While a feature is selected or a handle is active, the editor reserves the primary press,
+including on empty space. Switch to `ViewMode` for navigation or set this prop to `false`
+and coordinate the map yourself. Multi-touch navigation remains available.
 
 #### `eventTarget` (HTMLElement, optional) {/* #eventtarget */}
 
@@ -426,27 +431,24 @@ Number of pixels around the mouse cursor used for picking. This value determines
 
 - Default: `5`
 
-On WebGL this limits the number of overlapping objects returned at the pointer.
+This limits the number of hits requested at the pointer. At depth one, modes receive the
+closest visible hit. At greater depths the layer uses asynchronous multi-object picking
+when Deck provides it.
 
-WebGPU delivers pointer edits after asynchronous picking. With `pickingDepth: 1` the mode
-receives the closest visible hit. At higher values, the layer queries point guides and data
-separately, with at most one hit from each and the guide first. This lets you drag a vertex
-over a filled polygon. If a custom mode needs several overlapping data features at one pixel,
-use `deviceProps: {type: 'webgl'}` on the deck.
+With deck.gl 10 RC2, asynchronous point queries return one visible hit. When guides are
+present, the layer queries handles and data separately and delivers at most one of each,
+handle first. This lets a vertex remain draggable over a polygon. A covered feature can
+still be identified by a WebGL press check, but custom modes should not assume that a click
+returns all overlapping data.
 
-A map needs to decide whether to pan before WebGPU can return the pick. On a first touch,
-the layer estimates the hit from projected handles and selected geometry. At high pitch or
-with custom rendering, this estimate can differ from the visible boundary. The edit itself
-uses the GPU result.
+On both backends, wait for `onEdit` before reading the result of a pointer event. Enter
+finishes the preceding clicks in order. Escape cancels pending input immediately.
+Each input keeps the `modeConfig` it arrived with. Replace the settings object when
+changing tools so a pending polygon completion keeps the intended operation.
 
-WebGPU uses the `modeConfig` from when each pointer or keyboard event arrived. For example,
-a polygon completed with `union` keeps that operation if the toolbar changes to `difference`
-during readback. Replace the settings object when changing tools so queued input retains its values.
-
-During a WebGPU drag, pass the `updatedData` from `onEdit` back to the layer. If you rebuild
-the selected features yourself, preserve each feature's GeoJSON `id`. Replacing a selected
-feature without a stable ID can cancel the drag so a delayed release cannot edit a new
-feature at the same index.
+During a drag, pass `updatedData` from `onEdit` back to the layer. If you rebuild the
+selected features, preserve each feature's GeoJSON `id`. Replacing a selected feature
+without a stable ID can cancel the drag to protect a new feature at the same index.
 
 ### 3D Terrain Support
 

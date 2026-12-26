@@ -7,10 +7,11 @@ type PendingInput = {
   run: (isCurrent: () => boolean) => Promise<void>;
 };
 
-/** Orders WebGPU readbacks across layer replacements and keeps the latest pending move samples. */
+/** Orders input and async readbacks across layer replacements and keeps the latest pending move samples. */
 export class PointerEventQueue {
   private inputs: PendingInput[] = [];
   private active = false;
+  private draining?: Promise<void>;
   private sources?: WeakSet<object>;
   latestEdit?: object;
 
@@ -40,7 +41,12 @@ export class PointerEventQueue {
       this.inputs.splice(-2, 1);
     }
     this.inputs.push(input);
-    if (!this.active) void this.drain();
+    if (!this.active) this.draining = this.drain();
+  }
+
+  /** Resolves after the current sequence has drained. */
+  whenIdle(): Promise<void> {
+    return this.draining ?? Promise.resolve();
   }
 
   cancel() {

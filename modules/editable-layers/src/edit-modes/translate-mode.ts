@@ -73,9 +73,7 @@ export class TranslateMode extends GeoJsonEditMode implements SnappableEditMode 
 
   handleStartDragging(event: StartDraggingEvent, props: ModeProps<SimpleFeatureCollection>) {
     // A touch gesture may have no hover, and the first pan sample can be off the feature.
-    if (event.pointerDownPicks) {
-      this._isTranslatable = this.isSelectionPicked(event.pointerDownPicks, props);
-    }
+    this._isTranslatable = this.isSelectionPicked(event.pointerDownPicks ?? event.picks, props);
     if (!this._isTranslatable) {
       // A previous drag may have lost its release before the selection changed.
       this._geometryBeforeTranslate = null;

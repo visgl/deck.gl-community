@@ -4,8 +4,11 @@ This page lists module additions and major changes in each release. For detailed
 
 ## Unreleased
 
-- **editable-layers** supports WebGPU pointer editing and wider polygon stroke picking.
+- **editable-layers** delivers pointer edits asynchronously on WebGL and WebGPU.
   See the [upgrade guide](./upgrade-guide.md#unreleased) for callback timing and overlapping hits.
+- **editable-layers** uses the pressed handle for touch edits without requiring a prior hover.
+- **editable-layers** widens polygon strokes during picking on WebGL and WebGPU without changing their visible width.
+
 - All modules and examples use deck.gl `10.0.0-rc.2`, luma.gl `^10.0.6`, loaders.gl
   `^5.0.10` and math.gl `^5.0.6`. See the [upgrade guide](./upgrade-guide.md#unreleased).
 - **layers:** `TreeLayer` casts and receives deck.gl 10's cascaded `LightingEffect` shadows on
