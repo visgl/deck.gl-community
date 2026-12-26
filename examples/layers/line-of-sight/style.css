@@ -1,0 +1,75 @@
+.line-of-sight-demo {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 420px;
+  overflow: hidden;
+  background: #1b2028;
+}
+
+.line-of-sight-readout {
+  position: absolute;
+  right: 12px;
+  bottom: 28px;
+  z-index: 1;
+  box-sizing: border-box;
+  width: min(384px, calc(100% - 24px));
+  padding: 8px 12px;
+  border: 1px solid #38485d;
+  border-radius: 6px;
+  background: #101927ed;
+  color: #e4ecf6;
+  font:
+    12px / 1.5 system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.line-of-sight-readout p {
+  margin: 0;
+}
+
+.line-of-sight-readout svg {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+}
+
+.line-of-sight-readout text {
+  fill: #b6c4d6;
+  font-size: 10px;
+}
+
+.line-of-sight-readout .title {
+  fill: #e4ecf6;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.line-of-sight-readout .terrain {
+  fill: #5d7188;
+}
+
+.line-of-sight-readout .line {
+  fill: none;
+  stroke: #a0a0a0;
+  stroke-width: 2;
+}
+
+.line-of-sight-readout .visible {
+  stroke: #26d07c;
+}
+
+.line-of-sight-readout .hidden {
+  stroke: #eb5757;
+}
+
+.line-of-sight-attribution {
+  position: absolute;
+  right: 12px;
+  bottom: 6px;
+  z-index: 1;
+  color: #c8d3e0;
+  font: 11px system-ui, sans-serif;
+}

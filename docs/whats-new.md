@@ -14,6 +14,10 @@ This page lists module additions and major changes in each release. For detailed
   draws a sunlit blue limb and a night side over a `GlobeView` globe or 3D tiles. `SkyLayer`
   now draws it on globes by default; pass `atmosphere: false` to keep the previous look.
   The night side is strong from space and fades out as the camera descends.
+- **layers:** experimental [getLineOfSight](./modules/layers/api-reference/get-line-of-sight.md)
+  tests which targets an observer sees over a terrain, on the CPU. It returns the status, the
+  clearance and the first obstruction of each line. Import it from
+  `@deck.gl-community/layers/analysis`.
 
 ## v10.0.0-alpha.4
 

@@ -24,6 +24,7 @@
   "layers/flame-trail": "/images/examples/layers/flame-trail.jpg",
   "layers/source-layers": "/images/examples/layers/source-layers.jpg",
   "layers/edge-markers": "/images/examples/layers/edge-markers.jpg",
+  "layers/line-of-sight": "/images/examples/layers/line-of-sight.jpg",
   "vegetation-layers/seasonal-farm": "/images/examples/vegetation-layers/seasonal-farm.jpg",
   "sky-layers/skybox-map-view": "/images/examples/sky-layers/skybox-map-view.png",
   "sky-layers/skybox-globe": "/images/examples/sky-layers/skybox-globe.png",
