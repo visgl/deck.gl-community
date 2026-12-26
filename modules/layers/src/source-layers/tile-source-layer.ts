@@ -252,7 +252,7 @@ function renderSubLayers(props: any) {
           data: props.data as any,
           pickable: true,
           autoHighlight: true,
-          lineWidthScale: 500,
+          lineWidthUnits: 'pixels',
           lineWidthMinPixels: 0.5,
           getFillColor: [100, 120, 140, 255],
           highlightColor: [0, 0, 200, 255]
