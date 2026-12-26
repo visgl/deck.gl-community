@@ -85,7 +85,7 @@ function hasSamePickTargets(
   return hasTarget;
 }
 
-type InputContext<Props> = {props: Props; commits: Promise<void>[]};
+type InputContext<Props> = {props: Props; commits: Promise<void>[]; targetChanged: boolean};
 
 type TouchActionLease = {
   owners: Set<object>;
@@ -432,12 +432,16 @@ export abstract class EditableLayer<
   /** Props from the original input, scoped to its synchronous callback on the current layer. */
   protected _input: InputContext<this['props']> | null = null;
 
-  private async _withInputProps(props: this['props'], callback: () => void) {
+  private async _withInputProps(
+    props: this['props'],
+    targetChanged: boolean,
+    callback: () => void
+  ) {
     const queue: PointerEventQueue = this.state._editableLayerState.inputQueue;
     const previousEdit = queue.latestEdit;
     const previous = this._input;
     const commits: Promise<void>[] = [];
-    this._input = {props, commits};
+    this._input = {props, commits, targetChanged};
     try {
       callback();
     } finally {
@@ -465,12 +469,13 @@ export abstract class EditableLayer<
       return;
     }
     // Enter must finish the sequence after any pending clicks on either renderer.
-    const queue: PointerEventQueue = this.state._editableLayerState.inputQueue;
-    queue.enqueue({
+    const {inputQueue, targetRevision} = this.state._editableLayerState;
+    inputQueue.enqueue({
       run: async () => {
         const layer = (this.getCurrentLayer() || this) as this;
         try {
-          await layer._withInputProps(this.props, () => layer.onLayerKeyUp(srcEvent));
+          const changed = targetRevision !== layer.state._editableLayerState.targetRevision;
+          await layer._withInputProps(this.props, changed, () => layer.onLayerKeyUp(srcEvent));
         } catch (error) {
           layer.raiseError(error as Error, 'handling editable layer key');
         }
@@ -496,19 +501,13 @@ export abstract class EditableLayer<
     if (state.blockPan) event.stopImmediatePropagation();
     // Deck's controller can wait for the rendered hit. Keep the original sequence
     // even if the release arrives first. Native maps already decided at mousedown.
-    const targetRevision = state.dragTargetRevision;
     const pending = state.blockPan && this._hasController(press) ? [event] : null;
     state.pendingPan = pending;
     this._dispatchPointer(
       event,
       (layer, pointer, down) => {
-        const input = layer.state._editableLayerState;
-        // A pick started for a different selection cannot start moving the new one.
-        if (input.dragTargetRevision !== targetRevision) {
-          if (down) down.picks = [];
-          if (pointer) pointer.picks = [];
-        }
         if (pending) {
+          const input = layer.state._editableLayerState;
           const editing = Boolean(down && layer._ownsDrag(down));
           if (input.pendingPan === pending) {
             input.pendingPan = null;
@@ -655,6 +654,7 @@ export abstract class EditableLayer<
     // The camera can keep moving while earlier GPU readbacks drain.
     const state = this.state._editableLayerState;
     // Crossing a view boundary must not change projection halfway through a drag.
+    const {targetRevision} = state;
     const origin = (state.didDrag && state.pressScreenCoords) || screen;
     const viewport = this._inputViewport(origin);
     const sameView = origin === screen || viewport.id === this._inputViewport(screen).id;
@@ -744,7 +744,16 @@ export abstract class EditableLayer<
           ) {
             return;
           }
-          await current._withInputProps(this.props, () => dispatch(current, pointer, down));
+          // The location is still useful for drawing. The selection and its handles
+          // belong to the original edit target and must not transfer to a different one.
+          const targetChanged = targetRevision !== current.state._editableLayerState.targetRevision;
+          if (targetChanged) {
+            if (pointer) pointer.picks = [];
+            if (down) down.picks = [];
+          }
+          await current._withInputProps(this.props, targetChanged, () =>
+            dispatch(current, pointer, down)
+          );
         } catch (error) {
           if (!isCurrent()) return;
           const layer = (this.getCurrentLayer() || this) as this;

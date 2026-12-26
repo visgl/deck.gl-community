@@ -1,6 +1,8 @@
 import {test, expect, vi} from 'vitest';
 import {EditableGeoJsonLayer} from '../../src/editable-layers/editable-geojson-layer';
 import {EditableH3ClusterLayer} from '../../src/editable-layers/editable-h3-cluster-layer';
+import {SplitPolygonMode} from '../../src/edit-modes/split-polygon-mode';
+import {ExtendLineStringMode} from '../../src/edit-modes/extend-line-string-mode';
 import {DrawPointMode} from '../../src/edit-modes/draw-point-mode';
 import {DrawPolygonMode} from '../../src/edit-modes/draw-polygon-mode';
 import {DrawPolygonByDraggingMode} from '../../src/edit-modes/draw-polygon-by-dragging-mode';
@@ -528,6 +530,73 @@ test.each([
   await layer.state._editableLayerState.inputQueue.whenIdle();
   expect(updates).toEqual([[10], [10, 20], [10, 30]]);
   expect(enter).toHaveBeenCalledOnce();
+});
+
+test.each([
+  'selection',
+  'feature'
+])('pending clicks cannot extend a replacement %s', async change => {
+  const {layer: base} = createGestureLayer();
+  const data = {
+    type: 'FeatureCollection',
+    features: [0, 1].map(y => ({
+      type: 'Feature',
+      properties: {},
+      geometry: {
+        type: 'LineString',
+        coordinates: [
+          [0, y],
+          [1, y]
+        ]
+      }
+    }))
+  };
+  const onEdit = vi.fn();
+  const layer = base.clone({mode: ExtendLineStringMode, data, selectedFeatureIndexes: [0], onEdit});
+  layer.context = base.context;
+  layer.state = {
+    ...base.state,
+    mode: new ExtendLineStringMode(),
+    selectedFeatures: [data.features[0]]
+  };
+  Object.assign(layer.context.layerManager, {updateLayers: vi.fn()});
+  const click = {...createGestureEvent(), type: 'click'};
+  layer._onclick(click);
+  const selected = change === 'selection' ? 1 : 0;
+  const next = layer.clone({
+    selectedFeatureIndexes: [selected],
+    data: change === 'selection' ? data : {...data, features: [...data.features].reverse()}
+  });
+  next.context = layer.context;
+  next.state = layer.state;
+  vi.spyOn(layer, 'getCurrentLayer').mockReturnValue(next);
+  next.updateState({
+    props: next.props,
+    oldProps: layer.props,
+    changeFlags: {propsOrDataChanged: true, dataChanged: change === 'feature'},
+    context: next.context
+  } as any);
+  await next.state._editableLayerState.inputQueue.whenIdle();
+  expect(onEdit).not.toHaveBeenCalled();
+  next._onclick(click);
+  await next.state._editableLayerState.inputQueue.whenIdle();
+  expect(onEdit).toHaveBeenCalledOnce();
+  expect(onEdit.mock.calls[0][0].editContext.featureIndexes).toEqual([selected]);
+});
+
+test('a pending right-angle split loses its guide when the selection is cleared', () => {
+  const {layer} = createGestureLayer();
+  const mode = new SplitPolygonMode();
+  mode.addClickSequence(createClickEvent([0, 0]));
+  const props = layer.getModeProps(layer.props);
+  expect(
+    mode.getGuides({
+      ...props,
+      selectedIndexes: [],
+      modeConfig: {lock90Degree: true},
+      lastPointerMoveEvent: {...props.lastPointerMoveEvent, mapCoords: [1, 1]}
+    }).features
+  ).toEqual([]);
 });
 
 test('a press cannot pick up a new selection while waiting for the first drag sample', async () => {

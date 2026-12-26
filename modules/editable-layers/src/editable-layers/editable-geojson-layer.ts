@@ -448,10 +448,9 @@ export class EditableGeoJsonLayer extends EditableLayer<
       const selectionChanged =
         selected !== previous &&
         (selected.length !== previous.length || selected.some((index, i) => index !== previous[i]));
-      if (selectionChanged || this._hasReplacedDragTarget(props.data, selected)) {
-        // Selecting a newly added feature is a normal controlled update. Invalidate only
-        // the old drag target, keeping the current edit and subsequent input in order.
-        this.state._editableLayerState.dragTargetRevision = Symbol();
+      if (selectionChanged || this._hasReplacedTarget(props.data, selected)) {
+        // Retire the selection without discarding later drawing input or its commit.
+        this.state._editableLayerState.targetRevision = Symbol();
         if (this.state.isDraggingWithPrimaryButton) this._cancelDrag();
       }
       const modePropChanged = Object.keys(oldProps).length === 0 || props.mode !== oldProps.mode;
@@ -599,7 +598,7 @@ export class EditableGeoJsonLayer extends EditableLayer<
       // A delayed polygon completion must keep its operation, even if the toolbar changed.
       modeConfig: this._input ? this._input.props.modeConfig : props.modeConfig,
       data: props.data,
-      selectedIndexes: props.selectedFeatureIndexes,
+      selectedIndexes: this._input?.targetChanged ? [] : props.selectedFeatureIndexes,
       lastPointerMoveEvent: this.state.lastPointerMoveEvent,
       pickingRadius: props.pickingRadius,
       projection: createLayerProjection(this),
@@ -780,13 +779,14 @@ export class EditableGeoJsonLayer extends EditableLayer<
     }
   }
 
-  private _hasReplacedDragTarget(data: SimpleFeatureCollection, selected: number[]): boolean {
+  private _hasReplacedTarget(data: SimpleFeatureCollection, selected: number[]): boolean {
     const {dragEdits, selectedFeatures} = this.state;
-    if (!dragEdits || dragEdits.has(data)) return false;
-    // A new feature can occupy the pressed index while a pan sample is in flight.
+    if (dragEdits?.has(data) || this.state._editableLayerState.inputQueue?.latestEdit === data)
+      return false;
+    // A new feature can occupy the same index while input is in flight.
     // Preserve unchanged rows and stable GeoJSON IDs, including numeric zero.
     return selected.some((index, i) => {
-      const before = selectedFeatures[i];
+      const before = selectedFeatures?.[i];
       const after = data?.features?.[index];
       return before !== after && (before?.id == null || before.id !== after?.id);
     });
