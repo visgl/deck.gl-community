@@ -477,6 +477,46 @@ test('queued WebGPU edits use the settings at input time and the current layer c
   expect(onEdit).toHaveBeenCalledOnce();
 });
 
+test.each([
+  'webgl',
+  'webgpu'
+])('two queued %s points respect the controlled edit result', async type => {
+  const {layer: base} = createGestureLayer();
+  const updates: number[][] = [];
+  let release!: () => void;
+  const commit = new Promise<void>(resolve => {
+    release = resolve;
+  });
+  const layer = base.clone({
+    data: {type: 'FeatureCollection', features: []},
+    mode: DrawPointMode,
+    onEdit: ({updatedData}) => {
+      updates.push(updatedData.features.map(feature => feature.geometry.coordinates[0]));
+      if (updates.length === 1) {
+        return commit.then(() => {
+          current = layer.clone({data: updatedData});
+          current.context = layer.context;
+          current.state = layer.state;
+        });
+      }
+      // Reject the second edit by leaving the collection alone.
+    }
+  });
+  let current = layer;
+  layer.context = base.context;
+  layer.state = {...base.state, mode: new DrawPointMode()};
+  Object.assign(layer.context, {device: {type}});
+  Object.assign(layer.context.layerManager, {updateLayers: vi.fn()});
+  vi.spyOn(layer, 'getCurrentLayer').mockImplementation(() => current);
+  for (const x of [10, 20, 30]) {
+    layer._onclick({...createGestureEvent(), type: 'click', offsetCenter: {x, y: 1}});
+  }
+  await vi.waitFor(() => expect(updates.length).toBeGreaterThan(0));
+  release();
+  await layer.state._editableLayerState.inputQueue.whenIdle();
+  expect(updates).toEqual([[10], [10, 20], [10, 30]]);
+});
+
 test.each([false, true])('WebGPU keeps two queued rectangle drags (overlap: %s)', async overlap => {
   const {layer: base} = createGestureLayer();
   let pending = base;

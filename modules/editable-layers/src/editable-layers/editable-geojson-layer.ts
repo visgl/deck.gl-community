@@ -145,8 +145,13 @@ export type EditableGeoJsonLayerProps<DataT = any> = EditableLayerProps & {
   /** Mode settings captured when each input arrives. */
   modeConfig?: any;
   selectedFeatureIndexes?: number[];
-  /** Reports proposed edits. Pointer edits arrive asynchronously in input order. */
-  onEdit?: (editAction: EditAction<DataT>) => void;
+  /**
+   * Reports proposed edits asynchronously in input order. Return a promise for a deferred
+   * data change to hold later input until the application has applied or declined the edit.
+   */
+  onEdit?:
+    | ((editAction: EditAction<DataT>) => void)
+    | ((editAction: EditAction<DataT>) => Promise<void>);
 
   pickable?: boolean;
   /** Search radius around the pointer in CSS pixels. Defaults to 10. */
@@ -592,7 +597,7 @@ export class EditableGeoJsonLayer extends EditableLayer<
   getModeProps<DataT>(props: EditableGeoJsonLayerProps<DataT>): ModeProps<DataT> {
     return {
       // A delayed polygon completion must keep its operation, even if the toolbar changed.
-      modeConfig: this._inputProps ? this._inputProps.modeConfig : props.modeConfig,
+      modeConfig: this._input ? this._input.props.modeConfig : props.modeConfig,
       data: props.data,
       selectedIndexes: props.selectedFeatureIndexes,
       lastPointerMoveEvent: this.state.lastPointerMoveEvent,
@@ -611,14 +616,15 @@ export class EditableGeoJsonLayer extends EditableLayer<
         if (editAction.updatedData && typeof editAction.updatedData === 'object') {
           this.state.dragEdits?.add(editAction.updatedData);
           // A tentative hover echoes the current collection, including external replacements.
-          if (this._inputProps && editAction.updatedData !== props.data) {
+          if (this._input && editAction.updatedData !== props.data) {
             this.state._editableLayerState.inputQueue.recordEdit(
               props.data,
               editAction.updatedData
             );
           }
         }
-        props.onEdit(editAction);
+        const pending = props.onEdit(editAction);
+        if (pending && this._input) this._input.commits.push(pending);
       },
       onUpdateCursor: (cursor: string | null | undefined) => {
         this.setState({cursor});

@@ -85,6 +85,8 @@ function hasSamePickTargets(
   return hasTarget;
 }
 
+type InputContext<Props> = {props: Props; commits: Promise<void>[]};
+
 type TouchActionLease = {
   owners: Set<object>;
   previousTouchAction: string;
@@ -428,26 +430,31 @@ export abstract class EditableLayer<
   }
 
   /** Props from the original input, scoped to its synchronous callback on the current layer. */
-  protected _inputProps: this['props'] | null = null;
+  protected _input: InputContext<this['props']> | null = null;
 
-  private _withInputProps(props: this['props'], callback: () => void) {
+  private async _withInputProps(props: this['props'], callback: () => void) {
     const queue: PointerEventQueue = this.state._editableLayerState.inputQueue;
     const previousEdit = queue.latestEdit;
-    const previous = this._inputProps;
-    this._inputProps = props;
+    const previous = this._input;
+    const commits: Promise<void>[] = [];
+    this._input = {props, commits};
     try {
       callback();
     } finally {
-      this._inputProps = previous;
+      this._input = previous;
     }
-    // Deck defers setProps until the next frame. Apply the app's replacement before
-    // another queued gesture can start picking against the previous collection.
+    const edit = queue.latestEdit;
+    if (commits.length) await Promise.all(commits);
+    if (!edit || edit === previousEdit || queue.latestEdit !== edit) return;
+    // Flush imperative setProps immediately. React may commit after the frame callback,
+    // so allow a full render cycle. Never use a proposal the application ignored.
+    this.context.layerManager.updateLayers();
     if (
-      queue.latestEdit &&
-      queue.latestEdit !== previousEdit &&
-      queue.latestEdit !== this.props.data
+      (this.getCurrentLayer() || this).props.data === this.props.data &&
+      typeof requestAnimationFrame === 'function'
     ) {
-      this.context.layerManager.updateLayers();
+      await new Promise<void>(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
+      if (queue.latestEdit === edit) this.context.layerManager.updateLayers();
     }
   }
 
@@ -463,7 +470,7 @@ export abstract class EditableLayer<
       run: async () => {
         const layer = (this.getCurrentLayer() || this) as this;
         try {
-          layer._withInputProps(this.props, () => layer.onLayerKeyUp(srcEvent));
+          await layer._withInputProps(this.props, () => layer.onLayerKeyUp(srcEvent));
         } catch (error) {
           layer.raiseError(error as Error, 'handling editable layer key');
         }
@@ -731,7 +738,7 @@ export abstract class EditableLayer<
           ) {
             return;
           }
-          current._withInputProps(this.props, () => dispatch(current, pointer, down));
+          await current._withInputProps(this.props, () => dispatch(current, pointer, down));
         } catch (error) {
           if (!isCurrent()) return;
           const layer = (this.getCurrentLayer() || this) as this;

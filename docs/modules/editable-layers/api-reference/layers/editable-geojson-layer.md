@@ -149,7 +149,13 @@ _Note: make sure to pass in the same array instance on each render if you are no
 
 #### `onEdit` (Function, optional)
 
-The `onEdit` event is the core event provided by this layer and must be handled in order to accept and render edits. The `event` argument includes the following properties:
+Supply the accepted collection on the next render. In React, call your state setter in
+`onEdit`. If your application defers a decision beyond that render, return a promise from
+`onEdit` and resolve it after applying the change or deciding to ignore it. Later queued
+input waits for the promise and reads the collection supplied to the layer. An ignored
+proposal never becomes the basis of the next edit.
+
+The event includes the following properties.
 
 - `updatedData` (Object): A new `FeatureCollection` with the edit applied.
 
