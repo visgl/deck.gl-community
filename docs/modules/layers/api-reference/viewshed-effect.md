@@ -47,6 +47,9 @@ new props, as it does for `LightingEffect`.
 
 ### Observers
 
+The limit is four observers, because the `shadow` module of luma.gl has slots for four point lights.
+Each observer uses one slot, and needs its own depth map with six faces.
+
 | Property | Default | Description |
 | --- | --- | --- |
 | `position` | Required | `[longitude, latitude, altitude]` in geospatial views, or a world position in other views. The altitude is in meters above the ellipsoid, not above the ground. |
