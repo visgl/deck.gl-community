@@ -10,7 +10,7 @@ struct WindTriangleAttributes {
   @location(2) instanceSecondPositions: vec3<f32>,
   @location(3) instanceThirdPositions: vec3<f32>,
   @location(4) instanceColors: vec4<f32>,
-  @location(5) instancePickingColors: vec3<f32>,
+  @builtin(instance_index) instanceIndex: u32,
 };
 
 struct WindTriangleVaryings {
@@ -27,7 +27,7 @@ fn vertexMain(attributes: WindTriangleAttributes) -> WindTriangleVaryings {
     attributes.instanceThirdPositions * attributes.positions.y;
 
   geometry.worldPosition = position;
-  geometry.pickingColor = attributes.instancePickingColors;
+  geometry.pickingColor = picking_getPickingColorFromIndex(attributes.instanceIndex);
 
   let projected = project_position_to_clipspace_and_commonspace(
     position,
@@ -42,7 +42,7 @@ fn vertexMain(attributes: WindTriangleAttributes) -> WindTriangleVaryings {
     attributes.instanceColors.rgb,
     attributes.instanceColors.a * layer.opacity
   );
-  varyings.pickingColor = attributes.instancePickingColors;
+  varyings.pickingColor = geometry.pickingColor;
   return varyings;
 }
 
@@ -52,14 +52,13 @@ fn fragmentMain(varyings: WindTriangleVaryings) -> @location(0) vec4<f32> {
     if (!picking_isColorValid(varyings.pickingColor)) {
       discard;
     }
-    return vec4<f32>(picking_normalizeColor(varyings.pickingColor), 1.0);
+    return vec4<f32>(varyings.pickingColor, 1.0);
   }
 
   var fragColor = varyings.color;
   if (picking.isHighlightActive > 0.5) {
     let highlightedColor = picking_normalizeColor(picking.highlightedObjectColor);
-    let objectColor = picking_normalizeColor(varyings.pickingColor);
-    if (picking_isColorZero(abs(objectColor - highlightedColor))) {
+    if (picking_isColorZero(abs(varyings.pickingColor - highlightedColor))) {
       let highlightAlpha = picking.highlightColor.a;
       let blendedAlpha = highlightAlpha + fragColor.a * (1.0 - highlightAlpha);
       if (blendedAlpha > 0.0) {
