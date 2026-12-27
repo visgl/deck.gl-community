@@ -38,12 +38,12 @@
     "test:panels-fullscreen": "node modules/panels/test/full-screen/run-browser.mjs"
   },
   "devDependencies": {
-    "@deck.gl/aggregation-layers": "10.0.0-rc.2",
-    "@deck.gl/core": "10.0.0-rc.2",
-    "@deck.gl/layers": "10.0.0-rc.2",
-    "@deck.gl/mapbox": "10.0.0-rc.2",
-    "@deck.gl/maplibre": "10.0.0-rc.2",
-    "@deck.gl/mesh-layers": "10.0.0-rc.2",
+    "@deck.gl/aggregation-layers": "10.0.0",
+    "@deck.gl/core": "10.0.0",
+    "@deck.gl/layers": "10.0.0",
+    "@deck.gl/mapbox": "10.0.0",
+    "@deck.gl/maplibre": "10.0.0",
+    "@deck.gl/mesh-layers": "10.0.0",
     "@floating-ui/dom": "^1.7.5",
     "@loaders.gl/core": "^5.0.10",
     "@loaders.gl/images": "^5.0.10",

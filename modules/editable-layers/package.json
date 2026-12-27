@@ -78,11 +78,11 @@
     "preact": "^10.17.0"
   },
   "peerDependencies": {
-    "@deck.gl/core": "10.0.0-rc.2",
-    "@deck.gl/extensions": "10.0.0-rc.2",
-    "@deck.gl/geo-layers": "10.0.0-rc.2",
-    "@deck.gl/layers": "10.0.0-rc.2",
-    "@deck.gl/mesh-layers": "10.0.0-rc.2",
+    "@deck.gl/core": "^10.0.0",
+    "@deck.gl/extensions": "^10.0.0",
+    "@deck.gl/geo-layers": "^10.0.0",
+    "@deck.gl/layers": "^10.0.0",
+    "@deck.gl/mesh-layers": "^10.0.0",
     "@luma.gl/core": "^10.0.6",
     "@luma.gl/engine": "^10.0.6",
     "h3-js": "^4.2.1"

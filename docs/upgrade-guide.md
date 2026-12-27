@@ -6,7 +6,7 @@ Please refer the documentation of each module for detailed upgrade guides.
 
 ## Unreleased
 
-Update deck.gl to `10.0.0-rc.2`, luma.gl to `^10.0.6`, loaders.gl to `^5.0.10` and
+Update deck.gl to `^10.0.0`, luma.gl to `^10.0.6`, loaders.gl to `^5.0.10` and
 math.gl to `^5.0.6`. See the deck.gl v10 upgrade guide for the framework changes. Changes
 that affect `@deck.gl-community` code:
 
@@ -30,8 +30,8 @@ that affect `@deck.gl-community` code:
   instead of the deprecated `shadow` module. `TreeLayer` and `SplatLayer` cast into these maps,
   and trees receive them. On WebGL2 trees tint toward the effect's `shadowColor`, like deck.gl's
   own layers; on WebGPU they lose direct light by the alpha of `shadowColor`.
-  Tree shadows no longer use their own soft-edged filter or blend between map sizes. A
-  transparent layer no longer catches shadows, because deck.gl 10 keeps the receiver's alpha
+  Tree shadows no longer use their own soft-edged filter or blend between map sizes.
+  Transparent layers catch shadows with deck.gl 10.0.0, but not with 10.0.0-rc.2
   ([visgl/deck.gl#11826](https://github.com/visgl/deck.gl/issues/11826)).
 - deck.gl now creates a WebGPU device when the browser supports one. Editable layers pick
   synchronously, which needs WebGL, so pass `deviceProps: {type: 'webgl'}` to a `Deck` or
