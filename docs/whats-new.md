@@ -16,6 +16,11 @@ This page lists module additions and major changes in each release. For detailed
   The night side is strong from space and fades out as the camera descends.
   The default halo fades to zero 100 km above the surface. Set `atmosphere: {haloHeight: 0}`
   on `SkyLayer` to keep just the thin limb and night shading.
+- **layers:** experimental [CelestialBodyLayer](./modules/layers/api-reference/celestial-body-layer.md)
+  draws planets, moons and the Sun as exact ellipsoids in a perspective `OrbitView`, with surface
+  images, sunlight, eclipse shadows and picking by longitude and latitude. `getClipDistances` gives
+  the `near` and `far` values for the scene. Import them from
+  `@deck.gl-community/layers/space-layers/celestial-body-layer`.
 
 ## v10.0.0-alpha.4
 

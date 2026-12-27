@@ -87,6 +87,11 @@
       "require": "./dist/space-layers/index.cjs",
       "import": "./dist/space-layers/index.js"
     },
+    "./space-layers/celestial-body-layer": {
+      "types": "./dist/space-layers/celestial-body-layer/index.d.ts",
+      "require": "./dist/space-layers/celestial-body-layer/index.cjs",
+      "import": "./dist/space-layers/celestial-body-layer/index.js"
+    },
     "./extensions": {
       "types": "./dist/extensions/index.d.ts",
       "require": "./dist/extensions/index.cjs",
