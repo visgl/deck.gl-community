@@ -118,9 +118,9 @@ export class StarfieldLayer extends Layer<StarfieldLayerProps> {
             name: 'stars',
             stepMode: 'instance',
             attributes: [
-              {attribute: 'direction', format: 'float32x3'},
-              {attribute: 'radius', format: 'float32'},
-              {attribute: 'color', format: 'float32x4'}
+              {attribute: 'direction', format: 'float32x3', byteOffset: 0},
+              {attribute: 'radius', format: 'float32', byteOffset: 12},
+              {attribute: 'color', format: 'float32x4', byteOffset: 16}
             ]
           }
         ],
