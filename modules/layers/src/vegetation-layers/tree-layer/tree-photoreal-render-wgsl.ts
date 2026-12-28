@@ -286,18 +286,20 @@ fn treeShadeFoliage(color: vec3<f32>, normal: vec3<f32>, position: vec3<f32>, op
   return color * dot(light, vec3<f32>(0.3, 0.55, 0.15));
 }
 
-fn treeOutput(color: vec3<f32>, alpha: f32, pickColor: vec3<f32>) -> vec4<f32> {
-  return treeOutputDisplay(color, alpha, pickColor, false);
+fn treeOutput(color: vec3<f32>, alpha: f32, pickColor: vec3<f32>, fragmentPosition: vec4<f32>) -> vec4<f32> {
+  return treeOutputDisplay(color, alpha, pickColor, fragmentPosition, false);
 }
 
-fn treeFoliageOutput(color: vec3<f32>, alpha: f32, pickColor: vec3<f32>) -> vec4<f32> {
-  return treeOutputDisplay(color, alpha, pickColor, treeCanopyColorAuthored > 0.5);
+fn treeFoliageOutput(color: vec3<f32>, alpha: f32, pickColor: vec3<f32>, fragmentPosition: vec4<f32>) -> vec4<f32> {
+  return treeOutputDisplay(color, alpha, pickColor, fragmentPosition, treeCanopyColorAuthored > 0.5);
 }
 
-fn treeOutputDisplay(color: vec3<f32>, alpha: f32, pickColor: vec3<f32>, authored: bool) -> vec4<f32> {
+fn treeOutputDisplay(
+  color: vec3<f32>, alpha: f32, pickColor: vec3<f32>, fragmentPosition: vec4<f32>, authored: bool
+) -> vec4<f32> {
   if (picking.isActive > 0.5) {
     if (!picking_isColorValid(pickColor)) { discard; }
-    return vec4<f32>(pickColor, 1.0);
+    return picking_getFragmentOutput(pickColor, fragmentPosition);
   }
   var display = treeFilmic(color);
   if (authored) {

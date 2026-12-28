@@ -118,7 +118,7 @@ fn gaussianOpticalDepth(input: Varyings) -> f32 {
  geometry.pickingColor = input.pickingColor;
  if (picking.isActive > 0.5) {
   if (!picking_isColorValid(input.pickingColor)) { discard; }
-  return vec4<f32>(input.pickingColor, 1.0);
+  return picking_getFragmentOutput(input.pickingColor, input.position);
  }
  let normal = normalize(input.normal);
  let shaded = lighting_getLightColor2(input.color.rgb, project.cameraPosition, input.commonPosition, normal);

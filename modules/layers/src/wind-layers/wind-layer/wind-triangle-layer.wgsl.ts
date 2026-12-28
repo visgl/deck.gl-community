@@ -52,7 +52,7 @@ fn fragmentMain(varyings: WindTriangleVaryings) -> @location(0) vec4<f32> {
     if (!picking_isColorValid(varyings.pickingColor)) {
       discard;
     }
-    return vec4<f32>(varyings.pickingColor, 1.0);
+    return picking_getFragmentOutput(varyings.pickingColor, varyings.position);
   }
 
   var fragColor = varyings.color;

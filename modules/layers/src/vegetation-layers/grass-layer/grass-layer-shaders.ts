@@ -176,7 +176,7 @@ fn fragmentMain(input: Varyings) -> @location(0) vec4<f32> {
   if (result.a <= 0.0) { discard; }
   if (picking.isActive > 0.5) {
     if (!picking_isColorValid(input.pickingColor)) { discard; }
-    return vec4<f32>(input.pickingColor, 1.0);
+    return picking_getFragmentOutput(input.pickingColor, input.position);
   }
   if (picking.isHighlightActive > 0.5 &&
       picking_isColorZero(abs(input.pickingColor - picking_normalizeColor(picking.highlightedObjectColor)))) {

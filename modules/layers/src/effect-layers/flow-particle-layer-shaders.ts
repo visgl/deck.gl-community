@@ -79,7 +79,7 @@ fn projectParticle(position: vec2<f32>) -> vec4<f32> {
 }
 @fragment fn fragmentMain(input: FlowVertex) -> @location(0) vec4<f32> {
   if (input.visible < 0.5) { discard; }
-  if (picking.isActive > 0.5) { return vec4<f32>(input.pickingColor, 1.0); }
+  if (picking.isActive > 0.5) { return picking_getFragmentOutput(input.pickingColor, input.position); }
   let coverage = 1.0 - smoothstep(0.6, 1.0, abs(input.coordinates.y));
   var color = flowStreak.color.rgb;
   if (picking.isHighlightActive > 0.5 && distance(input.pickingColor, picking_normalizeColor(picking.highlightedObjectColor)) < 0.00001) {

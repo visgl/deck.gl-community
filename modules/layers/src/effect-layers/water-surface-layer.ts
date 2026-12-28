@@ -184,7 +184,7 @@ struct WaterVertex {
   let pickingColor = picking_getPickingColorFromIndex(0u);
   if (picking.isActive > 0.5) {
     if (picking_isColorZero(pickingColor)) { discard; }
-    return vec4<f32>(pickingColor, 1.0);
+    return picking_getFragmentOutput(pickingColor, input.position);
   }
   var color = water_getColorMapped(project.cameraPosition, input.commonPosition, input.localPosition, input.commonNormal, input.localPosition.xy);
   if (riverWaterMaterial.enabled > 0) {

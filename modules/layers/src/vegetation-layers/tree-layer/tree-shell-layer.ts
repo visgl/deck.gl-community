@@ -339,7 +339,7 @@ struct HullVaryings {
   }`
       : ''
   }
-  return treeFoliageOutput(lit, layer.opacity, input.pickColor);
+  return treeFoliageOutput(lit, layer.opacity, input.pickColor, input.position);
 }
 `
   };

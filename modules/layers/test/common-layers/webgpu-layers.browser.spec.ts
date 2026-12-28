@@ -540,6 +540,24 @@ const PICKING_CASES = [
       })
   },
   {
+    name: 'GeometryLayer',
+    backends: ['webgl', 'webgpu'],
+    createLayer: () =>
+      new GeometryLayer<number>({
+        id: 'markers',
+        data: [-16, 16],
+        getSourcePosition: x => [x - 8, 0, 0],
+        getTargetPosition: x => [x + 8, 0, 0],
+        getPositionRatio: 0.5,
+        getPickingColor: (_, {index}) => [index + 1, 0, 0],
+        markerAnchor: 'center',
+        sizeUnits: 'pixels',
+        getSize: [16, 16],
+        getColor: [255, 0, 0, 255],
+        pickable: true
+      })
+  },
+  {
     // The WebGPU shader of this layer has no picking pass.
     name: 'SplatLayer',
     backends: ['webgl'],
