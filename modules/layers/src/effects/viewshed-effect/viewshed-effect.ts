@@ -98,6 +98,8 @@ const UNUSED_CAMERA = {
 
 /** Key of the prop types that deck.gl adds to layer props. Accessors compare equal through them. */
 const PROP_TYPES = Symbol.for('propTypes');
+/** Key of the default values of the asynchronous props, such as `data` and `mesh`. */
+const ASYNC_DEFAULTS = Symbol.for('asyncPropDefaults');
 
 type MapState = {
   shadow: ShadowShaderProps;
@@ -178,7 +180,9 @@ export class ViewshedEffect implements Effect {
     const lights = observers.map(observer => getObserverLight(viewport, frame, observer, defaults));
     const cones = observers.map(observer => getObserverCone(viewport, observer));
     const key = getMapKey(frame, lights, cones, this.props, viewport);
-    const sceneChanged = this.sceneTracker.update(options.layers);
+    const casterPass = this.casterPass!;
+    const casters = casterPass.getCasters(viewport, options);
+    const sceneChanged = this.sceneTracker.update(casters);
 
     if (this.props.cacheMaps !== false && !sceneChanged && this.maps?.key === key) {
       this.stats.cacheHits++;
@@ -187,7 +191,6 @@ export class ViewshedEffect implements Effect {
     }
 
     const {device} = this.renderer;
-    const casterPass = this.casterPass!;
     this.renderer.setProps(getRendererProps(this.props));
     const shadow = this.renderer.render({
       camera: UNUSED_CAMERA,
@@ -205,7 +208,7 @@ export class ViewshedEffect implements Effect {
         device.submit();
       }
     });
-    casterPass.resetCasterState(this.emptyShadowProps!);
+    casterPass.resetCasterState(casters, this.emptyShadowProps!);
     this.stats.mapRenders++;
     // A viewshed has hard edges (source radius 0): every soft-shadow sample reads the same
     // texel. One blocker sample and one filter sample give the same answer at a lower cost.
@@ -268,8 +271,12 @@ class ViewshedCasterPass extends _LayersPass {
   private frame?: ViewshedFrame;
   /** Raster state that the renderer asks for in the current view, such as depth bias. */
   private rasterParameters: Readonly<RenderPipelineParameters> = {};
-  /** Layers drawn as casters since the last {@link resetCasterState}. */
-  private casterLayers = new Set<Layer>();
+
+  /** Returns the layers that `drawInFrame` draws, after the layer filters of the application. */
+  getCasters(viewport: Viewport, options: PreRenderOptions): Layer[] {
+    const params = this._getDrawLayerParams(viewport, {...options, pass: 'shadow'}, true);
+    return options.layers.filter((layer, i) => !layer.isComposite && params[i].shouldDrawLayer);
+  }
 
   drawInFrame(
     view: ShadowRenderView,
@@ -294,21 +301,18 @@ class ViewshedCasterPass extends _LayersPass {
   }
 
   /**
-   * Turns the caster flag off on every layer drawn since the last call. Module props persist on
-   * a layer's models, and passes that do not include the effect would otherwise draw those
-   * layers from the observer.
+   * Turns the caster flag off on the layers that were drawn. Module props persist on a layer's
+   * models, and passes that do not include the effect would otherwise draw those layers from the
+   * observer.
    */
-  resetCasterState(emptyShadow: ShadowShaderProps): void {
-    for (const layer of this.casterLayers) {
+  resetCasterState(casters: readonly Layer[], emptyShadow: ShadowShaderProps): void {
+    for (const layer of casters) {
       layer.setShaderModuleProps({shadow: emptyShadow, viewshed: {caster: 0}});
     }
-    this.casterLayers.clear();
   }
 
   shouldDrawLayer(layer: Layer): boolean {
-    const shouldDraw = isCaster(layer);
-    if (shouldDraw) this.casterLayers.add(layer);
-    return shouldDraw;
+    return isCaster(layer);
   }
 
   protected getLayerParameters(layer: Layer): RenderPipelineParameters {
@@ -325,7 +329,13 @@ class ViewshedCasterPass extends _LayersPass {
   }
 }
 
-type CasterEntry = {props: Layer['props']; data: unknown; loading: boolean};
+type CasterEntry = {
+  props: Layer['props'];
+  /** Values of the asynchronous props, which can change without new props. */
+  asyncProps: Record<string, unknown>;
+  /** True while the layer loads or animates. The maps are then drawn again in the next frame. */
+  unsettled: boolean;
+};
 
 /**
  * Finds out if the casting layers changed since the last frame. It compares props the way the
@@ -343,15 +353,15 @@ export class CasterSceneTracker {
       if (!isCaster(layer)) continue;
       const entry: CasterEntry = {
         props: layer.props,
-        data: layer.props.data,
-        loading: Boolean(layer.internalState?.isAsyncPropLoading())
+        asyncProps: getAsyncProps(layer.props),
+        unsettled: isUnsettled(layer)
       };
       next.set(layer.id, entry);
       const last = this.layers.get(layer.id);
       if (!last) {
         changed = true;
       } else if (!changed) {
-        changed = hasLayerChanged(layer, last);
+        changed = hasCasterChanged(entry, last);
       }
     }
     changed ||= next.size !== this.layers.size;
@@ -381,14 +391,12 @@ function isReceiver(layer: Layer): boolean {
   return true;
 }
 
-function hasLayerChanged(layer: Layer, last: CasterEntry): boolean {
-  if (layer.hasUniformTransition() || hasAttributeTransition(layer)) return true;
-  // Asynchronous props, such as a mesh, resolve without new props. Draw again while they load
-  // and once more when they finish.
-  if (last.loading || layer.internalState?.isAsyncPropLoading()) return true;
-  // Asynchronous data replaces `props.data` without new props.
-  const {props} = layer;
-  if (props.data !== last.data) return true;
+function hasCasterChanged({props, asyncProps, unsettled}: CasterEntry, last: CasterEntry): boolean {
+  // Draw while a layer loads or animates, and once more for its final state.
+  if (unsettled || last.unsettled) return true;
+  // After an update, the old props give the new values of the asynchronous props. So compare the
+  // values that were read in the last frame.
+  if (Object.keys(asyncProps).some(name => asyncProps[name] !== last.asyncProps[name])) return true;
   if (props === last.props) return false;
   return Boolean(
     _compareProps({
@@ -400,6 +408,19 @@ function hasLayerChanged(layer: Layer, last: CasterEntry): boolean {
       haveUpdateTriggersChanged(props.updateTriggers, last.props.updateTriggers) ||
       haveExtensionsChanged(props.extensions, last.props.extensions)
   );
+}
+
+function isUnsettled(layer: Layer): boolean {
+  return Boolean(
+    layer.hasUniformTransition() ||
+      hasAttributeTransition(layer) ||
+      layer.internalState?.isAsyncPropLoading()
+  );
+}
+
+function getAsyncProps(props: Layer['props']): Record<string, unknown> {
+  const names = Object.keys((props as unknown as Record<symbol, object>)[ASYNC_DEFAULTS]);
+  return Object.fromEntries(names.map(name => [name, props[name as keyof typeof props]]));
 }
 
 /** Reads the new trigger names only, as deck.gl does: a removed name does not update the layer. */

@@ -4,13 +4,19 @@
 
 import {
   _GlobeViewport as GlobeViewport,
+  LayerManager,
   OrbitViewport,
   project,
   type ProjectUniforms,
   WebMercatorViewport
 } from '@deck.gl/core';
+import {SolidPolygonLayer} from '@deck.gl/layers';
+import {SimpleMeshLayer} from '@deck.gl/mesh-layers';
+import {NullDevice} from '@luma.gl/core/test-utils';
+import {Timeline} from '@luma.gl/engine';
 import {expect, test} from 'vitest';
 import {
+  CasterSceneTracker,
   getCountColors,
   type ViewshedObserver
 } from '../../src/effects/viewshed-effect/viewshed-effect';
@@ -171,4 +177,73 @@ test('ViewshedEffect#count colors', () => {
   });
   expect(custom[0]).toEqual([1, 0, 0, 1]);
   expect(custom[3]).toEqual([0, 0, 1, 1]);
+});
+
+/** Runs a check with a layer manager on a device that does not draw. */
+function withLayerManager(check: (layerManager: LayerManager, timeline: Timeline) => void) {
+  const device = new NullDevice({});
+  const timeline = new Timeline();
+  const layerManager = new LayerManager(device, {timeline, viewport: mercator(0, 0)});
+  try {
+    check(layerManager, timeline);
+  } finally {
+    layerManager.finalize();
+    device.destroy();
+  }
+}
+
+test('ViewshedEffect#scene tracker sees the last step of a transition', () => {
+  withLayerManager((layerManager, timeline) => {
+    const data = [
+      [
+        [0, 0],
+        [1, 0],
+        [1, 1]
+      ]
+    ];
+    const makeLayer = (elevationScale: number) =>
+      new SolidPolygonLayer({
+        id: 'buildings',
+        data,
+        extruded: true,
+        getPolygon: d => d,
+        elevationScale,
+        transitions: {elevationScale: 1000}
+      });
+    const tracker = new CasterSceneTracker();
+    /** Moves the time, then returns true if the casting layers changed. */
+    const update = (time: number) => {
+      timeline.setTime(time);
+      layerManager.updateLayers();
+      return tracker.update(layerManager.getLayers());
+    };
+    layerManager.setLayers([makeLayer(1)]);
+    expect(update(0), 'first frame').toBe(true);
+    expect(update(0), 'same layers').toBe(false);
+    layerManager.setLayers([makeLayer(3)]);
+    expect(update(0), 'start').toBe(true);
+    expect(update(500), 'middle').toBe(true);
+    // This frame draws the final value, and the layer has no transition any more.
+    expect(update(1000), 'end').toBe(true);
+    expect(update(1016), 'after the end').toBe(false);
+  });
+});
+
+test('ViewshedEffect#scene tracker sees a replaced mesh', () => {
+  withLayerManager(layerManager => {
+    const data = [{position: [0, 0, 0]}];
+    const makeMesh = (height: number) => ({
+      attributes: {positions: {value: new Float32Array([0, 0, 0, 1, 0, 0, 0, 0, height]), size: 3}}
+    });
+    const makeLayer = (mesh: unknown) =>
+      new SimpleMeshLayer({id: 'mesh', data, mesh: mesh as any, getPosition: d => d.position});
+    const tracker = new CasterSceneTracker();
+    const low = makeMesh(1);
+    layerManager.setLayers([makeLayer(low)]);
+    expect(tracker.update(layerManager.getLayers()), 'first frame').toBe(true);
+    layerManager.setLayers([makeLayer(low)]);
+    expect(tracker.update(layerManager.getLayers()), 'same mesh').toBe(false);
+    layerManager.setLayers([makeLayer(makeMesh(10))]);
+    expect(tracker.update(layerManager.getLayers()), 'new mesh').toBe(true);
+  });
 });

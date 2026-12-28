@@ -524,6 +524,32 @@ describe.each(['webgl', 'webgpu'] as const)('ViewshedEffect %s rendering', {
     expect(effect.stats.mapRenders, 'cache off').toBeGreaterThan(afterMove);
   });
 
+  it('draws the maps again when the layer filter adds or removes a casting layer', async () => {
+    const effect = new ViewshedEffect({
+      observers: [{position: OBSERVER}],
+      range: 150,
+      mapSize: 256
+    });
+    /** A ground point behind the wall. */
+    const behindWall = [60, 0];
+    const isVisible = (pixels: Uint8Array) => {
+      const [red, green] = pixelAt(pixels, behindWall);
+      return green > red;
+    };
+    expect(isVisible(await renderFrame(effect)), 'the wall blocks the view').toBe(false);
+    const {mapRenders} = effect.stats;
+    deck!.setProps({layerFilter: ({layer}) => layer.id !== 'wall'});
+    expect(isVisible(await renderFrame(effect)), 'the filter removes the wall').toBe(true);
+    const afterFilter = effect.stats.mapRenders;
+    expect(afterFilter).toBeGreaterThan(mapRenders);
+    // A new filter function with the same result keeps the maps.
+    deck!.setProps({layerFilter: ({layer}) => layer.id !== 'wall'});
+    await renderFrame(effect);
+    expect(effect.stats.mapRenders, 'same casting layers').toBe(afterFilter);
+    deck!.setProps({layerFilter: null});
+    expect(isVisible(await renderFrame(effect)), 'the wall is back').toBe(false);
+  });
+
   it('draws the layers without a tint after the effect is removed', async () => {
     const effect = new ViewshedEffect({
       observers: [{position: OBSERVER}],
