@@ -49,7 +49,7 @@ export function HelpPanel() {
 
 ## Shared Deck canvases
 
-Import `DeckCanvas` from `@deck.gl-community/react` when your
+Import `DeckCanvas` from `@deck.gl-community/react/deck-canvas` when your
 application owns an imperative, multi-canvas `Deck` instance. Each component
 contributes its own canvas, views, layers, and widgets. See the
 [DeckCanvas example](../api-reference/deck-canvas.md#example) for setup and cleanup.
