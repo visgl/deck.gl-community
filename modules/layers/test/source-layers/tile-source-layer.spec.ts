@@ -101,6 +101,10 @@ describe('TileSourceLayer', () => {
       tile: {index: {z: 1}, bbox: {west: 0, south: 1, east: 2, north: 3}}
     });
     expect(sublayers[0].constructor.layerName).toBe(expectedLayerName);
+    if (expectedLayerName === 'GeoJsonLayer') {
+      // Outlines stay 1 pixel wide at every zoom
+      expect(sublayers[0].props).toMatchObject({lineWidthUnits: 'pixels', lineWidthScale: 1});
+    }
     expect(sublayers[1].constructor.layerName).toBe('PathLayer');
     expect(sublayers[1].props.getColor).toEqual([255, 0, 0, 255]);
   });

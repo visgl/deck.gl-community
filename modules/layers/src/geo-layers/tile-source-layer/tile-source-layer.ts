@@ -103,7 +103,7 @@ function renderSubLayers(
           data: props.data as any,
           pickable: true,
           getFillColor: [0, 190, 80, 255],
-          lineWidthScale: 500,
+          lineWidthUnits: 'pixels',
           lineWidthMinPixels: 0.5
         })
       );

@@ -149,6 +149,8 @@ test('Tile2DSourceLayer#default render path creates GeoJsonLayer for vector tile
     }
   });
   expect(renderedLayers[0].constructor.layerName).toBe('GeoJsonLayer');
+  // Outlines stay 1 pixel wide at every zoom
+  expect(renderedLayers[0].props).toMatchObject({lineWidthUnits: 'pixels', lineWidthScale: 1});
 });
 test('Tile2DSourceLayer#default render path creates GeoJsonLayer for Arrow vector tiles', () => {
   const layer = createLayer();

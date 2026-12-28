@@ -833,7 +833,7 @@ function defaultRenderSubLayers<DataT>(
             data: getArrowTileRenderData(props.data),
             pickable: true,
             autoHighlight: true,
-            lineWidthScale: 500,
+            lineWidthUnits: 'pixels',
             lineWidthMinPixels: 0.5,
             getFillColor: [100, 120, 140, 255],
             highlightColor: [0, 0, 200, 255]
