@@ -15,3 +15,6 @@ export type {
 } from './zoom-opacity-extension/zoom-opacity';
 
 export {FogExtension, type FogExtensionProps} from './fog-extension/fog-extension';
+
+export {SliceExtension} from './slice-extension/slice-extension';
+export type {SliceExtensionProps, SlicePlane} from './slice-extension/slice-extension';
