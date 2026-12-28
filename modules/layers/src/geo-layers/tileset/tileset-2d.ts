@@ -340,9 +340,11 @@ export class SharedTileset2D<DataT = any, ViewStateT = unknown> {
   /** Marks all retained tiles stale and drops unused cached tiles. */
   reloadAll(): void {
     const selectedTiles = this._getSelectedTilesUnion();
+    // Placeholder tiles stay on the screen until their replacements are loaded.
+    const visibleTiles = this._getVisibleTilesUnion();
     for (const id of this._cache.keys()) {
       const tile = this._cache.get(id);
-      if (tile && !selectedTiles.has(tile)) {
+      if (tile && !selectedTiles.has(tile) && !visibleTiles.has(tile)) {
         this._cache.delete(id);
         this._dirty = true;
         this._handleTileUnload(tile);

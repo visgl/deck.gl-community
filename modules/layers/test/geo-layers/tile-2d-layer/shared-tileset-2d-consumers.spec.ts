@@ -179,4 +179,40 @@ describe('SharedTileset2D with two consumers', () => {
       tileset.finalize();
     }
   });
+
+  it('keeps the visible placeholder tiles at a reload until their replacements are loaded', async () => {
+    let blocked = false;
+    const tileset = new SharedTileset2D<TileData, Viewport>({
+      getTileData: ({id}: TileLoadProps) =>
+        blocked ? new Promise<TileData>(() => {}) : {decoded: id, source: 'old'}
+    });
+    const view = new SharedTile2DView(tileset);
+    const ids = (tiles: {id: string}[]) => tiles.map(tile => tile.id).sort();
+    try {
+      await loadAll([view], new WebMercatorViewport(VIEW));
+      const parentIds = ids(view.selectedTiles!);
+
+      // The tiles of the next zoom level never load, so their parents stay on the screen.
+      blocked = true;
+      view.update(new WebMercatorViewport({...VIEW, zoom: VIEW.zoom + 1}));
+      const selected = new Set(view.selectedTiles!);
+      const placeholders = tileset.visibleTiles.filter(tile => !selected.has(tile));
+      expect(placeholders.length, 'visible parent tiles').toBeGreaterThan(0);
+      expect(placeholders.every(tile => parentIds.includes(tile.id))).toBe(true);
+
+      const unloaded: string[] = [];
+      const unsubscribe = tileset.subscribe({onTileUnload: tile => void unloaded.push(tile.id)});
+      tileset.reloadAll();
+      unsubscribe();
+      const cached = new Set(tileset.tiles);
+      expect(ids(placeholders.filter(tile => !cached.has(tile))), 'removed placeholders').toEqual(
+        []
+      );
+      expect(unloaded.filter(id => placeholders.some(tile => tile.id === id))).toEqual([]);
+      expect(placeholders.every(tile => tile.content?.source === 'old')).toBe(true);
+    } finally {
+      view.finalize();
+      tileset.finalize();
+    }
+  });
 });
