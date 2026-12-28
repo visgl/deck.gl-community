@@ -184,7 +184,7 @@ struct StrokeVertex {
   if (coverage < 0.01 || input.metrics.x < 0.01) { discard; }
   if (picking.isActive > 0.5) {
     if (picking_isColorZero(input.pickingColor)) { discard; }
-    return vec4<f32>(input.pickingColor, 1.0);
+    return picking_getFragmentOutput(input.pickingColor, input.position);
   }
   var color = sketchEdge.color.rgb;
   if (picking.isHighlightActive > 0.5 &&
@@ -244,7 +244,10 @@ void main() {
   if (coverage < 0.01 || metrics.x < 0.01) discard;
   if (picking.isActive > 0.5) {
     if (all(equal(pickingColor, vec3(0.0)))) discard;
-    fragColor = vec4(pickingColor / 255.0, 1.0);
+    // A depth pick reads the fragment depth in the [-1, 1] range of WebGL clip space.
+    fragColor = picking.isAttribute > 0.5
+      ? vec4(gl_FragCoord.z * 2.0 - 1.0, 0.0, 0.0, 1.0)
+      : vec4(pickingColor / 255.0, 1.0);
   } else {
     vec3 color = sketchEdge.color.rgb;
     if (picking.isHighlightActive > 0.5 && all(equal(pickingColor, picking.highlightedObjectColor))) {

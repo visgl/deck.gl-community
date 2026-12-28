@@ -207,7 +207,7 @@ struct GlowVertex {
     if (glowPoint.pickingRadiusPixels <= 0.0) { discard; }
     let pickingRadius = min(1.0, glowPoint.pickingRadiusPixels / max(glowPoint.radiusPixels, 0.0001));
     if (length(input.coordinates) > pickingRadius || picking_isColorZero(input.pickingColor)) { discard; }
-    return vec4<f32>(input.pickingColor, 1.0);
+    return picking_getFragmentOutput(input.pickingColor, input.position);
   }
   var color = radiance;
   if (picking.isHighlightActive > 0.5 && distance(input.pickingColor, picking_normalizeColor(picking.highlightedObjectColor)) < 0.00001) {

@@ -21,6 +21,7 @@ struct GeometryLayerAttributes {
   @location(4) instanceArcHeights: f32,
   @location(5) instanceSizes: vec2<f32>,
   @location(6) instanceColors: vec4<f32>,
+  // deck.gl normalizes uint8 attributes on WebGPU.
   @location(7) instancePickingColors: vec4<f32>,
 };
 
@@ -154,14 +155,13 @@ fn fragmentMain(varyings: GeometryLayerVaryings) -> @location(0) vec4<f32> {
     if (!picking_isColorValid(varyings.pickingColor)) {
       discard;
     }
-    return vec4<f32>(picking_normalizeColor(varyings.pickingColor), 1.0);
+    return picking_getFragmentOutput(varyings.pickingColor, varyings.position);
   }
 
   var fragColor = vec4<f32>(varyings.color.rgb, varyings.color.a * mask);
   if (picking.isHighlightActive > 0.5) {
     let highlightedColor = picking_normalizeColor(picking.highlightedObjectColor);
-    let objectColor = picking_normalizeColor(varyings.pickingColor);
-    if (picking_isColorZero(abs(objectColor - highlightedColor))) {
+    if (picking_isColorZero(abs(varyings.pickingColor - highlightedColor))) {
       let highlightAlpha = picking.highlightColor.a;
       let blendedAlpha = highlightAlpha + fragColor.a * (1.0 - highlightAlpha);
       if (blendedAlpha > 0.0) {
