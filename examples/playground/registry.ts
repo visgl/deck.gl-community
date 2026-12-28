@@ -27,7 +27,7 @@ const UNREGISTERED_LAYERS = new Set([
   // Abstract upstream bases are exported for subclassing, not standalone rendering.
   '_AggregationLayer',
   '_GeoCellLayer',
-  // Experimental in deck.gl 10.0.0-rc.2; no playground schemas yet.
+  // Experimental in deck.gl 10.0.0; no playground schemas yet.
   '_Tile2DLayer',
   '_MVT2DLayer',
   '_Terrain2DLayer'

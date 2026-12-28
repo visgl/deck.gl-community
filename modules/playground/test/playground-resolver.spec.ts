@@ -574,7 +574,7 @@ describe('playground runtime resolver', () => {
     expect(props.getFillColor).toEqual([1, 2, 3]);
   });
 
-  test('isolates resolver registrations and releases only its own catalogs on finalize', () => {
+  test('isolates resolver registrations and leaves the shared default catalogs unchanged', () => {
     const catalogs = JSONConfiguration.defaultProps;
     const originalEnumerations = Object.keys(catalogs.enumerations);
     const originalFunctions = Object.keys(catalogs.functions);
@@ -610,8 +610,8 @@ describe('playground runtime resolver', () => {
     }
     first.finalize();
     first.finalize();
-    expect(Object.keys(catalogs.enumerations)).toHaveLength(originalEnumerations.length + 1);
-    expect(Object.keys(catalogs.functions)).toHaveLength(originalFunctions.length + 1);
+    expect(Object.keys(catalogs.enumerations)).toEqual(originalEnumerations);
+    expect(Object.keys(catalogs.functions)).toEqual(originalFunctions);
     const result = second.resolve(document, {});
     const props = (result.props.layers as ScatterplotLayer[])[0].props;
     expect(props.getRadius).toBe(7);

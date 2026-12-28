@@ -43,7 +43,6 @@ in vec3 instanceFirstPositions;
 in vec3 instanceSecondPositions;
 in vec3 instanceThirdPositions;
 in vec4 instanceColors;
-in vec3 instancePickingColors;
 
 out vec4 vColor;
 
@@ -54,7 +53,7 @@ void main(void) {
     instanceThirdPositions * positions.y;
 
   geometry.worldPosition = position;
-  geometry.pickingColor = instancePickingColors;
+  geometry.pickingColor = picking_getPickingColorFromInstanceID();
   gl_Position = project_position_to_clipspace(
     position,
     vec3(0.0),

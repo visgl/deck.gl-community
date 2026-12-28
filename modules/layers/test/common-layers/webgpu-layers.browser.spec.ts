@@ -2,10 +2,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {Deck, OrthographicView} from '@deck.gl/core';
-import {luma, type Device} from '@luma.gl/core';
+import {Deck, OrthographicView, type Layer} from '@deck.gl/core';
+import {Buffer, luma, Texture, type Device} from '@luma.gl/core';
 import {webgl2Adapter} from '@luma.gl/core/webgl';
 import {webgpuAdapter} from '@luma.gl/core/webgpu';
+import * as arrow from 'apache-arrow';
 import {describe, expect, inject, it} from 'vitest';
 import {requireWebGPUAdapter} from './webgpu-test-utils';
 
@@ -29,6 +30,8 @@ import {
   PathOutlineLayer
 } from '../../src';
 import {SkyboxLayer} from '../../src/sky-layers';
+import {SplatLayer} from '../../src/source-layers';
+import {WindTriangleLayer} from '../../src/wind-layers/wind-layer/wind-triangle-layer';
 import {GeometryLayer} from '../../src/common-layers/dependency-arrow-layer/geometry-layer';
 
 type NativeGpuError = {error?: {message?: string}};
@@ -500,3 +503,160 @@ describe('community graphics backend compatibility', () => {
     await renderPortableLayers('webgpu');
   }, 60_000);
 });
+
+const PICKING_CANVAS_SIZE = 64;
+const LEFT = 16;
+const RIGHT = 48;
+const MIDDLE = 32;
+
+/** Each layer draws item 0 in the left half of the canvas and item 1 in the right half. */
+const PICKING_CASES = [
+  {
+    name: 'BlockLayer',
+    backends: ['webgl', 'webgpu'],
+    createLayer: () =>
+      new BlockLayer({
+        id: 'blocks',
+        data: [-24, 8],
+        sizeUnits: 'pixels',
+        getPosition: x => [x, -8, 0],
+        getSize: [16, 16],
+        getFillColor: [255, 0, 0, 255],
+        pickable: true
+      })
+  },
+  {
+    name: 'WindTriangleLayer',
+    backends: ['webgl', 'webgpu'],
+    createLayer: () =>
+      new WindTriangleLayer<number>({
+        id: 'triangles',
+        data: [-16, 16],
+        getFirstPosition: x => [x - 12, -12, 0],
+        getSecondPosition: x => [x + 12, -12, 0],
+        getThirdPosition: x => [x, 12, 0],
+        getColor: [255, 0, 0, 255],
+        pickable: true
+      })
+  },
+  {
+    // The WebGPU shader of this layer has no picking pass.
+    name: 'SplatLayer',
+    backends: ['webgl'],
+    createLayer: () =>
+      new SplatLayer({
+        id: 'splats',
+        data: arrow.tableFromArrays({
+          POSITION: [
+            [-16, 0, 0],
+            [16, 0, 0]
+          ],
+          opacity: [10, 10],
+          scale_0: [1, 1],
+          scale_1: [1, 1],
+          scale_2: [1, 1],
+          rot_0: [1, 1],
+          rot_1: [0, 0],
+          rot_2: [0, 0],
+          rot_3: [0, 0]
+        }),
+        sizeUnits: 'pixels',
+        getColor: [255, 0, 0, 255],
+        pickable: true
+      })
+  }
+] as const satisfies {
+  name: string;
+  backends: readonly ('webgl' | 'webgpu')[];
+  createLayer: () => Layer;
+}[];
+
+it.for(
+  PICKING_CASES.flatMap(({name, backends, createLayer}) =>
+    backends.map(backend => ({name, backend, createLayer}))
+  )
+)(
+  '$name draws, picks and highlights each instance on $backend',
+  async ({backend, createLayer}, {skip}) => {
+    if (backend === 'webgpu') await requireWebGPUAdapter(skip);
+    const parent = document.createElement('div');
+    parent.style.cssText = `width:${PICKING_CANVAS_SIZE}px;height:${PICKING_CANVAS_SIZE}px`;
+    document.body.append(parent);
+    const device = await luma.createDevice({
+      type: backend,
+      adapters: [webgl2Adapter, webgpuAdapter],
+      createCanvasContext: {
+        container: parent,
+        width: PICKING_CANVAS_SIZE,
+        height: PICKING_CANVAS_SIZE,
+        useDevicePixels: false
+      }
+    });
+    const texture = device.createTexture({
+      width: PICKING_CANVAS_SIZE,
+      height: PICKING_CANVAS_SIZE,
+      format: 'rgba8unorm',
+      usage: Texture.RENDER | Texture.COPY_SRC
+    });
+    const framebuffer = device.createFramebuffer({
+      width: PICKING_CANVAS_SIZE,
+      height: PICKING_CANVAS_SIZE,
+      colorAttachments: [texture],
+      depthStencilAttachment: 'depth24plus'
+    });
+    const errors: string[] = [];
+    const deck = new Deck({
+      device,
+      parent,
+      width: PICKING_CANVAS_SIZE,
+      height: PICKING_CANVAS_SIZE,
+      useDevicePixels: false,
+      _framebuffer: framebuffer,
+      views: new OrthographicView({id: 'main', flipY: false}),
+      initialViewState: {target: [0, 0, 0], zoom: 0},
+      layers: [createLayer()],
+      onError: error => errors.push(error.message)
+    });
+    /** Reads the red channel at canvas columns of the middle row. */
+    async function readRed(columns: number[]): Promise<number[]> {
+      const layout = texture.computeMemoryLayout();
+      const output = device.createBuffer({
+        byteLength: layout.byteLength,
+        usage: Buffer.COPY_DST | Buffer.MAP_READ
+      });
+      try {
+        deck.redraw('instance picking test');
+        texture.readBuffer({}, output);
+        device.submit();
+        const pixels = await output.readAsync();
+        return columns.map(column => pixels[MIDDLE * layout.bytesPerRow + column * 4]);
+      } finally {
+        output.destroy();
+      }
+    }
+
+    try {
+      // WebGPU pipelines compile asynchronously, so the first frames can be empty.
+      await expect
+        .poll(async () => Math.min(...(await readRed([LEFT, RIGHT]))), {timeout: 20_000})
+        .toBeGreaterThan(100);
+      expect(await readRed([MIDDLE])).toEqual([0]);
+      expect((await deck.pickObjectAsync({x: LEFT, y: MIDDLE}))?.index).toBe(0);
+      expect((await deck.pickObjectAsync({x: RIGHT, y: MIDDLE}))?.index).toBe(1);
+      expect(await deck.pickObjectAsync({x: MIDDLE, y: MIDDLE})).toBeNull();
+
+      const highlighted = {highlightedObjectIndex: 1, highlightColor: [0, 0, 255, 255]};
+      deck.setProps({layers: [createLayer().clone(highlighted)]});
+      await expect.poll(async () => (await readRed([RIGHT]))[0], {timeout: 20_000}).toBe(0);
+      expect((await readRed([LEFT]))[0]).toBeGreaterThan(100);
+      expect(errors).toEqual([]);
+    } finally {
+      deck.finalize();
+      framebuffer.destroy();
+      texture.destroy();
+      device.destroy();
+      parent.remove();
+    }
+  },
+  60_000
+);
