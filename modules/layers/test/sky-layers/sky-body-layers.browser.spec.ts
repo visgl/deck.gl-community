@@ -9,6 +9,8 @@ import {webgl2Adapter} from '@luma.gl/core/webgl';
 import {Model} from '@luma.gl/engine';
 import {fromHalfFloat} from '@luma.gl/shaders';
 import {getTestDevice} from '@luma.gl/core/test-utils';
+import {getStarfieldRotation} from '@math.gl/earth/sun';
+import {getStarLayerData, getStarPositions} from '@math.gl/earth/sun-stars';
 import {expect, test} from 'vitest';
 import {
   SunLayer,
@@ -208,6 +210,37 @@ test.for(['webgpu', 'webgl'] as const)(
       expect(starLayer.state.stars, 'tint updates reuse catalog buffers').toBe(starBuffer);
       await readFrame([composite]);
       expect(starBuffer.destroyed, 'disabled stars release their GPU buffers').toBe(true);
+      const timestamp = Date.UTC(2026, 0, 1);
+      const rotation = getStarfieldRotation(timestamp, 0, 0, {epoch: 'J2000'});
+      const [red, green, blue] = await readFrame([
+        new StarfieldLayer({
+          id: 'star-test',
+          data: [
+            {
+              ...getStarLayerData(getStarPositions(2000).slice(0, 1), {
+                coordinates: 'equatorial'
+              })[0],
+              // The inverse of the rotation turns the local direction to the equator.
+              position: [0, 3, 6].map(column =>
+                DIRECTION.reduce((sum, value, row) => sum + rotation[column + row] * value, 0)
+              ) as [number, number, number],
+              radiusPixels: 10,
+              color: [255, 0, 0, 255]
+            }
+          ],
+          timestamp,
+          observer: {latitude: 0, longitude: 0, elevation: 0},
+          colorStrength: 1
+        })
+      ]).then(pixels =>
+        [0, 1, 2].map(
+          channel => pixels.filter((value, index) => index % 4 === channel && value > 127).length
+        )
+      );
+      // The star is half transparent at 0.625 of its radius.
+      expect(red, 'star has its own radius').toBeGreaterThan(100);
+      expect(red, 'star has its own radius').toBeLessThan(145);
+      expect([green, blue], 'star has its own color').toEqual([0, 0]);
       await readFrame([sun.clone()]);
 
       expect(Math.max(...solar.filter((_, index) => index % 4 === 0))).toBe(255);
