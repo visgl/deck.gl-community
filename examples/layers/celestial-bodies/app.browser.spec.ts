@@ -165,6 +165,27 @@ describe.each(['webgl', 'webgpu'] as const)('celestial-bodies example on %s', ty
       .toHaveTextContent(/^Earth: 2[67]\.\d° N, 9[78]\.\d° W$/);
   });
 
+  test('the Earth hides the part of its orbit path that is behind the surface', async () => {
+    await page.getByRole('button', {name: 'Solar eclipse, April 2024'}).click();
+    const {data, width, height} = await getPicture();
+    // The path goes from the center to the right, a few pixels down.
+    const getMaximumBlue = (offset: number) => {
+      let maximum = 0;
+      for (let y = height / 2 - 10; y < height / 2 + 25; y++) {
+        maximum = Math.max(maximum, data[(y * width + width / 2 + offset) * 4 + 2]);
+      }
+      return maximum;
+    };
+    // The Atlantic Ocean is dark here. Its largest value is 85, and that of the path is 129 or more.
+    for (let offset = 180; offset <= 260; offset += 10) {
+      expect(getMaximumBlue(offset)).toBeLessThan(110);
+    }
+    // The path is visible next to the Earth.
+    for (let offset = 310; offset <= 400; offset += 10) {
+      expect(getMaximumBlue(offset)).toBeGreaterThan(110);
+    }
+  });
+
   test('the lunar eclipse shows a Moon that is partly dark', async () => {
     await page.getByRole('button', {name: 'Lunar eclipse, March 2025'}).click();
     const {data, width, height} = await getPicture();

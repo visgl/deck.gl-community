@@ -23,6 +23,7 @@ Add `?device=webgpu` to the address to use WebGPU.
 
 - The target is the center of the scene. A change of the target calculates all positions again. Thus the numbers are small near the camera.
 - The path of a body shows the last orbit. It ends exactly at the body.
+- The path has shorter segments near the body. With a segment that is much longer than the view, some GPUs calculate an incorrect depth. The path is then visible in front of the body.
 - The markers are HTML buttons, because the pixel size of a `ScatterplotLayer` in a perspective view changes with the distance.
 - On WebGPU, the lines have no smooth edges, because the canvas has no multisampling.
 - In a lunar eclipse, the real Moon becomes red. The light model does not include this.

@@ -96,12 +96,19 @@ export function getBodies(options: {time: AstroTime; target: BodyId}): SceneBody
   });
 }
 
+/** Number of additional points between the last point on the time grid and the body. */
+export const NEAR_POINT_COUNT = 6;
+
 /**
  * Returns a function that gives the path of a body in the period before a time, as a flat x, y, z
  * list relative to `center`. The last point is the body itself, so that the path goes through it.
  *
  * The other points are on a fixed time grid. The function keeps them, because the calculation of a
  * full path in each frame is too slow for an animation.
+ *
+ * The last segments become shorter, each a quarter of the one before. A step of the grid can be 200
+ * times the distance from the camera to the body. Some GPUs then calculate an incorrect depth, and
+ * the line is visible in front of the body that hides it.
  * @param options.period - Length of the path, days.
  */
 export function createOrbitPath(options: {
@@ -115,7 +122,7 @@ export function createOrbitPath(options: {
   let points = new Map<number, NumberArray3>();
   return time => {
     const end = Math.ceil(time.ut / step);
-    const result = new Float64Array((count + 1) * 3);
+    const result = new Float64Array((count + NEAR_POINT_COUNT + 1) * 3);
     const nextPoints: typeof points = new Map();
     for (let i = 0; i < count; i++) {
       const index = end - count + i;
@@ -124,7 +131,12 @@ export function createOrbitPath(options: {
       result.set(point, i * 3);
     }
     points = nextPoints;
-    result.set(getPosition(body, center, time), count * 3);
+    const lastStep = time.ut - (end - 1) * step;
+    for (let i = 1; i <= NEAR_POINT_COUNT; i++) {
+      const nearTime = new AstroTime(time.ut - lastStep / 4 ** i);
+      result.set(getPosition(body, center, nearTime), (count + i - 1) * 3);
+    }
+    result.set(getPosition(body, center, time), (count + NEAR_POINT_COUNT) * 3);
     return result;
   };
 }

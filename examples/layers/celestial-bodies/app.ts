@@ -24,6 +24,7 @@ import {
   getMarkers,
   getStartCamera,
   getZoomLimits,
+  NEAR_POINT_COUNT,
   sortBodiesByDistance,
   type SceneBody
 } from './scene';
@@ -387,8 +388,8 @@ function toInputValue(date: number): string {
 
 /** The path becomes darker with its age. Transparent segments show dots where they overlap. */
 function getPathColors(color: readonly number[]): Color[] {
-  return Array.from({length: PATH_POINT_COUNT + 1}, (_, i) => {
-    const brightness = 0.12 + 0.68 * (i / PATH_POINT_COUNT);
+  return Array.from({length: PATH_POINT_COUNT + NEAR_POINT_COUNT + 1}, (_, i) => {
+    const brightness = 0.12 + 0.68 * Math.min(i / PATH_POINT_COUNT, 1);
     return color.map(value => Math.round(value * brightness)) as [number, number, number];
   });
 }

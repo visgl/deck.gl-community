@@ -17,6 +17,7 @@ import {
   getMarkers,
   getStartCamera,
   getZoomLimits,
+  NEAR_POINT_COUNT,
   sortBodiesByDistance,
   type SceneBody
 } from './scene';
@@ -95,7 +96,7 @@ describe('createOrbitPath', () => {
 
   test('ends exactly at the body, and starts one period before', () => {
     const path = createOrbitPath(options)(time);
-    expect(path).toHaveLength((options.count + 1) * 3);
+    expect(path).toHaveLength((options.count + NEAR_POINT_COUNT + 1) * 3);
     expect([...path.slice(-3)]).toEqual(getEarth(0));
     // The first point is on the time grid, at most one step after the start of the period.
     const step = options.period / options.count;
@@ -111,6 +112,21 @@ describe('createOrbitPath', () => {
       const distance = Math.hypot(...path.subarray(i, i + 3));
       expect(distance).toBeGreaterThan(1.47e11);
       expect(distance).toBeLessThan(1.522e11);
+    }
+  });
+
+  test('the segments become short near the body', () => {
+    const path = createOrbitPath(options)(time);
+    const lengths = Array.from({length: path.length / 3 - 1}, (_, i) =>
+      Math.hypot(
+        ...subtract([...path.slice(i * 3, i * 3 + 3)], [...path.slice(i * 3 + 3, i * 3 + 6)])
+      )
+    );
+    expect(lengths.at(-1)).toBeGreaterThan(0);
+    // The Earth is larger than the last segment. The other segments of the orbit are 5e9 m long.
+    expect(lengths.at(-1)).toBeLessThan(6.378e6);
+    for (let i = options.count; i < lengths.length; i++) {
+      expect(lengths[i]).toBeLessThan(lengths[i - 1] * 1.01);
     }
   });
 
