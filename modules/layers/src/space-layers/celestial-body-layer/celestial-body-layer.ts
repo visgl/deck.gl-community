@@ -21,7 +21,7 @@ import type {NumberArray3} from '@math.gl/core/matrix';
 import {getBodyLight, MAX_CASTER_COUNT, type BodyCaster, type SunLight} from './body-light';
 import {getLngLat, getSurfacePoint} from './body-picking';
 import {celestialBody, FRAGMENT_SHADER, SOURCE, VERTEX_SHADER} from './body-shaders';
-import {getBodyView} from './body-view';
+import {getBodyView, getClipBounds} from './body-view';
 import type {BodyRadii} from './clip-distances';
 import {bodyLight} from './light-shaders';
 
@@ -126,8 +126,8 @@ export class CelestialBodyLayer extends Layer<Required<CelestialBodyLayerProps>>
           modules: [picking, celestialBody, bodyLight]
         }),
         id: `${this.id}-model`,
-        vertexCount: 3,
-        topology: 'triangle-list',
+        vertexCount: 4,
+        topology: 'triangle-strip',
         parameters: {
           depthCompare: 'less-equal',
           depthWriteEnabled: true,
@@ -162,6 +162,13 @@ export class CelestialBodyLayer extends Layer<Required<CelestialBodyLayerProps>>
     if (Math.hypot(...view.camera) <= 1) {
       return;
     }
+    // The soft edge of a body is not wider than one pixel. The second pixel is for the derivatives.
+    const {width, height} = this.context.viewport;
+    const margin = 4 / (this.context.device.canvasContext?.cssToDeviceRatio() || 1);
+    const bounds = getClipBounds(view, margin / width, margin / height);
+    if (!bounds) {
+      return;
+    }
     if (casters && casters.length > MAX_CASTER_COUNT && !this.state.hasWarnedCasters) {
       this.state.hasWarnedCasters = true;
       log.warn(`${this.id}: the layer uses only the first ${MAX_CASTER_COUNT} casters`)();
@@ -172,7 +179,10 @@ export class CelestialBodyLayer extends Layer<Required<CelestialBodyLayerProps>>
         ...view,
         poleScale: radii.equatorialRadius / radii.polarRadius,
         bodyTexture: (image as Texture | null) ?? this.state.emptyTexture,
-        color: [red / 255, green / 255, blue / 255, (alpha / 255) * opacity ** (1 / 2.2)]
+        color: [red / 255, green / 255, blue / 255, alpha / 255],
+        opacity: opacity ** (1 / 2.2),
+        tangentLengthSquared: view.camera.reduce((sum, value) => sum + value * value, -1),
+        bounds
       },
       bodyLight: getBodyLight({position, radii, orientation}, light, casters)
     });

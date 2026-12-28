@@ -230,6 +230,26 @@ describe.each(['webgl', 'webgpu'] as const)('celestial-bodies example on %s', ty
     expect(getComputedStyle(scene, '::after').borderTopWidth).toBe('2px');
   });
 
+  test.each([
+    [844, 390],
+    [568, 320],
+    [320, 568]
+  ])('all controls are accessible in a view of %i x %i', async (width, height) => {
+    await page.viewport(width, height);
+    await getPicture();
+    const view = root.querySelector('.view')!.getBoundingClientRect();
+    expect(view.height).toBeGreaterThanOrEqual(120);
+    for (const control of root.querySelectorAll('.panel input, .panel select, .panel button')) {
+      control.scrollIntoView({block: 'nearest'});
+      const box = control.getBoundingClientRect();
+      expect(box.top).toBeGreaterThanOrEqual(0);
+      expect(box.bottom).toBeLessThanOrEqual(height);
+    }
+    // Only the panel moves.
+    expect(root.scrollTop).toBe(0);
+    expect(root.querySelector('.view')!.getBoundingClientRect().top).toBe(0);
+  });
+
   test('a view without a size keeps the camera', async () => {
     await getPicture();
     const getDistance = () => Math.hypot(...app.deck.getViewports()[0].cameraPosition);

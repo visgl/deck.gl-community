@@ -82,3 +82,59 @@ export function getBodyView(viewport: Viewport, body: BodyPlacement): BodyView |
     ]
   };
 }
+
+/**
+ * Returns the left, bottom, right and top edge of a body in clip space, limited to the view. Returns
+ * `null` when the body is not in the view.
+ * @param marginX - Added at the left and the right, clip space units.
+ * @param marginY - Added at the bottom and the top, clip space units.
+ */
+export function getClipBounds(
+  {camera, center, right, up}: BodyView,
+  marginX: number,
+  marginY: number
+): [number, number, number, number] | null {
+  // Normal of the plane through the camera that is parallel to the image, and the distance of the
+  // body from that plane in the direction of the view.
+  const viewNormal = cross(right, up);
+  const isBehind = -dot(viewNormal, camera) * dot(viewNormal, center) < 0;
+  const isBeside = dot(viewNormal, camera) ** 2 <= dot(viewNormal, viewNormal);
+  if (isBeside) {
+    return [-1, -1, 1, 1];
+  }
+  const rangeX = getTangents(cross(up, center), viewNormal, camera);
+  const rangeY = getTangents(cross(center, right), viewNormal, camera);
+  const left = Math.max(-1, rangeX[0] - marginX);
+  const bottom = Math.max(-1, rangeY[0] - marginY);
+  const rightEdge = Math.min(1, rangeX[1] + marginX);
+  const top = Math.min(1, rangeY[1] + marginY);
+  return isBehind || left >= rightEdge || bottom >= top ? null : [left, bottom, rightEdge, top];
+}
+
+/**
+ * The planes through the camera with the normal `normal - x * viewNormal` show as straight lines at
+ * the clip coordinate `x`. This function returns the two values of `x` where the plane touches the
+ * unit sphere: the distance from the plane to the origin is 1.
+ */
+function getTangents(
+  normal: NumberArray3,
+  viewNormal: NumberArray3,
+  camera: NumberArray3
+): [number, number] {
+  const a = dot(normal, camera);
+  const b = dot(viewNormal, camera);
+  const divisor = b * b - dot(viewNormal, viewNormal);
+  // This form of the discriminant has no difference of large squares for a far body.
+  const difference = normal.map((value, i) => b * value - a * viewNormal[i]) as NumberArray3;
+  const normals = cross(normal, viewNormal);
+  const root = Math.sqrt(Math.max(0, dot(difference, difference) - dot(normals, normals)));
+  const middle = a * b - dot(normal, viewNormal);
+  return [(middle - root) / divisor, (middle + root) / divisor];
+}
+
+const dot = (a: NumberArray3, b: NumberArray3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a: NumberArray3, b: NumberArray3): NumberArray3 => [
+  a[1] * b[2] - a[2] * b[1],
+  a[2] * b[0] - a[0] * b[2],
+  a[0] * b[1] - a[1] * b[0]
+];

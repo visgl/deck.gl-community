@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {OrbitView, type OrbitViewState} from '@deck.gl/core';
+import {OrbitView, type OrbitViewProps, type OrbitViewState} from '@deck.gl/core';
 import type {NumberArray3} from '@math.gl/core/matrix';
 
 /** Radii of an ellipsoid of revolution, m. This is the shape of `getBodyRadii` in math.gl. */
@@ -21,6 +21,8 @@ export type ClipDistancesOptions = {
   height: number;
   /** Vertical field of view, degrees. The default is that of `OrbitView`. */
   fovy?: number;
+  /** The `padding` of the view. */
+  padding?: OrbitViewProps['padding'];
   /** The `orbitAxis` of the view. The default is that of `OrbitView`. */
   orbitAxis?: 'Y' | 'Z';
   /** The props of the body layers. Without an orientation, the pole of a body is the Z axis. */
@@ -55,9 +57,9 @@ const MINIMUM_FAR = 1000;
  */
 export function getClipDistances(options: ClipDistancesOptions): {near: number; far: number} {
   const {viewState, height, width = 2 * height, fovy = 50, orbitAxis = 'Z'} = options;
-  const {bodies, points = []} = options;
-  const viewport = new OrbitView({fovy, orbitAxis}).makeViewport({
-    width: height,
+  const {padding, bodies, points = []} = options;
+  const viewport = new OrbitView({fovy, orbitAxis, padding}).makeViewport({
+    width,
     height,
     viewState
   });
@@ -97,7 +99,14 @@ export function getClipDistances(options: ClipDistancesOptions): {near: number; 
 
   // `near` is a distance along the view axis. In the corner of a wide view, that is a small part of
   // the distance to the camera.
-  const cornerPart = cameraDistance / Math.hypot(cameraDistance, 0.5, (0.5 * width) / height);
+  const {projectionMatrix: projection} = viewport;
+  const cornerPart =
+    1 /
+    Math.hypot(
+      1,
+      (1 + Math.abs(projection[8])) / projection[0],
+      (1 + Math.abs(projection[9])) / projection[5]
+    );
   const near = Math.min(
     MAXIMUM_NEAR * cameraDistance,
     nearest * unitsPerMeter * Math.min(0.5, cornerPart)

@@ -141,6 +141,7 @@ new CelestialBodyLayer({
 - `viewState` (OrbitViewState): the camera.
 - `height` (number): height of the view, in pixels.
 - `width` (number, optional): width of the view, in pixels. The default is two times the height. A wide view with a large field of view needs it.
+- `padding` (object, optional): the `padding` prop of the view.
 - `fovy` (number, optional): vertical field of view of the view, in degrees. The default is 50.
 - `orbitAxis` (`'Y' | 'Z'`, optional): orbit axis of the view. The default is `'Z'`.
 - `bodies` (object[]): the bodies, with `position`, `radii` and optionally `orientation`.

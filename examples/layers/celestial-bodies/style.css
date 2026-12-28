@@ -93,7 +93,9 @@
   align-items: end;
   box-sizing: border-box;
   width: 324px;
+  max-height: calc(100% - 40px);
   padding: 16px;
+  overflow-y: auto;
   border: 1px solid var(--line);
   border-radius: 6px;
   background: rgb(12 13 16 / 88%);
@@ -232,7 +234,7 @@
 @media (max-width: 640px) {
   .celestial-bodies {
     display: grid;
-    grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-rows: minmax(40%, 1fr) auto;
   }
 
   .celestial-bodies .view {
@@ -246,6 +248,7 @@
     bottom: auto;
     gap: 8px;
     width: 100%;
+    max-height: none;
     padding: 10px 12px;
     border-width: 1px 0 0;
     border-radius: 0;

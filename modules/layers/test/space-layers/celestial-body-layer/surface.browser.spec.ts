@@ -195,6 +195,26 @@ describe.each(DEVICE_TYPES)('image of CelestialBodyLayer on %s', type => {
     }
   });
 
+  test('the alpha of the color applies only to the transparent parts of the image', async () => {
+    const half = createImage(256, ([x]) => (x > 0 ? [0, 0, 255, 255] : [0, 0, 0, 0]));
+    const {view, viewState, viewport, body} = getScene({radii: EARTH, above: [90, 0], distance: 3});
+    const draw = (color: CelestialBodyLayerProps['color']) => {
+      const layers = [new CelestialBodyLayer({id: 'body', ...body, color, image: half})];
+      return render({type, width, height, view, viewState, layers});
+    };
+    const [clear, translucent] = [await draw([255, 128, 0, 0]), await draw([255, 128, 0, 102])];
+    const normals = getExactNormals(viewport, body);
+    for (const i of getInnerPixels(normals)) {
+      const [x] = normals[i]!;
+      if (Math.abs(x) <= 0.05) continue;
+      const alphas = [clear, translucent].map(({data}) => data[i * 4 + 3]);
+      if (String(alphas) !== (x > 0 ? '255,255' : '0,102')) {
+        throw new Error(`Wrong alphas ${alphas} at x = ${x}`);
+      }
+      if (x > 0 && clear.data[i * 4 + 2] !== 255) throw new Error('Wrong color of the image');
+    }
+  });
+
   test('the light multiplies the image', async () => {
     const {view, viewState, viewport, body} = getScene({
       radii: EARTH,

@@ -1,0 +1,73 @@
+// deck.gl-community
+// SPDX-License-Identifier: MIT
+// Copyright (c) vis.gl contributors
+
+import {OrbitView} from '@deck.gl/core';
+import type {NumberArray3} from '@math.gl/core/matrix';
+import {describe, expect, test} from 'vitest';
+import {getSurfacePoint} from '../../../src/space-layers/celestial-body-layer/body-picking';
+import {getBodyView, getClipBounds} from '../../../src/space-layers/celestial-body-layer/body-view';
+
+const [width, height] = [600, 400];
+const SATURN = {equatorialRadius: 60268, polarRadius: 54364};
+const TILT = [0.8, 0.6, 0, -0.48, 0.64, 0.6, 0.36, -0.48, 0.8];
+// The camera is about 1.07 * 400 / 2 ** zoom from the target.
+const viewState = {target: [0, 0, 0] as NumberArray3, zoom: -10, rotationX: 20, rotationOrbit: 30};
+const viewport = new OrbitView({near: 0.001, far: 1000}).makeViewport({width, height, viewState})!;
+const camera = viewport.cameraPosition;
+
+const getView = (position: NumberArray3) =>
+  getBodyView(viewport, {position, radii: SATURN, orientation: TILT})!;
+
+describe('getClipBounds', () => {
+  test.each([
+    {name: 'in the middle', position: [0, 0, 0]},
+    {name: 'far away', position: camera.map(value => -20 * value)},
+    {name: 'at the left edge', position: [-1.6e5, 1e5, 0]},
+    {name: 'at the top edge', position: [0, 0, 1.5e5]}
+  ])('contains a body $name, and is not larger than necessary', ({position}) => {
+    const view = getView(position as NumberArray3);
+    const [left, bottom, right, top] = getClipBounds(view, 0, 0)!;
+    const found = [Infinity, Infinity, -Infinity, -Infinity];
+    const step = 0.002;
+    for (let x = -1; x <= 1; x += step) {
+      for (let y = -1; y <= 1; y += step) {
+        if (getSurfacePoint(view, x, y)) {
+          found[0] = Math.min(found[0], x);
+          found[1] = Math.min(found[1], y);
+          found[2] = Math.max(found[2], x);
+          found[3] = Math.max(found[3], y);
+        }
+      }
+    }
+    expect(found[0]).toBeLessThan(found[2]);
+    [left, bottom, right, top].forEach((value, i) => {
+      const excess = i < 2 ? found[i] - value : value - found[i];
+      expect(excess).toBeGreaterThan(-1e-9);
+      expect(excess).toBeLessThan(2 * step);
+    });
+  });
+
+  test('adds a margin, and stays in the view', () => {
+    const view = getView(camera.map(value => -20 * value) as NumberArray3);
+    const exact = getClipBounds(view, 0, 0)!;
+    const larger = getClipBounds(view, 0.01, 0.02)!;
+    [-0.01, -0.02, 0.01, 0.02].forEach((margin, i) =>
+      expect(larger[i] - exact[i]).toBeCloseTo(margin, 12)
+    );
+    expect(getClipBounds(view, 5, 5)).toEqual([-1, -1, 1, 1]);
+  });
+
+  test('a body around the camera plane can be in the full view', () => {
+    const beside = camera.map((value, i) => value + [6.1e4, 0, 0][i]) as NumberArray3;
+    expect(getClipBounds(getView(beside), 0, 0)).toEqual([-1, -1, 1, 1]);
+  });
+
+  test('gives null for a body behind the camera or beside the view', () => {
+    const behind = camera.map(value => 3 * value) as NumberArray3;
+    expect(getClipBounds(getView(behind), 0, 0)).toBeNull();
+    // The second body is in front of the camera, 187 pixels to the right of the view.
+    expect(viewport.project([1.5e6, 0, 0])[0]).toBeGreaterThan(width + 180);
+    expect(getClipBounds(getView([1.5e6, 0, 0]), 0, 0)).toBeNull();
+  });
+});

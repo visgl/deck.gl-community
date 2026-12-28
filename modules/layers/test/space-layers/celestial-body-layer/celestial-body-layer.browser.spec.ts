@@ -288,6 +288,16 @@ describe.each(DEVICE_TYPES)('CelestialBodyLayer on %s', type => {
     expect(Math.min(...Object.values(counts))).toBeGreaterThan(1000);
   });
 
+  test('a camera just above the surface sees the body', async () => {
+    const {view, viewState} = getScene({
+      radii: EARTH,
+      camera: [0, -(EARTH.equatorialRadius + 0.25), 0]
+    });
+    const layer = new CelestialBodyLayer({id: 'body', position: [0, 0, 0], radii: EARTH});
+    const image = await render({type, width, height, view, viewState, layers: [layer]});
+    expect(image.data.filter((alpha, i) => i % 4 === 3 && alpha < 255)).toHaveLength(0);
+  });
+
   test('a camera inside the body sees nothing', async () => {
     const {view, viewState} = getScene({radii: EARTH, camera: [0, -3e6, 0]});
     const layer = new CelestialBodyLayer({id: 'body', position: [0, 0, 0], radii: EARTH});

@@ -11,7 +11,10 @@ const UNIFORMS_GLSL = /* glsl */ `layout(std140) uniform celestialBodyUniforms {
   vec3 up;
   vec4 depthRange;
   float poleScale;
+  float opacity;
+  float tangentLengthSquared;
   vec4 color;
+  vec4 bounds;
 } celestialBody;`;
 
 export const celestialBody = {
@@ -23,7 +26,10 @@ export const celestialBody = {
     up: 'vec3<f32>',
     depthRange: 'vec4<f32>',
     poleScale: 'f32',
-    color: 'vec4<f32>'
+    opacity: 'f32',
+    tangentLengthSquared: 'f32',
+    color: 'vec4<f32>',
+    bounds: 'vec4<f32>'
   },
   source: /* wgsl */ `struct celestialBodyUniforms {
   camera: vec3f,
@@ -32,13 +38,17 @@ export const celestialBody = {
   up: vec3f,
   depthRange: vec4f,
   poleScale: f32,
+  opacity: f32,
+  tangentLengthSquared: f32,
   color: vec4f,
+  bounds: vec4f,
 };
 @group(3) @binding(auto) var<uniform> celestialBody: celestialBodyUniforms;
 @group(3) @binding(auto) var bodyTexture: texture_2d<f32>;
 @group(3) @binding(auto) var bodyTextureSampler: sampler;
 
-fn celestialBody_getSurfaceColor(spherePoint: vec3f) -> vec3f {
+// The color is premultiplied.
+fn celestialBody_getSurfaceColor(spherePoint: vec3f) -> vec4f {
   let normal = normalize(vec3f(spherePoint.xy, spherePoint.z * celestialBody.poleScale));
   let pixelAngle = max(length(dpdx(normal)), length(dpdy(normal)));
   let level = log2(max(pixelAngle, 1e-9) * f32(textureDimensions(bodyTexture).y) / 3.14159265);
@@ -47,13 +57,15 @@ fn celestialBody_getSurfaceColor(spherePoint: vec3f) -> vec3f {
   let latitude = atan2(normal.z, distanceToAxis);
   let coordinates = vec2f(0.5 + longitude / (2.0 * 3.14159265), 0.5 - latitude / 3.14159265);
   let image = textureSampleLevel(bodyTexture, bodyTextureSampler, coordinates, level);
-  return mix(celestialBody.color.rgb, image.rgb, image.a);
+  let color = celestialBody.color;
+  return mix(vec4f(color.rgb * color.a, color.a), vec4f(image.rgb, 1.0), image.a);
 }`,
   vs: UNIFORMS_GLSL,
   fs: `${UNIFORMS_GLSL}
 uniform sampler2D bodyTexture;
 
-vec3 celestialBody_getSurfaceColor(vec3 spherePoint) {
+// The color is premultiplied.
+vec4 celestialBody_getSurfaceColor(vec3 spherePoint) {
   vec3 normal = normalize(vec3(spherePoint.xy, spherePoint.z * celestialBody.poleScale));
   float pixelAngle = max(length(dFdx(normal)), length(dFdy(normal)));
   float level = log2(max(pixelAngle, 1e-9) * float(textureSize(bodyTexture, 0).y) / 3.14159265);
@@ -62,11 +74,14 @@ vec3 celestialBody_getSurfaceColor(vec3 spherePoint) {
   float latitude = atan(normal.z, distanceToAxis);
   vec2 coordinates = vec2(0.5 + longitude / (2.0 * 3.14159265), 0.5 - latitude / 3.14159265);
   vec4 image = textureLod(bodyTexture, coordinates, level);
-  return mix(celestialBody.color.rgb, image.rgb, image.a);
+  vec4 color = celestialBody.color;
+  return mix(vec4(color.rgb * color.a, color.a), vec4(image.rgb, 1.0), image.a);
 }`
 } as const satisfies ShaderModule;
 
 /*
+ * The vertex shaders make a rectangle around the body, so that a small body costs little.
+ *
  * Both fragment shaders do the same steps:
  * 1. Find the point of the ray that is nearest to the center of the unit sphere. The usual
  *    quadratic formula subtracts two large squares and is not accurate for a far body in float32.
@@ -74,8 +89,9 @@ vec3 celestialBody_getSurfaceColor(vec3 spherePoint) {
  *    of this value over all pixels is PI (r² + 1/12) for a radius r of more than half a pixel. A
  *    factor makes the sum equal to the area of the body. A smaller body gets the outline of a body
  *    with a radius of half a pixel. Thus it does not disappear between the centers of the pixels.
- * 3. Go back along the ray to the surface, and write the depth of that point. On the outer half
- *    pixel of the edge, the ray does not touch the sphere, and the nearest point gives the depth.
+ * 3. Go back along the ray to the surface, and write the depth of that point. The distance comes
+ *    from the squared length of the tangent from the camera to the sphere. That value is exact also
+ *    for a camera a short distance above the surface. On the outer half pixel of the edge, the ray does not touch the sphere, and the nearest point gives the depth.
  *    A point outside `near` and `far` is not visible, as for a mesh.
  * 4. Get the point for the color and the light. It is the middle of the part of the pixel that the
  *    body covers. For a very small body, this is the center of its disc.
@@ -91,7 +107,8 @@ vec3 celestialBody_getSurfaceColor(vec3 spherePoint) {
 export const VERTEX_SHADER = /* glsl */ `#version 300 es
 out vec3 direction;
 void main() {
-  vec2 corner = vec2(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0);
+  vec4 bounds = celestialBody.bounds;
+  vec2 corner = vec2(gl_VertexID % 2 == 0 ? bounds.x : bounds.z, gl_VertexID < 2 ? bounds.y : bounds.w);
   gl_Position = vec4(corner, 0.0, 1.0);
   direction = celestialBody.center + corner.x * celestialBody.right + corner.y * celestialBody.up;
 }`;
@@ -124,10 +141,12 @@ void main() {
   vec3 middlePoint = distanceToCenter > 0.0 ? point * (middle / distanceToCenter) : point;
   float middleChord = sqrt(max(0.0, 1.0 - middle * middle) / lengthSquared);
   vec3 spherePoint = normalize(middlePoint - middleChord * direction);
-  vec3 surfaceColor = celestialBody_getSurfaceColor(spherePoint);
+  vec4 surfaceColor = celestialBody_getSurfaceColor(spherePoint);
   if (nearest <= 0.0 || coverage <= 0.0) discard;
 
-  float viewDistance = nearest - halfChord;
+  float viewDistance = halfChord > 0.0
+    ? celestialBody.tangentLengthSquared / (lengthSquared * (nearest + halfChord))
+    : nearest;
   if (viewDistance < celestialBody.depthRange.z || viewDistance > celestialBody.depthRange.w) discard;
   gl_FragDepth = clamp(celestialBody.depthRange.x - celestialBody.depthRange.y / viewDistance, 0.0, 1.0);
   if (picking.isActive > 0.5) {
@@ -135,8 +154,9 @@ void main() {
     fragColor = vec4(1.0 / 255.0, 0.0, 0.0, 1.0);
     return;
   }
-  float alpha = celestialBody.color.a * coverage;
-  fragColor = vec4(surfaceColor * bodyLight_getFactor(spherePoint) * alpha, alpha);
+  if (surfaceColor.a <= 0.0) discard;
+  float light = bodyLight_getFactor(spherePoint);
+  fragColor = vec4(surfaceColor.rgb * light, surfaceColor.a) * (celestialBody.opacity * coverage);
 }`;
 
 export const SOURCE = /* wgsl */ `
@@ -150,7 +170,8 @@ struct CelestialBodyFragment {
 };
 
 @vertex fn vertexMain(@builtin(vertex_index) index: u32) -> CelestialBodyVertex {
-  let corner = vec2f(select(-1.0, 3.0, index == 1u), select(-1.0, 3.0, index == 2u));
+  let bounds = celestialBody.bounds;
+  let corner = vec2f(select(bounds.z, bounds.x, index % 2u == 0u), select(bounds.w, bounds.y, index < 2u));
   var output: CelestialBodyVertex;
   output.position = vec4f(corner, 0.0, 1.0);
   output.direction = celestialBody.center + corner.x * celestialBody.right + corner.y * celestialBody.up;
@@ -190,7 +211,11 @@ struct CelestialBodyFragment {
   let surfaceColor = celestialBody_getSurfaceColor(spherePoint);
   if (nearest <= 0.0 || coverage <= 0.0) { discard; }
 
-  let viewDistance = nearest - halfChord;
+  let viewDistance = select(
+    nearest,
+    celestialBody.tangentLengthSquared / (lengthSquared * (nearest + halfChord)),
+    halfChord > 0.0
+  );
   if (viewDistance < celestialBody.depthRange.z || viewDistance > celestialBody.depthRange.w) { discard; }
   var output: CelestialBodyFragment;
   output.depth = clamp(celestialBody.depthRange.x - celestialBody.depthRange.y / viewDistance, 0.0, 1.0);
@@ -199,7 +224,8 @@ struct CelestialBodyFragment {
     output.color = vec4f(1.0 / 255.0, 0.0, 0.0, 1.0);
     return output;
   }
-  let alpha = celestialBody.color.a * coverage;
-  output.color = vec4f(surfaceColor * bodyLight_getFactor(spherePoint) * alpha, alpha);
+  if (surfaceColor.a <= 0.0) { discard; }
+  let light = bodyLight_getFactor(spherePoint);
+  output.color = vec4f(surfaceColor.rgb * light, surfaceColor.a) * (celestialBody.opacity * coverage);
   return output;
 }`;

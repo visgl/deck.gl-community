@@ -110,6 +110,26 @@ test('near stays in front of a body near the edge of a wide view', () => {
   expect((near * viewHeight) / 2 ** viewState.zoom).toBeLessThanOrEqual(depth);
 });
 
+test('near stays in front of a body near the edge of a view with padding', () => {
+  const [width, viewHeight, fovy] = [2000, 800, 90];
+  const padding = {left: 800};
+  const viewState = {target: [0, 50, 0] as [number, number, number], zoom: 3};
+  const body = {
+    position: [-8.9, 2.8, 0] as [number, number, number],
+    radii: {equatorialRadius: 0.1, polarRadius: 0.1}
+  };
+  const view = new OrbitView({fovy, padding});
+  const viewport = view.makeViewport({width, height: viewHeight, viewState})!;
+  const [x] = viewport.project(body.position);
+  expect(x).toBeGreaterThan(0);
+  expect(x).toBeLessThan(200);
+
+  const options = {viewState, width, height: viewHeight, fovy, bodies: [body]};
+  const {near} = getClipDistances({...options, padding});
+  const depth = body.position[1] - 0.1 - viewport.cameraPosition[1];
+  expect((near * viewHeight) / 2 ** viewState.zoom).toBeLessThanOrEqual(depth);
+});
+
 test('a camera inside a body gives a positive near value', () => {
   const viewState = getCameraAbove(-1e6);
   const {near, far} = getClipDistances({viewState, height, bodies: [earth]});
