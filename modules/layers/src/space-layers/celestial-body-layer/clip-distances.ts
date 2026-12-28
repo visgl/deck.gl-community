@@ -33,8 +33,8 @@ export type ClipDistancesOptions = {
 
 /** Largest `near` as a part of the camera distance: the `OrbitView` default of 0.1 at fovy 50. */
 const MAXIMUM_NEAR = 0.1 * 2 * Math.tan((25 * Math.PI) / 180);
-/** Smallest `near`, in view units. A camera inside a body uses it. */
-const MINIMUM_NEAR = 2 ** -20;
+/** `near` for a camera inside a body, in view units. */
+const NEAR_INSIDE_BODY = 2 ** -20;
 /** The `OrbitView` default for `far`. */
 const MINIMUM_FAR = 1000;
 
@@ -96,7 +96,7 @@ export function getClipDistances(options: ClipDistancesOptions): {near: number; 
   // The margin keeps the farthest point away from the clipping plane.
   const far = Math.max(MINIMUM_FAR, farthest * unitsPerMeter * 1.01);
   return {
-    near: Math.max(MINIMUM_NEAR, near > 0 ? 2 ** Math.floor(Math.log2(near)) : 0),
+    near: near > 0 ? 2 ** Math.floor(Math.log2(near)) : NEAR_INSIDE_BODY,
     far: 2 ** Math.ceil(Math.log2(far))
   };
 }

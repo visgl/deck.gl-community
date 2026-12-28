@@ -16,17 +16,24 @@ For a map of one globe, use `GlobeView` with its layers.
 ## Usage
 
 ```ts
-import {Deck, OrbitView} from '@deck.gl/core';
+import {Deck, OrbitView, type OrbitViewState} from '@deck.gl/core';
 import {
   CelestialBodyLayer,
-  getClipDistances
+  getClipDistances,
+  type CelestialBodyLayerProps
 } from '@deck.gl-community/layers/space-layers/celestial-body-layer';
 import {getBodyRadii} from '@math.gl/earth/celestial';
 
 const height = 800;
-const viewState = {target: [0, 0, 0], zoom: -15, rotationX: 10, rotationOrbit: 75};
-const moon = {position: [384400000, 0, 0], radii: getBodyRadii('moon')};
-const earth = {position: [0, 0, 0], radii: getBodyRadii('earth')};
+const viewState: OrbitViewState = {
+  target: [0, 0, 0],
+  zoom: -15,
+  rotationX: 10,
+  rotationOrbit: 75
+};
+type Body = Pick<CelestialBodyLayerProps, 'position' | 'radii'>;
+const moon: Body = {position: [384400000, 0, 0], radii: getBodyRadii('moon')};
+const earth: Body = {position: [0, 0, 0], radii: getBodyRadii('earth')};
 
 new Deck({
   height,
@@ -138,7 +145,7 @@ new CelestialBodyLayer({
 - `bodies` (object[]): the bodies, with `position`, `radii` and optionally `orientation`.
 - `points` (`ArrayLike<number>[]`, optional): flat x, y, z lists, for example the points of orbit paths. They change `far` only.
 
-`near` is at most half of the distance to the nearest surface, or about 9% of the distance to the target if that is less. Both values are powers of two, so that they do not change in each frame. A point between the camera and `near` is not visible.
+`near` is at most half of the distance to the nearest surface, or about 9% of the distance to the target if that is less. Both values are powers of two, so that they do not change in each frame. A point between the camera and `near`, or behind `far`, is not visible. This applies to the bodies and to the other layers.
 
 ## Limits
 

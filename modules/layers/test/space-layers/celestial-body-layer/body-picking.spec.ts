@@ -15,7 +15,7 @@ const view: BodyView = {
   center: [-1, 0, 0],
   right: [0, 1, 0],
   up: [0, 0, 1],
-  depthRange: [1, 1]
+  depthRange: [1, 1, 0, Infinity]
 };
 
 describe('getSurfacePoint', () => {

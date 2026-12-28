@@ -9,7 +9,7 @@ const UNIFORMS_GLSL = /* glsl */ `layout(std140) uniform celestialBodyUniforms {
   vec3 center;
   vec3 right;
   vec3 up;
-  vec2 depthRange;
+  vec4 depthRange;
   float poleScale;
   vec4 color;
 } celestialBody;`;
@@ -21,7 +21,7 @@ export const celestialBody = {
     center: 'vec3<f32>',
     right: 'vec3<f32>',
     up: 'vec3<f32>',
-    depthRange: 'vec2<f32>',
+    depthRange: 'vec4<f32>',
     poleScale: 'f32',
     color: 'vec4<f32>'
   },
@@ -30,7 +30,7 @@ export const celestialBody = {
   center: vec3f,
   right: vec3f,
   up: vec3f,
-  depthRange: vec2f,
+  depthRange: vec4f,
   poleScale: f32,
   color: vec4f,
 };
@@ -72,9 +72,11 @@ vec3 celestialBody_getSurfaceColor(vec3 spherePoint) {
  *    quadratic formula subtracts two large squares and is not accurate for a far body in float32.
  * 2. Get the coverage of the pixel from the distance of that point to the sphere, in pixels. The sum
  *    of this value over all pixels is PI (r² + 1/12) for a radius r of more than half a pixel. A
- *    factor makes the sum equal to the area of the body, also for a body smaller than a pixel.
+ *    factor makes the sum equal to the area of the body. A smaller body gets the outline of a body
+ *    with a radius of half a pixel. Thus it does not disappear between the centers of the pixels.
  * 3. Go back along the ray to the surface, and write the depth of that point. On the outer half
  *    pixel of the edge, the ray does not touch the sphere, and the nearest point gives the depth.
+ *    A point outside `near` and `far` is not visible, as for a mesh.
  * 4. Get the point for the color and the light. It is the middle of the part of the pixel that the
  *    body covers. For a very small body, this is the center of its disc.
  * 5. Get the color from the image at the longitude and latitude of that point. The mipmap level comes
@@ -111,14 +113,14 @@ void main() {
     ? length(vec2(dot(point, alongX), dot(point, alongY))) / distanceToCenter
     : sqrt(pixelArea);
   float radius = 1.0 / sqrt(pixelArea);
-  float coverage = clamp(0.5 + (1.0 - distanceToCenter) / pixelSize, 0.0, 1.0);
-  coverage *= radius > 0.5
-    ? 1.0 / (1.0 + pixelArea / 12.0)
-    : 3.0 * radius * radius / ((radius + 0.5) * (radius + 0.5) * (radius + 0.5));
+  float edge = max(1.0, 0.5 * pixelSize);
+  float coverage = clamp(0.5 + (edge - distanceToCenter) / pixelSize, 0.0, 1.0);
+  coverage *= radius > 0.5 ? 1.0 / (1.0 + pixelArea / 12.0) : 3.0 * radius * radius;
   float halfChord = sqrt(max(0.0, 1.0 - distanceToCenter * distanceToCenter) / lengthSquared);
 
-  float inner = max(distanceToCenter - 0.5 * pixelSize, -1.0);
-  float middle = 0.5 * (inner + min(distanceToCenter + 0.5 * pixelSize, 1.0));
+  float inner = clamp(distanceToCenter - 0.5 * pixelSize, -1.0, 1.0);
+  float outer = min(distanceToCenter + 0.5 * pixelSize, 1.0);
+  float middle = 0.5 * (inner + outer) * min(1.0, 2.0 * radius);
   vec3 middlePoint = distanceToCenter > 0.0 ? point * (middle / distanceToCenter) : point;
   float middleChord = sqrt(max(0.0, 1.0 - middle * middle) / lengthSquared);
   vec3 spherePoint = normalize(middlePoint - middleChord * direction);
@@ -126,6 +128,7 @@ void main() {
   if (nearest <= 0.0 || coverage <= 0.0) discard;
 
   float viewDistance = nearest - halfChord;
+  if (viewDistance < celestialBody.depthRange.z || viewDistance > celestialBody.depthRange.w) discard;
   gl_FragDepth = clamp(celestialBody.depthRange.x - celestialBody.depthRange.y / viewDistance, 0.0, 1.0);
   if (picking.isActive > 0.5) {
     if (distanceToCenter > 1.0 || picking.isAttribute > 0.5 || picking.disabledPickingIndexCount > 0.5) discard;
@@ -170,15 +173,17 @@ struct CelestialBodyFragment {
     distanceToCenter > 0.0
   );
   let radius = 1.0 / sqrt(pixelArea);
-  let coverage = clamp(0.5 + (1.0 - distanceToCenter) / pixelSize, 0.0, 1.0) * select(
-    3.0 * radius * radius / ((radius + 0.5) * (radius + 0.5) * (radius + 0.5)),
+  let edge = max(1.0, 0.5 * pixelSize);
+  let coverage = clamp(0.5 + (edge - distanceToCenter) / pixelSize, 0.0, 1.0) * select(
+    3.0 * radius * radius,
     1.0 / (1.0 + pixelArea / 12.0),
     radius > 0.5
   );
   let halfChord = sqrt(max(0.0, 1.0 - distanceToCenter * distanceToCenter) / lengthSquared);
 
-  let inner = max(distanceToCenter - 0.5 * pixelSize, -1.0);
-  let middle = 0.5 * (inner + min(distanceToCenter + 0.5 * pixelSize, 1.0));
+  let inner = clamp(distanceToCenter - 0.5 * pixelSize, -1.0, 1.0);
+  let outer = min(distanceToCenter + 0.5 * pixelSize, 1.0);
+  let middle = 0.5 * (inner + outer) * min(1.0, 2.0 * radius);
   let middlePoint = select(point, point * (middle / distanceToCenter), distanceToCenter > 0.0);
   let middleChord = sqrt(max(0.0, 1.0 - middle * middle) / lengthSquared);
   let spherePoint = normalize(middlePoint - middleChord * direction);
@@ -186,6 +191,7 @@ struct CelestialBodyFragment {
   if (nearest <= 0.0 || coverage <= 0.0) { discard; }
 
   let viewDistance = nearest - halfChord;
+  if (viewDistance < celestialBody.depthRange.z || viewDistance > celestialBody.depthRange.w) { discard; }
   var output: CelestialBodyFragment;
   output.depth = clamp(celestialBody.depthRange.x - celestialBody.depthRange.y / viewDistance, 0.0, 1.0);
   if (picking.isActive > 0.5) {

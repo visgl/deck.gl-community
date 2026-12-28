@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {log, OrbitView} from '@deck.gl/core';
+import {FirstPersonView, log, OrbitView} from '@deck.gl/core';
 import {Matrix4, type NumberArray3} from '@math.gl/core/matrix';
 import {afterEach, describe, expect, test, vi} from 'vitest';
 import {
@@ -176,6 +176,26 @@ describe.each(DEVICE_TYPES)('CelestialBodyLayer on %s', type => {
     expect(Math.abs(area / (Math.PI * radius * radius) - 1)).toBeLessThan(0.02);
   });
 
+  test.each([
+    {place: 'the center of a pixel', offset: 0.5},
+    {place: 'the corner of four pixels', offset: 0}
+  ])('a body smaller than a pixel is visible at $place', async ({offset}) => {
+    const fovy = 2;
+    const radius = 0.3;
+    const pixel = (2e9 * Math.tan(Math.PI / 180)) / height;
+    const viewState = getOrbitCamera({camera: [0, -1e9, 0], target: [0, 0, 0], height, fovy});
+    const body = {
+      position: [offset * pixel, 0, offset * pixel] as NumberArray3,
+      radii: {equatorialRadius: radius * pixel, polarRadius: radius * pixel}
+    };
+    const clipDistances = getClipDistances({viewState, height, fovy, bodies: [body]});
+    const view = new OrbitView({fovy, ...clipDistances});
+    const layers = [new CelestialBodyLayer({id: 'body', ...body})];
+    const {data} = await render({type, width, height, view, viewState, layers});
+    const area = data.reduce((sum, value, i) => (i % 4 === 3 ? sum + value / 255 : sum), 0);
+    expect(Math.abs(area / (Math.PI * radius * radius) - 1)).toBeLessThan(0.15);
+  });
+
   test('the light of a small body is approximate, and depends on the direction of the Sun', async () => {
     const getBrightness = async (y: number) =>
       (await drawSmallBodies(0.4, {light: {position: [0, y, 0], radius: 7e8}})).brightness;
@@ -276,15 +296,34 @@ describe.each(DEVICE_TYPES)('CelestialBodyLayer on %s', type => {
     );
   });
 
-  test('an orthographic view draws nothing and warns once', async () => {
-    const warn = vi.spyOn(log, 'warn');
+  test.each([
+    {name: 'between near and far', near: 0.5, far: 5, isVisible: true},
+    {name: 'behind far', near: 0.1, far: 0.5, isVisible: false},
+    {name: 'before near', near: 1.5, far: 5, isVisible: false}
+  ])('a body $name: visible $isVisible', async ({near, far, isVisible}) => {
     const viewState = getOrbitCamera({camera: [0, -2.5e7, 0], target: [0, 0, 0], height});
-    const view = new OrbitView({orthographic: true});
-    const layer = new CelestialBodyLayer({id: 'body', position: [0, 0, 0], radii: EARTH});
-    expect(isEmpty(await render({type, width, height, view, viewState, layers: [layer]}))).toBe(
-      true
-    );
-    const warnings = warn.mock.calls.filter(([message]) => /orthographic/i.test(String(message)));
+    const view = new OrbitView({near, far});
+    const layers = [new CelestialBodyLayer({id: 'body', position: [0, 0, 0], radii: EARTH})];
+    const image = await render({type, width, height, view, viewState, layers});
+    expect(isEmpty(image)).toBe(!isVisible);
+  });
+
+  test.each([
+    {name: 'an orthographic', view: new OrbitView({orthographic: true})},
+    {name: 'a Cartesian first-person', view: new FirstPersonView() as unknown as OrbitView}
+  ])('$name view draws nothing and warns once', async ({view}) => {
+    const warn = vi.spyOn(log, 'warn');
+    const camera = [0, -2.5e7, 0] as NumberArray3;
+    const viewState = {
+      ...getOrbitCamera({camera, target: [0, 0, 0], height}),
+      position: camera,
+      bearing: 0,
+      pitch: 0
+    };
+    const layers = [new CelestialBodyLayer({id: 'body', position: [0, 0, 0], radii: EARTH})];
+    const image = await render({type, width, height, view, viewState, layers});
+    expect(isEmpty(image)).toBe(true);
+    const warnings = warn.mock.calls.filter(([message]) => /OrbitView/.test(String(message)));
     expect(warnings).toHaveLength(1);
   });
 });

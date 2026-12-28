@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import type {Viewport} from '@deck.gl/core';
+import {OrbitViewport, type Viewport} from '@deck.gl/core';
 import type {NumberArray3} from '@math.gl/core/matrix';
 import type {BodyRadii} from './clip-distances';
 
@@ -25,19 +25,22 @@ export type BodyView = {
   center: NumberArray3;
   right: NumberArray3;
   up: NumberArray3;
-  /** The window depth of a point on a ray is `depthRange[0] - depthRange[1] / t`. */
-  depthRange: [number, number];
+  /**
+   * The window depth of a point on a ray is `depthRange[0] - depthRange[1] / t`. The last two values
+   * are the near and the far distance.
+   */
+  depthRange: [number, number, number, number];
 };
 
 /**
  * Calculates the camera relative to a body in float64. The results are small enough for float32,
  * also when the body and the camera are far from the scene center.
  *
- * Returns `null` for a view that is not a perspective view with metres as its scene unit.
+ * Returns `null` for a view that is not a perspective `OrbitView`.
  */
 export function getBodyView(viewport: Viewport, body: BodyPlacement): BodyView | null {
   const {projectionMatrix: projection, viewMatrix: view, cameraPosition} = viewport;
-  if (viewport.isGeospatial || projection[15] !== 0) {
+  if (!(viewport instanceof OrbitViewport) || projection[15] !== 0) {
     return null;
   }
   const {position, radii, orientation} = body;
@@ -58,6 +61,7 @@ export function getBodyView(viewport: Viewport, body: BodyPlacement): BodyView |
 
   // The view matrix is a rotation and a uniform scale from metres to view units.
   const unitsPerMeter = Math.hypot(view[0], view[1], view[2]);
+  const unitsPerRadius = unitsPerMeter * equatorialRadius;
   const eyeToBody = (x: number, y: number, z: number): NumberArray3 =>
     toBody(
       (view[0] * x + view[1] * y + view[2] * z) / unitsPerMeter,
@@ -72,7 +76,9 @@ export function getBodyView(viewport: Viewport, body: BodyPlacement): BodyView |
     up: eyeToBody(0, 1 / projection[5], 0),
     depthRange: [
       0.5 - 0.5 * projection[10],
-      (-0.5 * projection[14]) / (unitsPerMeter * equatorialRadius)
+      (-0.5 * projection[14]) / unitsPerRadius,
+      projection[14] / (projection[10] - 1) / unitsPerRadius,
+      projection[14] / (projection[10] + 1) / unitsPerRadius
     ]
   };
 }

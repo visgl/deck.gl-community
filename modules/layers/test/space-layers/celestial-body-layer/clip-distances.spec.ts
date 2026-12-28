@@ -80,6 +80,18 @@ test('no bodies give the default range', () => {
   expect(getClipDistances({viewState, height, bodies: []})).toEqual({near: 0.0625, far: 1024});
 });
 
+test('near stays in front of the nearest surface when the target is far away', () => {
+  const altitude = 1e5;
+  const viewState = getOrbitCamera({
+    camera: [0, -(EARTH.equatorialRadius + altitude), 0],
+    target: [0, 1.5e11, 0],
+    height
+  });
+  const {near} = getClipDistances({viewState, height, bodies: [earth]});
+  expect(near).toBeGreaterThan(0);
+  expect(near * getUnit(viewState)).toBeLessThanOrEqual(altitude / 2);
+});
+
 test('a camera inside a body gives a positive near value', () => {
   const viewState = getCameraAbove(-1e6);
   const {near, far} = getClipDistances({viewState, height, bodies: [earth]});
