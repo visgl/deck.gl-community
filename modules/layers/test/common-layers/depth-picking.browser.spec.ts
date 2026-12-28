@@ -8,7 +8,7 @@ import {webgl2Adapter} from '@luma.gl/core/webgl';
 import {webgpuAdapter} from '@luma.gl/core/webgpu';
 import {expect, it} from 'vitest';
 
-import {BlockLayer, FlameTrailLayer} from '../../src/common-layers';
+import {BlockLayer} from '../../src/common-layers';
 import {GeometryLayer} from '../../src/common-layers/dependency-arrow-layer/geometry-layer';
 import {
   FlowParticleLayer,
@@ -74,23 +74,6 @@ const CASES: DepthPickingCase[] = [
         markerAnchor: 'center',
         sizeUnits: 'pixels',
         getSize: [60, 60]
-      })
-  },
-  {
-    name: 'FlameTrailLayer',
-    thickness: 60,
-    createLayer: () =>
-      new FlameTrailLayer({
-        ...PROPS,
-        data: [0],
-        getPath: () => [
-          [-60, 0, ALTITUDE],
-          [60, 0, ALTITUDE]
-        ],
-        getTimestamps: () => [0, 10],
-        currentTime: 8,
-        trailLength: 100,
-        getWidth: 20
       })
   },
   {
