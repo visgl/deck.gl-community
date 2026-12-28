@@ -4,7 +4,7 @@ This page lists module additions and major changes in each release. For detailed
 
 ## Unreleased
 
-- All modules and examples use deck.gl `10.0.0-rc.2`, luma.gl `^10.0.6`, loaders.gl
+- All modules and examples use deck.gl `10.0.0`, luma.gl `^10.0.6`, loaders.gl
   `^5.0.10` and math.gl `^5.0.6`. See the [upgrade guide](./upgrade-guide.md#unreleased).
 - **layers:** `TreeLayer` casts and receives deck.gl 10's cascaded `LightingEffect` shadows on
   WebGL2 and WebGPU. `SplatLayer` casts them on WebGL2.

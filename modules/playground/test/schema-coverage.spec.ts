@@ -93,7 +93,7 @@ test('covers upstream layer props, view props and view-state props including inh
         '_GeoCellLayer',
         'Layer',
         'CompositeLayer',
-        // Experimental in deck.gl 10.0.0-rc.2; no playground schemas yet.
+        // Experimental in deck.gl 10.0.0; no playground schemas yet.
         '_Tile2DLayer',
         '_MVT2DLayer',
         '_Terrain2DLayer'
