@@ -180,12 +180,18 @@ export class VectorSet {
     const requestParameters = this._getRequestParameters(viewport);
     const requestKey = getRequestKey(requestParameters);
 
+    // Returning to the loaded viewport also supersedes any pending timer.
+    this._cancelScheduledRequest();
     if (requestKey === this.lastRequestKey) {
       return;
     }
 
-    this._cancelScheduledRequest();
-    this._abortActiveRequest();
+    if (this.abortController) {
+      // A source may ignore abort and resolve before the next debounce expires.
+      this.requestSequenceNumber++;
+      this.lastRequestKey = null;
+      this._abortActiveRequest();
+    }
 
     if (this.debounceTime > 0) {
       await new Promise<void>(resolve => {
