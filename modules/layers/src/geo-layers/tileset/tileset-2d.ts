@@ -340,10 +340,14 @@ export class SharedTileset2D<DataT = any, ViewStateT = unknown> {
   /** Marks all retained tiles stale and drops unused cached tiles. */
   reloadAll(): void {
     const selectedTiles = this._getSelectedTilesUnion();
+    // Placeholder tiles stay on the screen until their replacements are loaded.
+    const visibleTiles = this._getVisibleTilesUnion();
     for (const id of this._cache.keys()) {
       const tile = this._cache.get(id);
-      if (tile && !selectedTiles.has(tile)) {
+      if (tile && !selectedTiles.has(tile) && !visibleTiles.has(tile)) {
         this._cache.delete(id);
+        this._dirty = true;
+        this._handleTileUnload(tile);
       } else if (tile) {
         tile.setNeedsReload();
       }
@@ -745,8 +749,11 @@ export class SharedTileset2D<DataT = any, ViewStateT = unknown> {
     let index = tile.index;
     while (this.getTileZoom(index) > _minZoom) {
       index = this.getParentIndex(index);
-      const parent = this.getTile(index);
+      // `getTile` would request a stale ancestor again, although no view selects it.
+      const id = this.getTileId(index);
+      const parent = this._cache.get(id);
       if (parent) {
+        this._touchTile(id, parent);
         return parent;
       }
     }
