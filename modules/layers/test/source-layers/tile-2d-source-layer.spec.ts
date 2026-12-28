@@ -3,6 +3,8 @@
 // Copyright (c) vis.gl contributors
 
 import {expect, test, vi} from 'vitest';
+import {LayerManager, MapView} from '@deck.gl/core';
+import {NullDevice} from '@luma.gl/core/test-utils';
 import {convertGeometryToWKB} from '@loaders.gl/core/arrow-geometry/geometry-codecs';
 import {
   Tile2DSourceLayer,
@@ -323,6 +325,42 @@ test('Tile2DSourceLayer renders and caches shared tile layers', () => {
   expect(layer.renderLayers()[0]).toBe(firstRender[0]);
   layer.state.resolvedData = null;
   expect(layer.renderLayers()).toBeNull();
+});
+
+test('Tile2DSourceLayer keeps its tile layers when an app passes new inline functions', async () => {
+  const viewport = new MapView().makeViewport({
+    width: 400,
+    height: 400,
+    viewState: {longitude: 0, latitude: 0, zoom: 1}
+  })!;
+  const manager = new LayerManager(new NullDevice({}), {viewport});
+  const errors: Error[] = [];
+  manager.setProps({onError: error => errors.push(error)});
+  const render = (props = {}) =>
+    manager.setLayers([
+      createLayer({
+        id: 'inline-functions',
+        data: TEST_TILE_SOURCE as any,
+        renderSubLayers: () => null,
+        onTilesLoad: () => {},
+        onTileError: () => {},
+        ...props
+      })
+    ]);
+  const getState = () => (manager.getLayers()[0] as any).state;
+  try {
+    render();
+    await vi.waitFor(() => expect(getState().tileset).toBeTruthy());
+    const clear = vi.spyOn(getState().tileLayers, 'clear');
+    render();
+    render();
+    expect(clear).not.toHaveBeenCalled();
+    render({updateTriggers: {renderSubLayers: 1}});
+    expect(clear).toHaveBeenCalledTimes(1);
+    expect(errors).toEqual([]);
+  } finally {
+    manager.finalize();
+  }
 });
 
 test('Tile2DSourceLayer passes the TileSource metadata bounds to its sublayers', () => {
