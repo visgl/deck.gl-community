@@ -39,6 +39,11 @@ export type ClipDistancesOptions = {
 const MAXIMUM_NEAR = 0.1 * 2 * Math.tan((25 * Math.PI) / 180);
 /** Largest `near` for a camera inside a body, in view units. */
 const NEAR_INSIDE_BODY = 2 ** -20;
+/**
+ * Smallest `near` relative to `far`. With a smaller value, the matrices of the view are not accurate
+ * enough to find the position of a pixel.
+ */
+const MINIMUM_NEAR_PART = 2 ** -44;
 /** The `OrbitView` default for `far`. */
 const MINIMUM_FAR = 1000;
 
@@ -118,9 +123,6 @@ export function getClipDistances(options: ClipDistancesOptions): {near: number; 
     nearest * unitsPerMeter * Math.min(0.5, cornerPart)
   );
   // The margin keeps the farthest point away from the clipping plane.
-  const far = Math.max(MINIMUM_FAR, farthest * unitsPerMeter * 1.01);
-  return {
-    near: 2 ** Math.floor(Math.log2(near)),
-    far: 2 ** Math.ceil(Math.log2(far))
-  };
+  const far = 2 ** Math.ceil(Math.log2(Math.max(MINIMUM_FAR, farthest * unitsPerMeter * 1.01)));
+  return {near: Math.max(2 ** Math.floor(Math.log2(near)), far * MINIMUM_NEAR_PART), far};
 }

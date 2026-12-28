@@ -137,6 +137,21 @@ test('a camera inside a body gives a positive near value', () => {
   expect(Number.isFinite(far)).toBe(true);
 });
 
+test('a camera on the surface of a body gives values that the view can use', () => {
+  const viewState = getOrbitCamera({camera: [0, -1e7, 0], target: [0, 0, 0], height});
+  const {cameraPosition} = new OrbitView().makeViewport({width: height, height, viewState})!;
+  // The nearest number below the distance of the camera.
+  const radius = Math.hypot(...cameraPosition) * (1 - 2 ** -53);
+  const body = {
+    position: [0, 0, 0] as [number, number, number],
+    radii: {equatorialRadius: radius, polarRadius: radius}
+  };
+  const {near, far} = getClipDistances({viewState, height, bodies: [body]});
+  const viewport = new OrbitView({near, far}).makeViewport({width: height, height, viewState})!;
+  const [x, y] = viewport.project(viewport.unproject([100, 200]));
+  expect(Math.hypot(x - 100, y - 200)).toBeLessThan(1);
+});
+
 test('a camera inside a body still sees a second body', () => {
   const viewState = getOrbitCamera({camera: [0, 0, 0], target: [0, 1.5e11, 0], height});
   const around = {

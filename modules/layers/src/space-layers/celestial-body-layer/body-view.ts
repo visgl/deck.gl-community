@@ -81,8 +81,8 @@ export function getBodyView(viewport: Viewport, body: BodyPlacement): BodyView |
       0.5 - 0.5 * projection[10],
       (-0.5 * projection[14]) / unitsPerRadius,
       projection[14] / (projection[10] - 1) / unitsPerRadius,
-      // The GPU gets this matrix in float32. If the value is -1 there, `far` does not clip a mesh.
-      Math.fround(projection[10]) < -1
+      // The matrix cannot show `far` when it is more than about 2 ** 46 times `near`.
+      projection[10] + 1 < -(2 ** -45)
         ? projection[14] / (projection[10] + 1) / unitsPerRadius
         : UNLIMITED
     ]

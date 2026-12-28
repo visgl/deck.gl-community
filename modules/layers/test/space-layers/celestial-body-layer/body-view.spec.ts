@@ -30,6 +30,19 @@ test('a very large far value does not hide the body', () => {
   expect(Number.isFinite(Math.fround(bodyView.depthRange[3]))).toBe(true);
 });
 
+test('a far value applies also when float32 cannot show it in the projection matrix', () => {
+  const view = new OrbitView({near: 1e-8, far: 0.5});
+  const target: NumberArray3 = [0, 0, 0];
+  const nearViewport = view.makeViewport({width, height, viewState: {target, zoom: 0}})!;
+  expect(Math.fround(nearViewport.projectionMatrix[10])).toBe(-1);
+  // `far` is 200 m from the camera, and the target is 429 m from it.
+  const radii = {equatorialRadius: 20, polarRadius: 20};
+  const orientation = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+  const bodyView = getBodyView(nearViewport, {position: target, radii, orientation})!;
+  expect(bodyView.depthRange[3] * 20).toBeCloseTo(200, 3);
+  expect(getSurfacePoint(bodyView, 0, 0)).toBeNull();
+});
+
 describe('getClipBounds', () => {
   test.each([
     {name: 'in the middle', position: [0, 0, 0]},
