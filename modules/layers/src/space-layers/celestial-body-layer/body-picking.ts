@@ -9,10 +9,11 @@ const DEGREES = 180 / Math.PI;
 
 /**
  * Returns the point of the unit sphere that the ray through a point of clip space hits first, or
- * `null`. The shader does the same calculation in float32.
+ * `null`, also when `near` or `far` cuts that point off. The shader does the same calculation in
+ * float32.
  */
 export function getSurfacePoint(view: BodyView, clipX: number, clipY: number): NumberArray3 | null {
-  const {camera, center, right, up} = view;
+  const {camera, center, right, up, depthRange} = view;
   if (Math.hypot(...camera) <= 1) {
     return null;
   }
@@ -25,6 +26,10 @@ export function getSurfacePoint(view: BodyView, clipX: number, clipY: number): N
     return null;
   }
   const halfChord = Math.sqrt(remainder / lengthSquared);
+  const viewDistance = nearest - halfChord;
+  if (viewDistance < depthRange[2] || viewDistance > depthRange[3]) {
+    return null;
+  }
   return point.map((value, i) => value - halfChord * direction[i]) as NumberArray3;
 }
 

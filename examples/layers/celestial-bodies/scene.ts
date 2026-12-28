@@ -210,8 +210,8 @@ export type Marker = {
   /** Apparent radius of the body, pixels. */
   radius: number;
   /**
-   * False behind the camera, when a nearer body hides the center, and when the body is small and too
-   * near to a larger body on the screen.
+   * False behind the camera and beside the view, when a nearer body hides the center, and when the
+   * body is small and too near to a larger body on the screen.
    */
   isVisible: boolean;
 };
@@ -225,13 +225,12 @@ export function getMarkers(viewport: Viewport, bodies: readonly SceneBody[]): Ma
     // The camera looks at the center of the scene.
     const isInFront = -(ray[0] * camera[0] + ray[1] * camera[1] + ray[2] * camera[2]) > 0;
     const isHidden = bodies.some(other => other.id !== id && isRayBlocked(camera, ray, other));
-    return {
-      id,
-      x,
-      y,
-      radius: (radii.equatorialRadius / distance) * CAMERA_UNITS * viewport.height,
-      isVisible: isInFront && !isHidden
-    };
+    const radius = (radii.equatorialRadius / distance) * CAMERA_UNITS * viewport.height;
+    const markerRadius = Math.max(radius, DOT_LIMIT);
+    const isOnScreen =
+      Math.abs(x - viewport.width / 2) < viewport.width / 2 + markerRadius &&
+      Math.abs(y - viewport.height / 2) < viewport.height / 2 + markerRadius;
+    return {id, x, y, radius, isVisible: isInFront && isOnScreen && !isHidden};
   });
   // The bodies are in the order of their size.
   return markers.map((marker, i) => {

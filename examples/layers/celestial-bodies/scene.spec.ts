@@ -250,7 +250,8 @@ describe('getMarkers', () => {
       casters: null
     }));
   // The camera is at y = -1e8.
-  const zoom = Math.log2((0.5 / Math.tan((FOVY * Math.PI) / 360)) * size.height) - Math.log2(1e8);
+  const CAMERA_DISTANCE_UNITS = 0.5 / Math.tan((FOVY * Math.PI) / 360);
+  const zoom = Math.log2(CAMERA_DISTANCE_UNITS * size.height) - Math.log2(1e8);
   const viewport = getViewport({target: [0, 0, 0], zoom, rotationX: 0, rotationOrbit: 0});
   const getMoon = (position: NumberArray3) =>
     getMarkers(viewport, makeBodies(position)).find(({id}) => id === 'moon')!;
@@ -272,6 +273,16 @@ describe('getMarkers', () => {
     expect(getMoon([3e7, 3e8, 0]).isVisible).toBe(true);
     expect(getMoon([0, -5e7, 0]).isVisible).toBe(true);
     expect(getMoon([0, -3e8, 0]).isVisible).toBe(false);
+  });
+
+  test('a body beside the view has no marker', () => {
+    const metersPerPixel = 1e8 / (CAMERA_DISTANCE_UNITS * size.height);
+    const getX = (pixels: number) => (size.width / 2 + pixels) * metersPerPixel;
+    expect(getMoon([getX(-5), 0, 0]).isVisible).toBe(true);
+    expect(getMoon([getX(5), 0, 0]).isVisible).toBe(true);
+    expect(getMoon([getX(100), 0, 0]).isVisible).toBe(false);
+    expect(getMoon([-getX(100), 0, 0]).isVisible).toBe(false);
+    expect(getMoon([0, 0, getX(100)]).isVisible).toBe(false);
   });
 
   test('a small body that is too near to the marker of a larger body has no marker', () => {

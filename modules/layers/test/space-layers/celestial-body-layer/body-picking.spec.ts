@@ -28,6 +28,13 @@ describe('getSurfacePoint', () => {
     expect(point[2] / (3 - point[0])).toBeCloseTo(-0.1, 14);
   });
 
+  test('gives null for a point outside near and far', () => {
+    // The surface is at a distance of 2.
+    expect(getSurfacePoint({...view, depthRange: [1, 1, 1.9, 2.1]}, 0, 0)).toEqual([1, 0, 0]);
+    expect(getSurfacePoint({...view, depthRange: [1, 1, 2.1, 9]}, 0, 0)).toBeNull();
+    expect(getSurfacePoint({...view, depthRange: [1, 1, 0.1, 1.9]}, 0, 0)).toBeNull();
+  });
+
   test('gives null beside the body, behind the camera and inside the body', () => {
     // The limb is at an angle of asin(1 / 3).
     const limb = Math.tan(Math.asin(1 / 3));

@@ -231,6 +231,7 @@ export function createApp(
   function draw() {
     const {near, far} = getClipDistances({
       viewState: camera,
+      width: size.width,
       height: size.height,
       fovy: FOVY,
       bodies,
