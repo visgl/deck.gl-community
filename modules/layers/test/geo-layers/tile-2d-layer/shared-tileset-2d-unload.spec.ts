@@ -112,6 +112,29 @@ describe('SharedTileset2D onTileUnload', () => {
       tileset.finalize();
     }
   });
+
+  it('unloads the tiles that a reload drops, and removes them from the tile list', async () => {
+    const unloaded: string[] = [];
+    const tileset = new SharedTileset2D<TileData, Viewport>({
+      getTileData: ({id}: TileLoadProps) => ({id})
+    });
+    const view = new SharedTile2DView(tileset);
+    try {
+      await loadAll(view, new WebMercatorViewport({...VIEW, longitude: VIEW.longitude + 120}));
+      await loadAll(view, new WebMercatorViewport(VIEW));
+      const selected = ids(view.selectedTiles!);
+      const dropped = ids(tileset.tiles).filter(id => !selected.includes(id));
+      expect(dropped.length, 'cached tiles that are not selected').toBeGreaterThan(0);
+
+      tileset.subscribe({onTileUnload: tile => void unloaded.push(tile.id)});
+      tileset.reloadAll();
+      expect(ids(tileset.tiles)).toEqual(selected);
+      expect(unloaded.sort()).toEqual(dropped);
+    } finally {
+      view.finalize();
+      tileset.finalize();
+    }
+  });
 });
 
 describe('SharedTile2DLayer onTileUnload', () => {
