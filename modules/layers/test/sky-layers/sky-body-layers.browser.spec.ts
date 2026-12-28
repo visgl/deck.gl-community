@@ -229,7 +229,7 @@ test.for(['webgpu', 'webgl'] as const)(
             }
           ],
           timestamp,
-          observer: {latitude: 0, longitude: 0},
+          observer: {latitude: 0, longitude: 0, elevation: 0},
           colorStrength: 1
         })
       ]).then(pixels =>
