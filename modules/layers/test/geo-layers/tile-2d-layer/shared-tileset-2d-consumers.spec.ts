@@ -215,4 +215,44 @@ describe('SharedTileset2D with two consumers', () => {
       tileset.finalize();
     }
   });
+
+  it('keeps the content of the visible placeholder tiles when a reload fails', async () => {
+    let mode: 'load' | 'block' | 'fail' = 'load';
+    const requests: string[] = [];
+    const tileset = new SharedTileset2D<TileData, Viewport>({
+      getTileData: ({id}: TileLoadProps) => {
+        requests.push(id);
+        if (mode === 'fail') throw new Error('The server is not available');
+        return mode === 'block' ? new Promise<TileData>(() => {}) : {decoded: id, source: 'old'};
+      },
+      onTileError: () => {}
+    });
+    const view = new SharedTile2DView(tileset);
+    try {
+      await loadAll([view], new WebMercatorViewport(VIEW));
+      // The tiles of the next zoom level do not load, so their parents stay on the screen.
+      mode = 'block';
+      view.update(new WebMercatorViewport({...VIEW, zoom: VIEW.zoom + 1}));
+      const selected = new Set(view.selectedTiles!);
+      const placeholders = tileset.visibleTiles.filter(tile => !selected.has(tile));
+      expect(placeholders.length, 'visible parent tiles').toBeGreaterThan(0);
+
+      mode = 'fail';
+      requests.length = 0;
+      tileset.reloadAll();
+      await settle();
+      const placeholderIds = placeholders.map(tile => tile.id);
+      expect(requests.filter(id => placeholderIds.includes(id))).toEqual([]);
+      expect(placeholders.every(tile => tile.content?.source === 'old')).toBe(true);
+
+      // A placeholder loads again when a view selects it.
+      mode = 'load';
+      await loadAll([view], new WebMercatorViewport(VIEW));
+      expect(requests).toEqual(expect.arrayContaining(placeholderIds));
+      expect(placeholders.every(tile => tile.isLoaded)).toBe(true);
+    } finally {
+      view.finalize();
+      tileset.finalize();
+    }
+  });
 });

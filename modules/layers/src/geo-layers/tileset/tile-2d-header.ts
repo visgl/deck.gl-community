@@ -195,6 +195,8 @@ export class SharedTile2DHeader<DataT = any> {
     if (this.isLoading) {
       this.abort();
       this._loader = undefined;
+      // Ignore the late result of this request, also if the loader ignores the abort signal.
+      this._loaderId++;
     }
     this._needsReload = true;
   }
