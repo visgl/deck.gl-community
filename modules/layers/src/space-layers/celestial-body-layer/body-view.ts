@@ -135,7 +135,11 @@ function getTangents(
   const normals = cross(normal, viewNormal);
   const root = Math.sqrt(Math.max(0, dot(difference, difference) - dot(normals, normals)));
   const middle = a * b - dot(normal, viewNormal);
-  return [(middle - root) / divisor, (middle + root) / divisor];
+  // One of the two values is very large when the camera plane almost touches the sphere. The other
+  // value comes from the product of the two, because a difference is not accurate there.
+  const larger = middle < 0 ? middle - root : middle + root;
+  const values = [(a * a - dot(normal, normal)) / larger, larger / divisor];
+  return [Math.min(...values), Math.max(...values)];
 }
 
 const dot = (a: NumberArray3, b: NumberArray3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];

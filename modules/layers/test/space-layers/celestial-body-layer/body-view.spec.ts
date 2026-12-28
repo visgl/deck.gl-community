@@ -74,6 +74,30 @@ describe('getClipBounds', () => {
     expect(getClipBounds(getView(beside), 0, 0)).toEqual([-1, -1, 1, 1]);
   });
 
+  test('is exact when the camera plane almost touches the body', () => {
+    const view = new OrbitView({fovy: 60, near: 1e-4});
+    const wideViewport = view.makeViewport({
+      width: 1200,
+      height: 800,
+      // The distance from the camera to the target is 1.0000000000000002.
+      viewState: {target: [0, 0, 0], zoom: 9.436337440135302, rotationX: 0, rotationOrbit: 0}
+    })!;
+    const body = {
+      position: [1.1, 0, 0] as NumberArray3,
+      radii: {equatorialRadius: 1, polarRadius: 1},
+      orientation: [1, 0, 0, 0, 1, 0, 0, 0, 1]
+    };
+    const bodyView = getBodyView(wideViewport, body)!;
+    let x = -1;
+    while (!getSurfacePoint(bodyView, x, 0)) {
+      x += 0.001;
+    }
+    const [left, , right] = getClipBounds(bodyView, 0, 0)!;
+    expect(left).toBeLessThanOrEqual(x);
+    expect(left).toBeGreaterThan(x - 0.002);
+    expect(right).toBe(1);
+  });
+
   test('gives null for a body behind the camera or beside the view', () => {
     const behind = camera.map(value => 3 * value) as NumberArray3;
     expect(getClipBounds(getView(behind), 0, 0)).toBeNull();

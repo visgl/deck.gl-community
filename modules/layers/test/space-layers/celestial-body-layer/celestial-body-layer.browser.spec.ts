@@ -161,8 +161,18 @@ describe.each(DEVICE_TYPES)('CelestialBodyLayer on %s', type => {
     const {data} = await render({type, width, height, view, viewState, layers});
     let [alpha, red] = [0, 0];
     let [darkest, lightest] = [255, 0];
+    const areas = bodies.map(() => 0);
+    const centers = bodies.map(({position}) => [
+      width / 2 + position[0] / pixel,
+      height / 2 - position[2] / pixel
+    ]);
     for (let i = 0; i < data.length; i += 4) {
       alpha += data[i + 3] / 255;
+      if (data[i + 3] > 0) {
+        const [x, y] = [((i / 4) % width) + 0.5, Math.floor(i / 4 / width) + 0.5];
+        areas[centers.findIndex(([left, top]) => Math.hypot(x - left, y - top) < 15)] +=
+          data[i + 3] / 255;
+      }
       red += (data[i] * data[i + 3]) / 255 ** 2;
       // The color of a pixel with a small alpha value is not accurate.
       if (data[i + 3] > 64) {
@@ -170,7 +180,7 @@ describe.each(DEVICE_TYPES)('CelestialBodyLayer on %s', type => {
         lightest = Math.max(lightest, data[i]);
       }
     }
-    return {area: alpha / bodies.length, brightness: red / alpha, darkest, lightest};
+    return {area: alpha / bodies.length, areas, brightness: red / alpha, darkest, lightest};
   };
 
   test.each([
@@ -185,10 +195,15 @@ describe.each(DEVICE_TYPES)('CelestialBodyLayer on %s', type => {
     [0.4, 0.2],
     [0.8, 0.4],
     [0.3, 0.6],
+    [2, 0.3],
     [2, 1]
   ])('an ellipse with radii of %f and %f pixels has the correct total coverage', async (a, b) => {
-    const {area} = await drawSmallBodies(a, {}, b);
+    const {area, areas} = await drawSmallBodies(a, {}, b);
     expect(Math.abs(area / (Math.PI * a * b) - 1)).toBeLessThan(0.03);
+    // The area also depends on the place of the body in its pixel. A calculation gives 0.83 to 1.12
+    // for these ellipses, and 0.93 to 1.12 for a circle.
+    expect(Math.min(...areas) / (Math.PI * a * b)).toBeGreaterThan(0.8);
+    expect(Math.max(...areas) / (Math.PI * a * b)).toBeLessThan(1.15);
   });
 
   test.each([
