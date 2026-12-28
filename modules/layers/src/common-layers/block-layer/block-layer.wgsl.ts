@@ -27,7 +27,7 @@ struct BlockAttributes {
   @location(5) instanceFillColors: vec4<f32>,
   @location(6) instanceOpacities: f32,
   @location(7) instanceColorOverrides: f32,
-  @location(8) instancePickingColors: vec3<f32>,
+  @builtin(instance_index) instanceIndex: u32,
 };
 
 struct BlockVaryings {
@@ -54,7 +54,7 @@ fn block_clamp_signed_size(size: f32, minimum: f32, maximum: f32) -> f32 {
 @vertex
 fn vertexMain(attributes: BlockAttributes) -> BlockVaryings {
   geometry.worldPosition = attributes.instancePositions;
-  geometry.pickingColor = attributes.instancePickingColors;
+  geometry.pickingColor = picking_getPickingColorFromIndex(attributes.instanceIndex);
   geometry.uv = attributes.positions.xy;
 
   var pixelSize = block_size_to_pixels(attributes.instanceSizes, blockLayer.sizeUnits);
@@ -114,7 +114,7 @@ fn vertexMain(attributes: BlockAttributes) -> BlockVaryings {
   );
   varyings.lineWidth = lineWidth;
   varyings.size = pixelSize;
-  varyings.pickingColor = attributes.instancePickingColors;
+  varyings.pickingColor = geometry.pickingColor;
   return varyings;
 }
 
@@ -135,13 +135,12 @@ fn fragmentMain(varyings: BlockVaryings) -> @location(0) vec4<f32> {
     if (!picking_isColorValid(varyings.pickingColor)) {
       discard;
     }
-    return vec4<f32>(picking_normalizeColor(varyings.pickingColor), 1.0);
+    return vec4<f32>(varyings.pickingColor, 1.0);
   }
 
   if (picking.isHighlightActive > 0.5) {
     let highlightedColor = picking_normalizeColor(picking.highlightedObjectColor);
-    let objectColor = picking_normalizeColor(varyings.pickingColor);
-    if (picking_isColorZero(abs(objectColor - highlightedColor))) {
+    if (picking_isColorZero(abs(varyings.pickingColor - highlightedColor))) {
       let highlightAlpha = picking.highlightColor.a;
       let blendedAlpha = highlightAlpha + fragColor.a * (1.0 - highlightAlpha);
       if (blendedAlpha > 0.0) {

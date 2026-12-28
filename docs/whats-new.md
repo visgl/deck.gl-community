@@ -4,7 +4,7 @@ This page lists module additions and major changes in each release. For detailed
 
 ## Unreleased
 
-- All modules and examples use deck.gl `10.0.0-rc.2`, luma.gl `^10.0.6`, loaders.gl
+- All modules and examples use deck.gl `10.0.0`, luma.gl `^10.0.6`, loaders.gl
   `^5.0.10` and math.gl `^5.0.6`. See the [upgrade guide](./upgrade-guide.md#unreleased).
 - **layers:** `TreeLayer` casts and receives deck.gl 10's cascaded `LightingEffect` shadows on
   WebGL2 and WebGPU. `SplatLayer` casts them on WebGL2.
@@ -14,6 +14,8 @@ This page lists module additions and major changes in each release. For detailed
   draws a sunlit blue limb and a night side over a `GlobeView` globe or 3D tiles. `SkyLayer`
   now draws it on globes by default; pass `atmosphere: false` to keep the previous look.
   The night side is strong from space and fades out as the camera descends.
+  The default halo fades to zero 100 km above the surface. Set `atmosphere: {haloHeight: 0}`
+  on `SkyLayer` to keep just the thin limb and night shading.
 - **layers:** experimental [getLineOfSight](./modules/layers/api-reference/get-line-of-sight.md)
   tests which targets an observer sees over a terrain, on the CPU. It returns the status, the
   clearance and the first obstruction of each line. Import it from

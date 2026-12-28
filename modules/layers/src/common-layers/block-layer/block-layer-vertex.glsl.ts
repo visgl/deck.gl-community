@@ -15,7 +15,6 @@ in vec4 instanceFillColors;
 in vec4 instanceLineColors;
 in float instanceOpacities;
 in float instanceColorOverrides;
-in vec3 instancePickingColors;
 
 out vec2 unitPosition;
 flat out vec4 vFillColor;
@@ -42,7 +41,7 @@ float clamp_signed_size(float size, float minPixels, float maxPixels) {
 
 void main(void) {
   geometry.worldPosition = instancePositions;
-  geometry.pickingColor = instancePickingColors;
+  geometry.pickingColor = picking_getPickingColorFromInstanceID();
   geometry.uv = positions.xy;
 
   vec2 pixelSize = project_size_to_pixel(instanceSizes, blockLayer.sizeUnits);
