@@ -152,7 +152,7 @@ new CelestialBodyLayer({
 ## Limits
 
 - Far objects need a large depth difference. One depth step at the distance `z` is `z * z / (near * 2 ** 24)`. With a camera 400 km above the Earth, one step at the Moon is 45 to 90 km.
-- deck.gl 10.0.0-rc.2 has 16 bits of depth for picking. A path behind a far body can thus get the pick.
+- deck.gl 10.0.0 has 16 bits of depth for picking. A path behind a far body can thus get the pick.
 - The surface is matt. The real Moon is brighter near its edge than this model.
 - The light in the shadow of the Earth is not red.
 - The layer adds the parts of the Sun that the casters cover. If two casters overlap in front of the Sun, the shadow is too dark.
