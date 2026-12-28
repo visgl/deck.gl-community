@@ -21,7 +21,7 @@ import type {NumberArray3} from '@math.gl/core/matrix';
 import {getBodyLight, MAX_CASTER_COUNT, type BodyCaster, type SunLight} from './body-light';
 import {getLngLat, getSurfacePoint} from './body-picking';
 import {celestialBody, FRAGMENT_SHADER, SOURCE, VERTEX_SHADER} from './body-shaders';
-import {getBodyView, getClipBounds} from './body-view';
+import {alignToPixels, getBodyView, getClipBounds} from './body-view';
 import type {BodyRadii} from './clip-distances';
 import {bodyLight} from './light-shaders';
 
@@ -163,9 +163,10 @@ export class CelestialBodyLayer extends Layer<Required<CelestialBodyLayerProps>>
       return;
     }
     // The soft edge of a body is not wider than one pixel. The second pixel is for the derivatives.
-    const {width, height} = this.context.viewport;
-    const margin = 4 / (this.context.device.canvasContext?.cssToDeviceRatio() || 1);
-    const bounds = getClipBounds(view, margin / width, margin / height);
+    const pixelRatio = this.context.device.canvasContext?.cssToDeviceRatio() || 1;
+    const width = this.context.viewport.width * pixelRatio;
+    const height = this.context.viewport.height * pixelRatio;
+    const bounds = getClipBounds(view, 4 / width, 4 / height);
     if (!bounds) {
       return;
     }
@@ -182,7 +183,7 @@ export class CelestialBodyLayer extends Layer<Required<CelestialBodyLayerProps>>
         color: [red / 255, green / 255, blue / 255, alpha / 255],
         opacity: opacity ** (1 / 2.2),
         tangentLengthSquared: view.camera.reduce((sum, value) => sum + value * value, -1),
-        bounds
+        bounds: alignToPixels(bounds, width, height)
       },
       bodyLight: getBodyLight({position, radii, orientation}, light, casters)
     });

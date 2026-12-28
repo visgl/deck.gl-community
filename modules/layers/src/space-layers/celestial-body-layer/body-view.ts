@@ -118,6 +118,28 @@ export function getClipBounds(
 }
 
 /**
+ * Moves the edges of `getClipBounds` outward to whole device pixels.
+ *
+ * A GPU moves each vertex to a grid, for example of 1/16 pixel, but it does not change the values of
+ * the vertex. With an edge between two points of the grid, all rays are a part of a pixel beside
+ * their position. This is visible in the light at the edge of a body, and in the picks.
+ */
+export function alignToPixels(
+  [left, bottom, right, top]: [number, number, number, number],
+  width: number,
+  height: number
+): [number, number, number, number] {
+  const align = (value: number, size: number, round: (pixel: number) => number) =>
+    (round(((value + 1) / 2) * size) / size) * 2 - 1;
+  return [
+    align(left, width, Math.floor),
+    align(bottom, height, Math.floor),
+    align(right, width, Math.ceil),
+    align(top, height, Math.ceil)
+  ];
+}
+
+/**
  * The planes through the camera with the normal `normal - x * viewNormal` show as straight lines at
  * the clip coordinate `x`. This function returns the two values of `x` where the plane touches the
  * unit sphere: the distance from the plane to the origin is 1.

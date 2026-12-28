@@ -6,7 +6,11 @@ import {OrbitView} from '@deck.gl/core';
 import type {NumberArray3} from '@math.gl/core/matrix';
 import {describe, expect, test} from 'vitest';
 import {getSurfacePoint} from '../../../src/space-layers/celestial-body-layer/body-picking';
-import {getBodyView, getClipBounds} from '../../../src/space-layers/celestial-body-layer/body-view';
+import {
+  alignToPixels,
+  getBodyView,
+  getClipBounds
+} from '../../../src/space-layers/celestial-body-layer/body-view';
 
 const [width, height] = [600, 400];
 const SATURN = {equatorialRadius: 60268, polarRadius: 54364};
@@ -118,4 +122,12 @@ describe('getClipBounds', () => {
     expect(viewport.project([1.5e6, 0, 0])[0]).toBeGreaterThan(width + 180);
     expect(getClipBounds(getView([1.5e6, 0, 0]), 0, 0)).toBeNull();
   });
+});
+
+test('alignToPixels moves the edges outward to whole pixels', () => {
+  // The view has 200 x 50 pixels. One pixel is 0.01 x 0.04 in clip space.
+  const aligned = alignToPixels([-0.503, -0.23, 0.251, 0.5], 200, 50);
+  [-0.51, -0.24, 0.26, 0.52].forEach((value, i) => expect(aligned[i]).toBeCloseTo(value, 12));
+  // The edges of the view are always the edges of a pixel.
+  expect(alignToPixels([-1, -1, 1, 1], 33, 7)).toEqual([-1, -1, 1, 1]);
 });
