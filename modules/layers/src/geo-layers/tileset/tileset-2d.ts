@@ -766,8 +766,11 @@ export class SharedTileset2D<DataT = any, ViewStateT = unknown> {
     let index = tile.index;
     while (this.getTileZoom(index) > _minZoom) {
       index = this.getParentIndex(index);
-      const parent = this.getTile(index);
+      // `getTile` would request a stale ancestor again, although no view selects it.
+      const id = this.getTileId(index);
+      const parent = this._cache.get(id);
       if (parent) {
+        this._touchTile(id, parent);
         return parent;
       }
     }

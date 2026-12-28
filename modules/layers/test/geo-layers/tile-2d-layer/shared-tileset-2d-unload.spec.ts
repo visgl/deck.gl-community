@@ -219,4 +219,47 @@ describe('SharedTile2DLayer onTileUnload', () => {
     tileset.finalize();
     expect(unloaded, 'the layer no longer listens').toEqual([]);
   });
+
+  it('ignores the late result of a request that a second reload replaces', async () => {
+    let version = 1;
+    let blocked = false;
+    const finish: (() => void)[] = [];
+    // The loader ignores the abort signal.
+    const tileset = new SharedTileset2D<TileData & {version: number}, Viewport>({
+      getTileData: ({id}: TileLoadProps) => {
+        const data = {id, version};
+        return blocked ? new Promise(resolve => finish.push(() => resolve(data))) : data;
+      }
+    });
+    const view = new SharedTile2DView(tileset);
+    try {
+      await loadAll(view, new WebMercatorViewport(VIEW));
+      blocked = true;
+      version = 2;
+      tileset.reloadAll();
+      view.update(new WebMercatorViewport(VIEW));
+      await settle();
+      view.update(new WebMercatorViewport({...VIEW, zoom: 4}));
+      const selected = new Set(view.selectedTiles!);
+      const placeholders = tileset.visibleTiles.filter(tile => !selected.has(tile));
+      expect(placeholders.length, 'visible parent tiles').toBeGreaterThan(0);
+      expect(placeholders.every(tile => tile.isLoading)).toBe(true);
+
+      version = 3;
+      tileset.reloadAll();
+      const loaded: string[] = [];
+      tileset.subscribe({onTileLoad: tile => void loaded.push(tile.id)});
+      finish.forEach(resolve => resolve());
+      await settle();
+      expect(loaded.filter(id => placeholders.some(tile => tile.id === id))).toEqual([]);
+      expect(placeholders.map(tile => tile.content?.version)).toEqual(placeholders.map(() => 1));
+
+      blocked = false;
+      await loadAll(view, new WebMercatorViewport(VIEW));
+      expect(placeholders.map(tile => tile.content?.version)).toEqual(placeholders.map(() => 3));
+    } finally {
+      view.finalize();
+      tileset.finalize();
+    }
+  });
 });
