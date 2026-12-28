@@ -137,11 +137,15 @@ describe.each(DEVICE_TYPES)('CelestialBodyLayer on %s', type => {
   });
 
   /** 60 bodies with a radius in pixels. Their centers have different positions in their pixels. */
-  const drawSmallBodies = async (radius: number, props: Partial<CelestialBodyLayerProps> = {}) => {
+  const drawSmallBodies = async (
+    radius: number,
+    props: Partial<CelestialBodyLayerProps> = {},
+    polarRadius = radius
+  ) => {
     const fovy = 2;
     const viewState = getOrbitCamera({camera: [0, -1e9, 0], target: [0, 0, 0], height, fovy});
     const pixel = (2e9 * Math.tan(Math.PI / 180)) / height;
-    const radii = {equatorialRadius: radius * pixel, polarRadius: radius * pixel};
+    const radii = {equatorialRadius: radius * pixel, polarRadius: polarRadius * pixel};
     const bodies = Array.from({length: 60}, (_, i) => ({
       radii,
       position: [
@@ -174,6 +178,17 @@ describe.each(DEVICE_TYPES)('CelestialBodyLayer on %s', type => {
   ])('a body with a radius of %f pixels has the correct total coverage', async radius => {
     const {area} = await drawSmallBodies(radius);
     expect(Math.abs(area / (Math.PI * radius * radius) - 1)).toBeLessThan(0.02);
+  });
+
+  // A sphere near the edge of a wide view also shows as an ellipse.
+  test.each([
+    [0.4, 0.2],
+    [0.8, 0.4],
+    [0.3, 0.6],
+    [2, 1]
+  ])('an ellipse with radii of %f and %f pixels has the correct total coverage', async (a, b) => {
+    const {area} = await drawSmallBodies(a, {}, b);
+    expect(Math.abs(area / (Math.PI * a * b) - 1)).toBeLessThan(0.03);
   });
 
   test.each([

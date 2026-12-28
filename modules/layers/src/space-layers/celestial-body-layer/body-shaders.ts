@@ -89,6 +89,8 @@ vec4 celestialBody_getSurfaceColor(vec3 spherePoint) {
  *    of this value over all pixels is PI (r² + 1/12) for a radius r of more than half a pixel. A
  *    factor makes the sum equal to the area of the body. A smaller body gets the outline of a body
  *    with a radius of half a pixel. Thus it does not disappear between the centers of the pixels.
+ *    The body can show as an ellipse. Thus the outline and the factor use the size of the pixel in
+ *    the direction away from the center, and the sum is correct for each direction.
  * 3. Go back along the ray to the surface, and write the depth of that point. The distance comes
  *    from the squared length of the tangent from the camera to the sphere. That value is exact also
  *    for a camera a short distance above the surface. On the outer half pixel of the edge, the ray does not touch the sphere, and the nearest point gives the depth.
@@ -132,7 +134,8 @@ void main() {
   float radius = 1.0 / sqrt(pixelArea);
   float edge = max(1.0, 0.5 * pixelSize);
   float coverage = clamp(0.5 + (edge - distanceToCenter) / pixelSize, 0.0, 1.0);
-  coverage *= radius > 0.5 ? 1.0 / (1.0 + pixelArea / 12.0) : 3.0 * radius * radius;
+  float pixelSizeSquared = pixelSize * pixelSize;
+  coverage *= pixelSize < 2.0 ? 1.0 / (1.0 + pixelSizeSquared / 12.0) : 3.0 / pixelSizeSquared;
   float halfChord = sqrt(max(0.0, 1.0 - distanceToCenter * distanceToCenter) / lengthSquared);
 
   float inner = clamp(distanceToCenter - 0.5 * pixelSize, -1.0, 1.0);
@@ -196,9 +199,9 @@ struct CelestialBodyFragment {
   let radius = 1.0 / sqrt(pixelArea);
   let edge = max(1.0, 0.5 * pixelSize);
   let coverage = clamp(0.5 + (edge - distanceToCenter) / pixelSize, 0.0, 1.0) * select(
-    3.0 * radius * radius,
-    1.0 / (1.0 + pixelArea / 12.0),
-    radius > 0.5
+    3.0 / (pixelSize * pixelSize),
+    1.0 / (1.0 + pixelSize * pixelSize / 12.0),
+    pixelSize < 2.0
   );
   let halfChord = sqrt(max(0.0, 1.0 - distanceToCenter * distanceToCenter) / lengthSquared);
 

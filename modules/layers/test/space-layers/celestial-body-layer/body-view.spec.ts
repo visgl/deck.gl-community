@@ -19,6 +19,17 @@ const camera = viewport.cameraPosition;
 const getView = (position: NumberArray3) =>
   getBodyView(viewport, {position, radii: SATURN, orientation: TILT})!;
 
+test('a very large far value does not hide the body', () => {
+  // The projection matrix has the same value for this far value as for an unlimited view.
+  const view = new OrbitView({near: 2 ** -44, far: 2 ** 10});
+  const wideViewport = view.makeViewport({width, height, viewState})!;
+  expect(wideViewport.projectionMatrix[10]).toBe(-1);
+  const body = {position: [0, 0, 0] as NumberArray3, radii: SATURN, orientation: TILT};
+  const bodyView = getBodyView(wideViewport, body)!;
+  expect(getSurfacePoint(bodyView, 0, 0)).not.toBeNull();
+  expect(Number.isFinite(Math.fround(bodyView.depthRange[3]))).toBe(true);
+});
+
 describe('getClipBounds', () => {
   test.each([
     {name: 'in the middle', position: [0, 0, 0]},

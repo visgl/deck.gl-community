@@ -32,6 +32,9 @@ export type BodyView = {
   depthRange: [number, number, number, number];
 };
 
+/** A distance that is larger than each distance in a scene, and that float32 can show. */
+const UNLIMITED = 1e30;
+
 /**
  * Calculates the camera relative to a body in float64. The results are small enough for float32,
  * also when the body and the camera are far from the scene center.
@@ -78,7 +81,10 @@ export function getBodyView(viewport: Viewport, body: BodyPlacement): BodyView |
       0.5 - 0.5 * projection[10],
       (-0.5 * projection[14]) / unitsPerRadius,
       projection[14] / (projection[10] - 1) / unitsPerRadius,
-      projection[14] / (projection[10] + 1) / unitsPerRadius
+      // The GPU gets this matrix in float32. If the value is -1 there, `far` does not clip a mesh.
+      Math.fround(projection[10]) < -1
+        ? projection[14] / (projection[10] + 1) / unitsPerRadius
+        : UNLIMITED
     ]
   };
 }

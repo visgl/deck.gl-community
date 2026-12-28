@@ -137,6 +137,21 @@ test('a camera inside a body gives a positive near value', () => {
   expect(Number.isFinite(far)).toBe(true);
 });
 
+test('a camera inside a body still sees a second body', () => {
+  const viewState = getOrbitCamera({camera: [0, 0, 0], target: [0, 1.5e11, 0], height});
+  const around = {
+    position: [0, 0, 0] as [number, number, number],
+    radii: {equatorialRadius: 10, polarRadius: 10}
+  };
+  const second = {
+    position: [0, 1e5, 0] as [number, number, number],
+    radii: {equatorialRadius: 1e3, polarRadius: 1e3}
+  };
+  const {near} = getClipDistances({viewState, height, bodies: [around, second]});
+  expect(near * getUnit(viewState)).toBeLessThan(9.9e4);
+  expect(near).toBe(getClipDistances({viewState, height, bodies: [second]}).near);
+});
+
 test('near is half of the altitude above the pole of a flattened body', () => {
   const saturn = {equatorialRadius: 60268000, polarRadius: 54364000};
   const altitude = 3e6;

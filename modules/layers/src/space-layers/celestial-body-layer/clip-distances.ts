@@ -37,7 +37,7 @@ export type ClipDistancesOptions = {
 
 /** Largest `near` as a part of the camera distance: the `OrbitView` default of 0.1 at fovy 50. */
 const MAXIMUM_NEAR = 0.1 * 2 * Math.tan((25 * Math.PI) / 180);
-/** `near` for a camera inside a body, in view units. */
+/** Largest `near` for a camera inside a body, in view units. */
 const NEAR_INSIDE_BODY = 2 ** -20;
 /** The `OrbitView` default for `far`. */
 const MINIMUM_FAR = 1000;
@@ -70,6 +70,7 @@ export function getClipDistances(options: ClipDistancesOptions): {near: number; 
   const unitsPerMeter = 2 ** viewState.zoom / height;
   const cameraDistance = 0.5 / Math.tan((fovy * Math.PI) / 360);
 
+  let isInsideBody = false;
   let nearest = Infinity;
   let farthest = 0;
   for (const {position, radii, orientation} of bodies) {
@@ -84,7 +85,12 @@ export function getClipDistances(options: ClipDistancesOptions): {near: number; 
       Math.sqrt(Math.max(0, distance * distance - poleOffset * poleOffset)) / equatorialRadius,
       poleOffset / polarRadius
     );
-    nearest = Math.min(nearest, (scaledDistance - 1) * Math.min(equatorialRadius, polarRadius));
+    const surfaceDistance = (scaledDistance - 1) * Math.min(equatorialRadius, polarRadius);
+    if (surfaceDistance > 0) {
+      nearest = Math.min(nearest, surfaceDistance);
+    } else {
+      isInsideBody = true;
+    }
     farthest = Math.max(farthest, distance + Math.max(equatorialRadius, polarRadius));
   }
   for (const list of points) {
@@ -108,13 +114,13 @@ export function getClipDistances(options: ClipDistancesOptions): {near: number; 
       (1 + Math.abs(projection[9])) / projection[5]
     );
   const near = Math.min(
-    MAXIMUM_NEAR * cameraDistance,
+    isInsideBody ? NEAR_INSIDE_BODY : MAXIMUM_NEAR * cameraDistance,
     nearest * unitsPerMeter * Math.min(0.5, cornerPart)
   );
   // The margin keeps the farthest point away from the clipping plane.
   const far = Math.max(MINIMUM_FAR, farthest * unitsPerMeter * 1.01);
   return {
-    near: near > 0 ? 2 ** Math.floor(Math.log2(near)) : NEAR_INSIDE_BODY,
+    near: 2 ** Math.floor(Math.log2(near)),
     far: 2 ** Math.ceil(Math.log2(far))
   };
 }
