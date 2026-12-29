@@ -16,6 +16,10 @@ This page lists module additions and major changes in each release. For detailed
   The night side is strong from space and fades out as the camera descends.
   The default halo fades to zero 100 km above the surface. Set `atmosphere: {haloHeight: 0}`
   on `SkyLayer` to keep just the thin limb and night shading.
+- **layers:** experimental [getLineOfSight](./modules/layers/api-reference/get-line-of-sight.md)
+  tests which targets an observer sees over a terrain, on the CPU. It returns the status, the
+  clearance and the first obstruction of each line. Import it from
+  `@deck.gl-community/layers/analysis`.
 
 ## v10.0.0-alpha.4
 

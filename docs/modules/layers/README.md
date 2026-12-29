@@ -32,6 +32,7 @@ npm install @deck.gl-community/layers
 | `@deck.gl-community/layers/wind-layers/wind-effect` | [Scene wind and WindExtension](./api-reference/wind-effect.md) |
 | `@deck.gl-community/layers/source-layers` | [SourceLayer](./api-reference/source-layer.md) and specialized layers for loaders.gl image, vector, raster, point cloud, and tiled data sources |
 | `@deck.gl-community/layers/splat-layers` | [Gaussian splat layers and source utilities](./api-reference/splat-layer.md) |
+| `@deck.gl-community/layers/analysis` | [getLineOfSight](./api-reference/get-line-of-sight.md) (experimental): which targets an observer sees over a terrain |
 | `@deck.gl-community/layers/space-layers` | [OrbitLayer](./api-reference/orbit-layer.md) (experimental): satellites from GP element sets, with SGP4 propagation |
 
 The package root also exports the common layers and tree renderer. The geo overview lists
@@ -48,6 +49,7 @@ Community layer extensions are available from `@deck.gl-community/layers/extensi
 - [Coit RAD scene](/examples/layers/coit)
 - [FlameTrailLayer](/examples/layers/flame-trail)
 - [EdgeMarkerLayer](/examples/layers/edge-markers)
+- [Line of sight](/examples/layers/line-of-sight)
 - [VolumetricVideoLayer](/examples/layers/volumetric-video)
 - [Path outline, marker, and dependency arrow](/examples/layers/path-outline-and-markers)
 - [SkyboxLayer MapView](/examples/sky-layers/skybox-map-view)

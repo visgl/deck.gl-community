@@ -32,6 +32,11 @@
       "require": "./dist/index.cjs",
       "import": "./dist/index.js"
     },
+    "./analysis": {
+      "types": "./dist/analysis/index.d.ts",
+      "require": "./dist/analysis/index.cjs",
+      "import": "./dist/analysis/index.js"
+    },
     "./common-layers": {
       "types": "./dist/common-layers/index.d.ts",
       "require": "./dist/common-layers/index.cjs",

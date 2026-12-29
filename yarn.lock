@@ -751,6 +751,21 @@ __metadata:
   languageName: unknown
   linkType: soft
 
+"@deck.gl-community/example-line-of-sight@workspace:examples/layers/line-of-sight":
+  version: 0.0.0-use.local
+  resolution: "@deck.gl-community/example-line-of-sight@workspace:examples/layers/line-of-sight"
+  dependencies:
+    "@deck.gl-community/layers": "workspace:*"
+    "@deck.gl-community/panels": "workspace:*"
+    "@deck.gl-community/widgets": "workspace:*"
+    "@deck.gl/core": "npm:10.0.0"
+    "@deck.gl/layers": "npm:10.0.0"
+    "@deck.gl/widgets": "npm:10.0.0"
+    "@luma.gl/core": "npm:^10.0.6"
+    vite: "npm:^7.3.1"
+  languageName: unknown
+  linkType: soft
+
 "@deck.gl-community/example-pattern-fills@workspace:examples/layers/pattern-fills":
   version: 0.0.0-use.local
   resolution: "@deck.gl-community/example-pattern-fills@workspace:examples/layers/pattern-fills"

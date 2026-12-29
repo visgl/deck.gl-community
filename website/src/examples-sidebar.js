@@ -29,6 +29,11 @@ const sidebars = {
     },
     {
       type: 'category',
+      label: '@deck.gl-community/layers/analysis',
+      items: ['layers/line-of-sight']
+    },
+    {
+      type: 'category',
       label: '@deck.gl-community/layers/common-layers',
       items: [
         'layers/animated-blocks',

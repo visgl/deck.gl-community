@@ -93,6 +93,11 @@
           },
           {
             "type": "category",
+            "label": "Analysis",
+            "items": ["modules/layers/api-reference/get-line-of-sight"]
+          },
+          {
+            "type": "category",
             "label": "Geo",
             "link": {
               "type": "doc",
