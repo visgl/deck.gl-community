@@ -19,6 +19,7 @@ import type {TreeType} from './tree-layer';
 import {
   getTreeDeckShadowWgsl,
   getTreeShadowWgsl,
+  getTreeViewshedWgsl,
   treeUnshadowedWgsl
 } from './tree-photoreal-shadow-wgsl';
 import {
@@ -491,8 +492,9 @@ export abstract class TreePhotorealPrimitiveLayer<DataT = unknown> extends Layer
     const merged = super.getShaders(shaders) as {modules: ShaderModule[]; plugins: ShaderPlugin[]};
     if (this.context.device.type === 'webgpu') {
       // deck.gl 10's LightingEffect adds the `deckShadowMap` plugin; a custom effect may add
-      // deck.gl's deprecated `shadow` module instead.
+      // deck.gl's deprecated `shadow` module instead. `ViewshedEffect` adds the `viewshed` plugin.
       const deckShadowMap = merged.plugins.find(plugin => plugin.name === 'deckShadowMap')?.module;
+      const viewshed = merged.plugins.find(plugin => plugin.name === 'viewshed')?.module;
       const shadow =
         merged.plugins.find(plugin => plugin.name === 'shadow')?.module ??
         merged.modules.find(module => module.name === 'shadow');
@@ -500,9 +502,11 @@ export abstract class TreePhotorealPrimitiveLayer<DataT = unknown> extends Layer
         ...merged.modules.filter(module => module.name !== 'shadow'),
         deckShadowMap
           ? getTreeDeckShadowWgsl(deckShadowMap)
-          : shadow && this.readsShadowMaps()
-            ? getTreeShadowWgsl(shadow)
-            : treeUnshadowedWgsl
+          : viewshed
+            ? getTreeViewshedWgsl(viewshed)
+            : shadow && this.readsShadowMaps()
+              ? getTreeShadowWgsl(shadow)
+              : treeUnshadowedWgsl
       ];
       return {
         ...merged,

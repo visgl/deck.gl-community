@@ -204,7 +204,7 @@ export function getSkyBodyClipPosition(
 }
 
 const SOURCE = /* wgsl */ `
-struct SkyVertex { @builtin(position) position: vec4f, @location(0) coordinate: vec2f };
+struct SkyVertex { @builtin(position) position: vec4f, @location(0) coordinate: vec2f, };
 @vertex fn vertexMain(@location(0) corner: vec2f) -> SkyVertex {
   var output: SkyVertex;
   output.position = vec4f(skyBody.center.xy + corner * skyBody.offset, 1.0, 1.0);

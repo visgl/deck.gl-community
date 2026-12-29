@@ -141,6 +141,8 @@ describe('shadow caster pass detection', () => {
   it('recognizes deck.gl 10 and deprecated-module caster passes', () => {
     expect(isShadowCasterPass({deckShadowMap: {caster: 1}})).toBe(true);
     expect(isShadowCasterPass({shadow: {drawToShadowMap: true}})).toBe(true);
+    expect(isShadowCasterPass({viewshed: {caster: 1}})).toBe(true);
+    expect(isShadowCasterPass({viewshed: {caster: 0}})).toBe(false);
     expect(isShadowCasterPass({deckShadowMap: {caster: 0}, shadow: {drawToShadowMap: false}})).toBe(
       false
     );

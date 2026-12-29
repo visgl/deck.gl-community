@@ -58,7 +58,7 @@ export function getSkyViewUniforms(viewport: Viewport, coordinateOrigin: Readonl
 }
 
 export const SKY_VERTEX_SOURCE = /* wgsl */ `
-struct SkyViewVertex { @builtin(position) position: vec4f, @location(0) direction: vec3f };
+struct SkyViewVertex { @builtin(position) position: vec4f, @location(0) direction: vec3f, };
 @vertex fn vertexMain(@builtin(vertex_index) index: u32) -> SkyViewVertex {
   let positions = array<vec2f, 3>(vec2f(-1.0, -1.0), vec2f(3.0, -1.0), vec2f(-1.0, 3.0));
   let corner = positions[index];

@@ -250,8 +250,9 @@ export class SplatPrimitiveLayer<DataT = unknown> extends Layer<
     const mode = shaderModuleProps.splat?.mode ?? 0;
     if (isShadowCasterPass(shaderModuleProps)) {
       // Casters draw straight into the shadow map, without the optical resolve. The WGSL shader
-      // has no light-space footprint, so splats cast shadows on WebGL2 only.
-      if (this.context.device.type === 'webgpu') return;
+      // has no light-space footprint, so splats cast shadows on WebGL2 only. The GLSL footprint is
+      // orthographic, and the depth maps of ViewshedEffect are perspective views.
+      if (this.context.device.type === 'webgpu' || shaderModuleProps.viewshed?.caster) return;
     } else if (!pickingActive && mode === 0) {
       if (shaderModuleProps.splat?.resolve)
         this.state.effect.resolve(renderPass, shaderModuleProps.project.viewport.id);

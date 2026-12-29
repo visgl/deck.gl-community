@@ -288,7 +288,7 @@ fn treeCropRankAt(crop: u32, growth: f32) -> f32 {
   let detail = 1.0 - smoothstep(0.008, 0.04, footprint);
   let color = input.color * (1.0 + (pore - 0.5) * detail * 0.16);
   return treeOutput(treeShadeMaterial(color, normal, input.commonPosition, 0.86, ${flower ? '0.24' : '0.0'}),
-    layer.opacity, input.pickingColor);
+    layer.opacity, input.pickingColor, input.commonPosition, normal);
 }
 `
   };
