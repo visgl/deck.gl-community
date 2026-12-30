@@ -34,11 +34,11 @@
     "typescript": "6.0.3"
   },
   "dependencies": {
-    "@deck.gl/core": "10.0.0-rc.2",
-    "@deck.gl/google-maps": "10.0.0-rc.2",
-    "@deck.gl/json": "10.0.0-rc.2",
-    "@deck.gl/mapbox": "10.0.0-rc.2",
-    "@deck.gl/widgets": "10.0.0-rc.2",
+    "@deck.gl/core": "10.0.0",
+    "@deck.gl/google-maps": "10.0.0",
+    "@deck.gl/json": "10.0.0",
+    "@deck.gl/mapbox": "10.0.0",
+    "@deck.gl/widgets": "10.0.0",
     "@loaders.gl/core": "^5.0.10",
     "@loaders.gl/graphs": "^5.0.10",
     "@loaders.gl/pointclouds": "^5.0.10",

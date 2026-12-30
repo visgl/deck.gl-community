@@ -90,6 +90,11 @@ try {
         0
       );
       assert(brightSurface > 1000, 'The sunlit Earth hemisphere renders above the background');
+      const halo = page.getByLabel('Halo', {exact: true});
+      assert.equal(await halo.isChecked(), true, 'The Earth halo is on by default');
+      await halo.uncheck();
+      assert(differences(surface, await screenshot()) > 1000, 'The halo adds a visible glow');
+      await halo.check();
       await page.getByLabel('Clouds', {exact: true}).check();
       await page.evaluate(() => {
         window.globeCloudScene.diagnostics.time += 40;
