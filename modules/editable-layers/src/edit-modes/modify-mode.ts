@@ -27,7 +27,6 @@ import {
   DraggingEvent,
   GuideFeatureCollection,
   EditHandleFeature,
-  GuideFeature,
   Viewport
 } from './types';
 import {GeoJsonEditMode} from './geojson-edit-mode';
@@ -36,42 +35,52 @@ import {EditModeCoordinateSystem} from './coordinate-system';
 import {SnappableEditMode} from './snappable-edit-mode';
 import {DragSnappingStrategy} from './snapping/drag-snapping-strategy';
 
-export class ModifyMode extends GeoJsonEditMode implements SnappableEditMode {
-  // eslint-disable-next-line complexity
-  getGuides(props: ModeProps<SimpleFeatureCollection>): GuideFeatureCollection {
-    const handles: GuideFeature[] = [];
-
-    const {data, lastPointerMoveEvent} = props;
-    const {features} = data;
-    const picks = lastPointerMoveEvent && lastPointerMoveEvent.picks;
-    const mapCoords = lastPointerMoveEvent && lastPointerMoveEvent.mapCoords;
-
-    for (const index of props.selectedIndexes) {
-      if (index < features.length) {
-        const {geometry} = features[index];
-        handles.push(...getEditHandlesForGeometry(geometry, index));
-      } else {
-        console.warn(`selectedFeatureIndexes out of range ${index}`); // eslint-disable-line no-console,no-undef
+/** Builds the fixed part of a ModifyMode selection in feature and position order. */
+export function getExistingGuides(
+  {features}: SimpleFeatureCollection,
+  selectedIndexes: number[]
+): GuideFeatureCollection {
+  const handles: EditHandleFeature[] = [];
+  for (const index of selectedIndexes) {
+    if (index < features.length) {
+      const {geometry} = features[index];
+      // Spreading a large geometry into push can exceed the engine's argument limit.
+      for (const handle of getEditHandlesForGeometry(geometry, index)) {
+        handles.push(handle);
       }
+    } else {
+      console.warn(`selectedFeatureIndexes out of range ${index}`); // eslint-disable-line no-console,no-undef
     }
+  }
 
+  return {type: 'FeatureCollection', features: handles};
+}
+
+export class ModifyMode extends GeoJsonEditMode implements SnappableEditMode {
+  /** Appends the current insertion point without mutating the selection's existing guides. */
+  getGuides(
+    props: ModeProps<SimpleFeatureCollection>,
+    existingGuides = getExistingGuides(props.data, props.selectedIndexes)
+  ): GuideFeatureCollection {
+    const {picks, mapCoords} = props.lastPointerMoveEvent || {};
     // intermediate edit handle
     if (picks && picks.length && mapCoords) {
       const existingEditHandle = getPickedExistingEditHandle(picks);
       // don't show intermediate point when too close to an existing edit handle
       const featureAsPick = !existingEditHandle && picks.find(pick => !pick.isGuide);
 
-      // is the feature in the pick selected
+      // A shallow copy of the picked feature still represents the same edge.
+      const feature = featureAsPick && props.data.features[featureAsPick.index];
       if (
         featureAsPick &&
-        !featureAsPick.object.geometry.type.includes('Point') &&
-        !(
-          props.modeConfig?.lockRectangles && featureAsPick.object.properties.shape === 'Rectangle'
-        ) &&
+        feature &&
+        feature.geometry === featureAsPick.object?.geometry &&
+        !feature.geometry.type.includes('Point') &&
+        !(props.modeConfig?.lockRectangles && feature.properties?.shape === 'Rectangle') &&
         props.selectedIndexes.includes(featureAsPick.index)
       ) {
         const {nearestPoint: intermediatePoint, positionIndexPrefix} = findNearestPointOnGeometry(
-          featureAsPick.object,
+          feature,
           mapCoords,
           props.modeConfig?.viewport,
           props.coordinateSystem,
@@ -82,7 +91,7 @@ export class ModifyMode extends GeoJsonEditMode implements SnappableEditMode {
             geometry: {coordinates: position},
             properties: {index}
           } = intermediatePoint;
-          handles.push({
+          const intermediate: EditHandleFeature = {
             type: 'Feature',
             properties: {
               guideType: 'editHandle',
@@ -94,15 +103,16 @@ export class ModifyMode extends GeoJsonEditMode implements SnappableEditMode {
               type: 'Point',
               coordinates: position
             }
-          });
+          };
+          return {
+            type: 'FeatureCollection',
+            features: existingGuides.features.concat(intermediate)
+          };
         }
       }
     }
 
-    return {
-      type: 'FeatureCollection',
-      features: handles
-    };
+    return existingGuides;
   }
 
   getNearestPoint(

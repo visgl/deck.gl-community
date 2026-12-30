@@ -381,102 +381,55 @@ export function getPickedEditHandles(picks: Pick[] | null | undefined): EditHand
   return handles;
 }
 
+/** Returns a handle for each editable position, omitting polygon ring closures. */
 export function getEditHandlesForGeometry(
   geometry: SimpleGeometry,
   featureIndex: number,
   editHandleType: EditHandleType = 'existing'
 ): EditHandleFeature[] {
-  let handles: EditHandleFeature[] = [];
+  const handles: EditHandleFeature[] = [];
+
+  function appendPositions(coordinates: Position[], prefix: number[], closed = false) {
+    const length = closed ? coordinates.length - 1 : coordinates.length;
+    for (let i = 0; i < length; i++) {
+      appendHandle(coordinates[i], [...prefix, i]);
+    }
+  }
+
+  function appendHandle(position: Position, positionIndexes: number[]) {
+    handles.push({
+      type: 'Feature',
+      properties: {guideType: 'editHandle', positionIndexes, featureIndex, editHandleType},
+      geometry: {type: 'Point', coordinates: position}
+    });
+  }
 
   switch (geometry.type) {
     case 'Point':
-      // positions are not nested
-      handles = [
-        {
-          type: 'Feature',
-          properties: {
-            guideType: 'editHandle',
-            editHandleType,
-            positionIndexes: [],
-            featureIndex
-          },
-          geometry: {
-            type: 'Point',
-            coordinates: geometry.coordinates
-          }
-        }
-      ];
+      appendHandle(geometry.coordinates, []);
       break;
     case 'MultiPoint':
     case 'LineString':
-      // positions are nested 1 level
-      handles = handles.concat(
-        getEditHandlesForCoordinates(geometry.coordinates, [], featureIndex, editHandleType)
-      );
+      appendPositions(geometry.coordinates, []);
       break;
     case 'Polygon':
     case 'MultiLineString':
-      // positions are nested 2 levels
       for (let a = 0; a < geometry.coordinates.length; a++) {
-        handles = handles.concat(
-          getEditHandlesForCoordinates(geometry.coordinates[a], [a], featureIndex, editHandleType)
-        );
-        if (geometry.type === 'Polygon') {
-          // Don't repeat the first/last handle for Polygons
-          handles = handles.slice(0, -1);
-        }
+        appendPositions(geometry.coordinates[a], [a], geometry.type === 'Polygon');
       }
-
       break;
     case 'MultiPolygon':
-      // positions are nested 3 levels
       for (let a = 0; a < geometry.coordinates.length; a++) {
         for (let b = 0; b < geometry.coordinates[a].length; b++) {
-          handles = handles.concat(
-            getEditHandlesForCoordinates(
-              geometry.coordinates[a][b],
-              [a, b],
-              featureIndex,
-              editHandleType
-            )
-          );
-          // Don't repeat the first/last handle for Polygons
-          handles = handles.slice(0, -1);
+          appendPositions(geometry.coordinates[a][b], [a, b], true);
         }
       }
-
       break;
     default:
       throw Error(`Unhandled geometry type: ${(geometry as {type: string}).type}`);
   }
 
   return handles;
-}
-
-function getEditHandlesForCoordinates(
-  coordinates: any[],
-  positionIndexPrefix: number[],
-  featureIndex: number,
-  editHandleType: EditHandleType = 'existing'
-): EditHandleFeature[] {
-  const editHandles: EditHandleFeature[] = [];
-  for (let i = 0; i < coordinates.length; i++) {
-    const position = coordinates[i] as Position;
-    editHandles.push({
-      type: 'Feature',
-      properties: {
-        guideType: 'editHandle',
-        positionIndexes: [...positionIndexPrefix, i],
-        featureIndex,
-        editHandleType
-      },
-      geometry: {
-        type: 'Point',
-        coordinates: position
-      }
-    });
-  }
-  return editHandles;
 }
 
 /**

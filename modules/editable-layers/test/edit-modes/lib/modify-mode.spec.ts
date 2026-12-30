@@ -3,6 +3,7 @@
 // Copyright (c) vis.gl contributors
 
 import {beforeEach, describe, test, it, expect, vi} from 'vitest';
+import {CompositeMode} from '../../../src/edit-modes/composite-mode';
 import {ModifyMode} from '../../../src/edit-modes/modify-mode';
 import {DrawRectangleUsingThreePointsMode} from '../../../src/edit-modes/draw-rectangle-using-three-points-mode';
 import {Pick, ModeProps} from '../../../src/edit-modes/types';
@@ -562,6 +563,27 @@ describe('getGuides()', () => {
     const guides = mode.getGuides(props);
 
     expect(guides).toMatchSnapshot();
+  });
+
+  it.each([
+    new ModifyMode(),
+    new CompositeMode([new ModifyMode()])
+  ])('preserves every handle when a selected LineString exceeds the argument limit (%#)', mode => {
+    const count = 150_000;
+    lineStringFeature.geometry.coordinates = Array.from({length: count}, (_, i) => [i / count, 0]);
+    const props = createFeatureCollectionProps({
+      data: {type: 'FeatureCollection', features: [pointFeature, lineStringFeature]},
+      selectedIndexes: [0, 1]
+    });
+
+    const {features} = mode.getGuides(props);
+
+    expect(features).toHaveLength(count + 1);
+    expect(features[0].properties).toMatchObject({featureIndex: 0});
+    expect(features[count].properties).toMatchObject({
+      featureIndex: 1,
+      positionIndexes: [count - 1]
+    });
   });
 
   it('gets edit handles for Polygon', () => {
