@@ -2,21 +2,38 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {featureCollection} from '@turf/helpers';
-import {BasePointerEvent, PointerMoveEvent, ModeProps, StartDraggingEvent} from './types';
-import {SimpleFeatureCollection} from '../utils/geojson-types';
+import type {
+  BasePointerEvent,
+  DraggingEvent,
+  PointerMoveEvent,
+  ModeProps,
+  StartDraggingEvent,
+  StopDraggingEvent
+} from './types';
+import type {SimpleFeatureCollection} from '../utils/geojson-types';
+import type {GeoJsonEditMode} from './geojson-edit-mode';
 import {TranslateMode} from './translate-mode';
 import {ScaleMode} from './scale-mode';
 import {RotateMode} from './rotate-mode';
 
 import {CompositeMode} from './composite-mode';
-import {GeoJsonEditMode} from './geojson-edit-mode';
+import {getPickedEditHandle} from './utils';
 import {SnappableMode} from './snappable-mode';
-import {SnappingStrategy} from './snapping/snapping-strategy';
+import type {SnappingStrategy} from './snapping/snapping-strategy';
 
+/** Translates a selection or resizes or rotates it from the handle pressed at drag start. */
 export class TransformMode extends CompositeMode {
+  private readonly transforms: {translate: SnappableMode; scale: ScaleMode; rotate: RotateMode};
+  private activeTransform?: GeoJsonEditMode;
+
   constructor() {
-    super([new SnappableMode(new TranslateMode()), new ScaleMode(), new RotateMode()]);
+    const transforms = {
+      translate: new SnappableMode(new TranslateMode()),
+      scale: new ScaleMode(),
+      rotate: new RotateMode()
+    };
+    super(Object.values(transforms));
+    this.transforms = transforms;
   }
 
   /** Translation already applies its own snapping policy inside this composite. */
@@ -25,6 +42,10 @@ export class TransformMode extends CompositeMode {
   }
 
   handlePointerMove(event: PointerMoveEvent, props: ModeProps<SimpleFeatureCollection>) {
+    if (this.activeTransform) {
+      this.activeTransform.handlePointerMove(event, props);
+      return;
+    }
     let updatedCursor: string | null = null;
     super.handlePointerMove(event, {
       ...props,
@@ -41,55 +62,50 @@ export class TransformMode extends CompositeMode {
   }
 
   handleStartDragging(event: StartDraggingEvent, props: ModeProps<SimpleFeatureCollection>) {
-    let scaleMode: ScaleMode | null = null;
-    let translateMode: GeoJsonEditMode | null = null;
-    const filteredModes: GeoJsonEditMode[] = [];
-
-    if (event.picks.length) {
-      event.cancelPan();
+    // A missing release must not leave a previous drag or its guides active.
+    if (this.activeTransform) {
+      this.handleKeyUp({key: 'Escape'} as KeyboardEvent, {...props, onEdit: () => {}});
     }
-
-    // If the user selects a scaling edit handle that overlaps with part of the selected feature,
-    // it is possible for both scale and translate actions to be triggered. This logic prevents
-    // this simultaneous action trigger from happening by putting a higher priority on scaling
-    // since the user needs to be more precise to hover over a scaling edit handle.
-    this._modes.forEach(mode => {
-      if (mode instanceof SnappableMode && mode._wrappedMode instanceof TranslateMode) {
-        translateMode = mode;
-      } else {
-        if (mode instanceof ScaleMode) {
-          scaleMode = mode;
-        }
-        filteredModes.push(mode);
-      }
-    });
-
-    if (scaleMode instanceof ScaleMode && !scaleMode.isEditHandleSelected()) {
-      filteredModes.push(translateMode);
+    // A handle wins over the shape underneath it for the entire drag.
+    const picks = event.pointerDownPicks ?? event.picks;
+    const type = getPickedEditHandle(picks)?.properties.editHandleType;
+    if (type === 'scale' || type === 'rotate') {
+      this.activeTransform = this.transforms[type];
+    } else if (this.isSelectionPicked(picks, props)) {
+      this.activeTransform = this.transforms.translate;
     }
+    this.activeTransform?.handleStartDragging(event, props);
+  }
 
-    filteredModes.filter(Boolean).forEach(mode => mode.handleStartDragging(event, props));
+  handleDragging(event: DraggingEvent, props: ModeProps<SimpleFeatureCollection>) {
+    this.activeTransform?.handleDragging(event, props);
+  }
+
+  handleStopDragging(event: StopDraggingEvent, props: ModeProps<SimpleFeatureCollection>) {
+    const active = this.activeTransform;
+    this.activeTransform = undefined;
+    active?.handleStopDragging(event, props);
+  }
+
+  handleKeyUp(event: KeyboardEvent, props: ModeProps<SimpleFeatureCollection>) {
+    if (event.key === 'Escape' && this.activeTransform) {
+      const active = this.activeTransform;
+      this.activeTransform = undefined;
+      active.handleKeyUp(event, props);
+      return;
+    }
+    super.handleKeyUp(event, props);
   }
 
   getGuides(props: ModeProps<SimpleFeatureCollection>) {
-    let compositeGuides = super.getGuides(props);
-    const rotateMode = (this._modes || []).find(mode => mode instanceof RotateMode);
-
-    if (rotateMode instanceof RotateMode) {
-      const nonEnvelopeGuides = compositeGuides.features.filter(guide => {
-        const {editHandleType, mode} = (guide.properties as any) || {};
-        // Both scale and rotate modes have the same enveloping box as a guide - only need one
-        const guidesToFilterOut = [mode];
-        // Do not render scaling edit handles if rotating
-        if (rotateMode.getIsRotating()) {
-          guidesToFilterOut.push(editHandleType);
-        }
-        return !guidesToFilterOut.includes('scale');
-      });
-
-      // @ts-expect-error turf types
-      compositeGuides = featureCollection(nonEnvelopeGuides);
-    }
-    return compositeGuides;
+    const guides = super.getGuides(props);
+    const rotating = this.transforms.rotate.getIsRotating();
+    // Both modes draw the same envelope. Hide scale handles while rotating.
+    guides.features = guides.features.filter(({properties}) => {
+      if (!properties) return true;
+      if ('mode' in properties && properties.mode === 'scale') return false;
+      return !(rotating && 'editHandleType' in properties && properties.editHandleType === 'scale');
+    });
+    return guides;
   }
 }

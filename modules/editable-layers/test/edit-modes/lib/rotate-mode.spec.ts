@@ -76,3 +76,25 @@ test('Selected polygon feature without edit handle picks cannot be rotated', () 
   mockRotate([], props);
   expect(mockOnEdit).toHaveBeenCalledTimes(0);
 });
+
+test('a background press after a lost release leaves rotation and panning alone', () => {
+  const props = createFeatureCollectionProps({selectedIndexes: [2]});
+  const handle = rotateMode
+    .getGuides(props)
+    .features.find(
+      ({properties}) =>
+        properties.guideType === 'editHandle' && properties.editHandleType === 'rotate'
+    );
+  const first = createStartDraggingEvent([1, 2], [1, 1]);
+  first.pointerDownPicks = [{index: 0, isGuide: true, object: handle}];
+  rotateMode.handleStartDragging(first, props);
+  expect(first.cancelPan).toHaveBeenCalledOnce();
+
+  const next = createStartDraggingEvent([3, 4], [2, 3]);
+  next.pointerDownPicks = [];
+  rotateMode.handleStartDragging(next, props);
+  rotateMode.handleDragging(next, props);
+  rotateMode.handleStopDragging(createStopDraggingEvent([4, 5], [2, 3]), props);
+  expect(props.onEdit).not.toHaveBeenCalled();
+  expect(next.cancelPan).not.toHaveBeenCalled();
+});

@@ -77,6 +77,28 @@ test('Selected polygon feature without edit handle picks cannot be scaled', () =
   expect(mockOnEdit).toHaveBeenCalledTimes(0);
 });
 
+test('a background press after a lost scale release lets the map pan', () => {
+  const props = createFeatureCollectionProps({selectedIndexes: [2]});
+  const handle = transformMode
+    .getGuides(props)
+    .features.find(
+      ({properties}) =>
+        properties.guideType === 'editHandle' && properties.editHandleType === 'scale'
+    );
+  const first = createStartDraggingEvent([1, 2], [1, 1]);
+  first.pointerDownPicks = [{index: 0, isGuide: true, object: handle}];
+  transformMode.handleStartDragging(first, props);
+  expect(first.cancelPan).toHaveBeenCalledOnce();
+
+  const next = createStartDraggingEvent([3, 4], [2, 3]);
+  next.pointerDownPicks = [];
+  transformMode.handleStartDragging(next, props);
+  transformMode.handleDragging(next, props);
+  transformMode.handleStopDragging(createStopDraggingEvent([4, 5], [2, 3]), props);
+  expect(next.cancelPan).not.toHaveBeenCalled();
+  expect(props.onEdit).not.toHaveBeenCalled();
+});
+
 function roundNumbers(obj: any, precision = 8): any {
   // deep traverse obj and round numbers
   if (typeof obj === 'number') return parseFloat(obj.toFixed(precision));
