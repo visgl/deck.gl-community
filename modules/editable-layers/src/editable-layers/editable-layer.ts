@@ -517,35 +517,50 @@ export abstract class EditableLayer<
     }
     // Keep controller pans in input order. Even a known miss can move the camera
     // before the previous gesture has finished reading its press.
-    const controller = Boolean(this._hasController(press));
     const source = event.srcEvent as MouseEvent;
-    state.blockPan =
+    const canEdit =
       this.props.visible &&
       this._isEditing() &&
-      (source.buttons === undefined || source.buttons === 1) &&
-      (this._ownsPointerDown(source, press) || (controller && state.inputQueue.busy));
-    if (state.blockPan) event.stopImmediatePropagation();
-    // Deck's controller can wait for the rendered hit. Keep the original sequence
-    // even if the release arrives first. Native maps already decided at mousedown.
-    const pending = state.blockPan && controller ? [event] : null;
+      (source.buttons === undefined || source.buttons === 1);
+    const claimed = canEdit && this._ownsPointerDown(source, press);
+    const pending =
+      canEdit && this._hasController(press) && (claimed || state.inputQueue.busy) ? [event] : null;
     state.pendingPan = pending;
+    state.blockPan = claimed || Boolean(pending);
+    if (state.blockPan) event.stopImmediatePropagation();
+
+    const resumePan = (layer: this) => {
+      if (!pending) return;
+      const input = layer.state._editableLayerState;
+      if (input.pendingPan === pending) {
+        input.pendingPan = null;
+        input.blockPan = false;
+      }
+      const skipped = [...(replay?.skipped || []), layer.id];
+      for (const sample of pending) {
+        input.eventManager.emit({...sample, [RESUMED_PAN]: {skipped, press, pressTime}});
+      }
+    };
+
+    // Replay a known miss in order without another pick. The controller can
+    // still pan if the data changed while this press waited.
+    if (pending && !claimed) {
+      state.reservedPress = null;
+      state.inputQueue.enqueue({
+        run: async () => resumePan((this.getCurrentLayer() || this) as this)
+      });
+      return;
+    }
     this._dispatchPointer(
       event,
       (layer, pointer, down) => {
         if (pending) {
-          const input = layer.state._editableLayerState;
-          const editing = Boolean(down && layer._ownsDrag(down));
-          if (input.pendingPan === pending) {
-            input.pendingPan = null;
-            input.blockPan = editing;
-          }
-          if (!editing) {
-            const skipped = [...(replay?.skipped || []), layer.id];
-            for (const sample of pending) {
-              input.eventManager.emit({...sample, [RESUMED_PAN]: {skipped, press, pressTime}});
-            }
+          if (!down || !layer._ownsDrag(down)) {
+            resumePan(layer);
             return;
           }
+          const input = layer.state._editableLayerState;
+          if (input.pendingPan === pending) input.pendingPan = null;
         }
         if (!pointer || !down) {
           layer._cancelDrag();

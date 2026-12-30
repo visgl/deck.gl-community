@@ -56,6 +56,8 @@ function mount(hit: boolean) {
 test.each([
   'wrapper',
   'JSON copy',
+  'paused copy',
+  'replacement',
   'saving',
   'rejection',
   'declined'
@@ -91,8 +93,22 @@ test.each([
   const queue = current.state._editableLayerState.inputQueue;
   current._onpanstart(pan('panstart', 2));
   current._onpanmove(pan('panmove', 10));
+  if (change === 'paused copy' || change === 'replacement') {
+    // Input can drain while the pointer is down. A parent rerender may copy the
+    // accepted edit again before the next physical sample.
+    await queue.whenIdle();
+    const data = JSON.parse(JSON.stringify(current.props.data));
+    if (change === 'replacement') data.features[0].geometry.coordinates = [90, 90];
+    current = current.clone({data});
+    manager.setLayers([current]);
+  }
   current._onpanend(pan('panend', 60));
   await queue.whenIdle();
+  if (change === 'replacement') {
+    expect(edits).toEqual(['translating', 'cancelFeature']);
+    expect(current.props.data.features[0].geometry.coordinates).toEqual([90, 90]);
+    return;
+  }
   expect(edits).toEqual(['translating', 'translated']);
   expect(current.props.data.features[0].geometry.coordinates[0]).toBeCloseTo(61);
   expect(errors).toHaveBeenCalledTimes(change === 'rejection' || change === 'declined' ? 1 : 0);
