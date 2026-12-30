@@ -310,6 +310,38 @@ test('a terrain miss returns the whole pan to the view controller', async () => 
   expect(emit.mock.calls.map(([event]) => event.type)).toEqual(['panstart', 'panmove', 'panend']);
 });
 
+test.each([
+  'replacement',
+  'abort'
+])('a known background pan survives a queued %s', async failure => {
+  const pick = setupWebGPUInput();
+  const blocked = deferredPick();
+  pick.mockReturnValueOnce(blocked.promise);
+  const emit = vi.fn();
+  Object.assign(mockContext.deck, {getView: () => ({controller: true})});
+  Object.assign(mockContext.deck.eventManager, {emit});
+  vi.spyOn(layer, '_isEditing').mockReturnValue(true);
+  vi.spyOn(layer, '_ownsPointerDown').mockReturnValue(false);
+  layer._onpointermove(makeMockGestureEvent('pointermove'));
+  for (const type of ['panstart', 'panmove', 'panend'] as const) {
+    const event = makeMockGestureEvent(type);
+    layer[`_on${type}`](event);
+    expect(event.stopImmediatePropagation).toHaveBeenCalledOnce();
+  }
+  expect(emit).not.toHaveBeenCalled();
+  if (failure === 'replacement') {
+    const next = layer.clone({data: [{id: 2}]});
+    next.state = layer.state;
+    next.context = layer.context;
+    vi.spyOn(layer, 'getCurrentLayer').mockReturnValue(next);
+  } else {
+    pick.mockRejectedValue(new DOMException('aborted', 'AbortError'));
+  }
+  blocked.resolve(null);
+  await waitForInput();
+  expect(emit.mock.calls.map(([event]) => event.type)).toEqual(['panstart', 'panmove', 'panend']);
+});
+
 test('a replayed pan keeps its original press when the next press has already arrived', async () => {
   const other = new TestEditableLayer({id: 'second'});
   other.context = layer.context;
