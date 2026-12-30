@@ -34,7 +34,8 @@ function mount(hit: boolean) {
     deck: {
       getEventManager: () => events,
       getView: () => ({controller: true}),
-      pickObjectAsync: async () => (hit ? {index: 0, object: createPointFeature()} : null)
+      pickObjectAsync: async ({x}: {x: number}) =>
+        hit && x < 170 ? {index: 0, object: createPointFeature()} : null
     } as any
   });
   onTestFinished(() => {
@@ -95,6 +96,33 @@ test.each([
   expect(edits).toEqual(['translating', 'translated']);
   expect(current.props.data.features[0].geometry.coordinates[0]).toBeCloseTo(61);
   expect(errors).toHaveBeenCalledTimes(change === 'rejection' || change === 'declined' ? 1 : 0);
+});
+
+test.each([
+  'wrapper',
+  'JSON'
+])('queued input follows the accepted drag through a %s copy', async copy => {
+  const {manager, layer, events} = mount(true);
+  let current = layer.clone({
+    onEdit: ({updatedData}) => {
+      const data = copy === 'wrapper' ? {...updatedData} : JSON.parse(JSON.stringify(updatedData));
+      current = current.clone({data});
+      manager.setLayers([current]);
+    }
+  });
+  manager.setLayers([current]);
+  const hover = vi.spyOn(current.state.mode, 'handlePointerMove');
+  const queue = current.state._editableLayerState.inputQueue;
+  current._onpanstart(pan('panstart', 2));
+  current._onpanmove(pan('panmove', 10));
+  current._onpanend(pan('panend', 60));
+  // These arrive before either the intermediate or the final edit has rendered.
+  current._onpointermove(pan('pointermove', 80));
+  current._onpanstart({...pan('panstart', 82), deltaX: 2});
+  current._onpanend({...pan('panend', 96), deltaX: 16});
+  await queue.whenIdle();
+  expect.soft(hover.mock.calls[0][1].selectedIndexes).toEqual([0]);
+  expect(events.emit.mock.calls.map(([event]) => event.type)).toEqual(['panstart', 'panend']);
 });
 
 test.each([

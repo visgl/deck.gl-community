@@ -55,7 +55,8 @@ import {GeoJsonEditModeType, isPointerDownOwned} from '../edit-modes/geojson-edi
 import {Color} from '../utils/types';
 import {PROJECTED_PIXEL_SIZE_MULTIPLIER} from '../constants';
 
-import {EditableLayer, EditableLayerProps, getEditableRows} from './editable-layer';
+import {EditableLayer, EditableLayerProps} from './editable-layer';
+import {getEditableRows} from './pointer-event-queue';
 import {EditablePathLayer} from './editable-path-layer';
 import {Feature, FeatureCollection, SimpleFeatureCollection} from '../utils/geojson-types';
 
@@ -322,7 +323,7 @@ export class EditableGeoJsonLayer extends EditableLayer<
     isDraggingWithPrimaryButton: boolean;
     cursor?: 'grabbing' | 'grab' | null;
     // Allow a controlled component to apply any pending edit from this gesture.
-    dragEdits?: {collections: WeakSet<object>; latestRows?: unknown[]};
+    dragEdits?: WeakSet<object>;
     mode: GeoJsonEditModeType;
     lastPointerMoveEvent: PointerMoveEvent;
     tentativeFeature?: Feature;
@@ -619,11 +620,7 @@ export class EditableGeoJsonLayer extends EditableLayer<
         const {updatedData} = editAction;
         // A tentative hover echoes the current collection, including external replacements.
         if (updatedData && typeof updatedData === 'object' && updatedData !== props.data) {
-          const {dragEdits} = this.state;
-          if (dragEdits) {
-            dragEdits.collections.add(updatedData);
-            dragEdits.latestRows = getEditableRows(updatedData);
-          }
+          this.state.dragEdits?.add(updatedData);
           if (this._input) {
             this.state._editableLayerState.inputQueue.recordEdit(props.data, updatedData);
           }
@@ -817,20 +814,17 @@ export class EditableGeoJsonLayer extends EditableLayer<
 
   private _hasReplacedTarget(data: SimpleFeatureCollection, selected: number[]): boolean {
     const {dragEdits, selectedFeatures} = this.state;
-    if (
-      dragEdits?.collections.has(data) ||
-      this.state._editableLayerState.inputQueue?.latestEdit === data
-    )
-      return false;
+    const proposal = this.state._editableLayerState.inputQueue?.latestEdit;
+    if (dragEdits?.has(data) || proposal === data) return false;
     // A new feature can occupy the same index while input is in flight.
     // Preserve unchanged rows and stable GeoJSON IDs, including numeric zero.
     return selected.some((index, i) => {
       const before = selectedFeatures?.[i];
       const after = data?.features?.[index];
       if (before === after || (before?.id != null && before.id === after?.id)) return false;
-      // React may wrap the accepted features in a new collection or deserialize
-      // the edit. Only compare the selected row against this drag's proposal.
-      const proposed = dragEdits?.latestRows?.[index];
+      // The queue retains the final proposal after the drag has ended. A controlled
+      // render may wrap or deserialize it before the next input runs.
+      const proposed = getEditableRows(proposal)?.[index];
       return !proposed || !_deepEqual(proposed, after, -1);
     });
   }
@@ -864,7 +858,7 @@ export class EditableGeoJsonLayer extends EditableLayer<
       !(this._input?.targetChanged && this._input.props.modeConfig?.booleanOperation);
     this.setState({
       isDraggingWithPrimaryButton,
-      dragEdits: isDraggingWithPrimaryButton ? {collections: new WeakSet<object>()} : undefined
+      dragEdits: isDraggingWithPrimaryButton ? new WeakSet<object>() : undefined
     });
     if (!isDraggingWithPrimaryButton) {
       return;

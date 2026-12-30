@@ -310,6 +310,31 @@ test('a terrain miss returns the whole pan to the view controller', async () => 
   expect(emit.mock.calls.map(([event]) => event.type)).toEqual(['panstart', 'panmove', 'panend']);
 });
 
+test('a replayed pan keeps its original press when the next press has already arrived', async () => {
+  const other = new TestEditableLayer({id: 'second'});
+  other.context = layer.context;
+  other.state = {_editableLayerState: {}};
+  other.initializeState();
+  Object.assign(mockContext.deck, {getView: () => ({controller: true})});
+  Object.assign(mockContext.deck.eventManager, {
+    emit: other._forwardEventToCurrentLayer.bind(other)
+  });
+  vi.spyOn(layer, '_isEditing').mockReturnValue(true);
+  Object.assign(layer, {_ownsDrag: () => false});
+  const start = vi.spyOn(other, 'onStartDragging');
+  layer.state._editableLayerState.pressScreenCoords = [15, 20];
+  layer._onpanstart(makeMockGestureEvent('panstart'));
+  layer._onpanend(makeMockGestureEvent('panend'));
+  // Both editors see the next native press while the first editor waits for picking.
+  vi.spyOn(other, 'getScreenCoords').mockReturnValue([99, 10]);
+  other._onNativeClick({type: 'pointerdown', timeStamp: 10} as PointerEvent);
+  await waitForInput();
+  await other.state._editableLayerState.inputQueue.whenIdle();
+  expect(start.mock.calls[0][0].pointerDownScreenCoords).toEqual([15, 20]);
+  expect(other.state._editableLayerState.pressScreenCoords).toEqual([99, 10]);
+  expect(other.state._editableLayerState.didDrag).toBe(false);
+});
+
 test('dragging across views retains the original projection through release', async () => {
   const left = {id: 'left', unproject: coords => coords};
   const right = {id: 'right', x: 100, unproject: () => [999, 999]};
