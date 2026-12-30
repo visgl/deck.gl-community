@@ -300,7 +300,8 @@ test.for([
       type: 'FeatureCollection',
       features: [0, 1].map(index => ({type: 'Feature', properties: {index}, geometry}))
     };
-    let translated: SimpleFeatureCollection | undefined;
+    const translations: SimpleFeatureCollection[] = [];
+    let centerAtEdit: number[] | undefined;
     const layer = new EditableGeoJsonLayer({
       id: 'fills',
       coordinateSystem: 'cartesian',
@@ -312,7 +313,11 @@ test.for([
       filled: true,
       stroked: false,
       onEdit: action => {
-        if (action.editType === 'translated') translated = action.updatedData;
+        if (action.editType === 'translated') {
+          centerAtEdit = deck.getViewports()[0].project([0, 0]);
+          translations.push(action.updatedData);
+          deck.setProps({layers: [other, layer.clone({data: {...action.updatedData}})]});
+        }
       }
     });
     // The first editor misses this press. The second gets a chance before the view pans.
@@ -348,27 +353,27 @@ test.for([
           {timeout: 10000}
         )
         .toBe(1);
+      expect(await deck.pickObjectAsync({x: 20, y: 28, radius: 10})).toBeNull();
       const send = createPointerDispatcher(deck.getCanvas()!);
       send('pointerdown', x, 128);
       send('pointermove', x + 12, 128);
       send('pointermove', x + 37, 128);
       send('pointerup', x + 37, 128);
-      await expect.poll(() => translated, {timeout: 10000}).toBeDefined();
-      expect(translated!.features[selected].geometry).not.toEqual(geometry);
-      expect(translated!.features[1 - selected].geometry).toEqual(geometry);
-      expect(deck.getViewports()[0].project([0, 0])).toEqual([128, 128]);
 
-      // The same selection must leave the empty background available to the controller.
-      const previousEdit = translated;
-      expect(await deck.pickObjectAsync({x: 20, y: 28, radius: 10})).toBeNull();
+      // Start a background pan before the first pick resolves. The camera must
+      // not move until the editor has received the original press.
       send('pointerdown', 20, 28);
       send('pointermove', 35, 28);
       send('pointermove', 60, 28);
       send('pointerup', 70, 28);
+      await expect.poll(() => translations.length, {timeout: 10000}).toBe(1);
       await expect
         .poll(() => deck.getViewports()[0].project([0, 0])[0], {timeout: 5000})
         .toBeGreaterThan(128);
-      expect(translated).toBe(previousEdit);
+      expect(centerAtEdit).toEqual([128, 128]);
+      expect(translations).toHaveLength(1);
+      expect(translations[0].features[selected].geometry).not.toEqual(geometry);
+      expect(translations[0].features[1 - selected].geometry).toEqual(geometry);
     } finally {
       deck.finalize();
       parent.remove();
