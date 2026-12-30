@@ -87,6 +87,34 @@ test.each([
   expect(onEdit).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({editType}));
 });
 
+test.each([
+  ['translate', 'scale', 'scaling', 'scaled'],
+  ['translate', 'rotate', 'rotating', 'rotated'],
+  ['rotate', 'translate', 'translating', 'translated']
+])('a lost %s release cannot affect the next %s drag', (first, next, moving, finished) => {
+  const onEdit = vi.fn();
+  const props = createFeatureCollectionProps({selectedIndexes: [2], onEdit});
+  const guides = transformMode.getGuides(props).features;
+  const press = (type: string) => {
+    const guide = guides.find(feature => feature.properties.editHandleType === type);
+    const shape = {index: 2, object: props.data.features[2]};
+    const pointerDownPicks = guide ? [{index: 0, isGuide: true, object: guide}, shape] : [shape];
+    const start = {...createStartDraggingEvent([2, 2], [-1, -1]), pointerDownPicks};
+    transformMode.handleStartDragging(start, props);
+    expect(start.cancelPan).toHaveBeenCalledOnce();
+    return start;
+  };
+  press(first);
+  const start = press(next);
+  transformMode.handleDragging(start, props);
+  transformMode.handleStopDragging(
+    createStopDraggingEvent([2, 3], [-1, -1], [], start.pointerDownPicks),
+    props
+  );
+  expect(onEdit.mock.calls.map(([action]) => action.editType)).toEqual([moving, finished]);
+  expect(transformMode.getGuides(props).features).toEqual(guides);
+});
+
 test.each(['scale', 'rotate'])('an old %s hover cannot start a drag elsewhere', type => {
   const onEdit = vi.fn();
   const props = createFeatureCollectionProps({selectedIndexes: [2], onEdit});

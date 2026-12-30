@@ -276,8 +276,7 @@ export class BlockLayer<DataT = any, ExtraPropsT extends {} = {}> extends Layer<
       'instanceLineColors',
       'instanceFillColors',
       'instanceOpacities',
-      'instanceColorOverrides',
-      'instancePickingColors'
+      'instanceColorOverrides'
     ]);
     const webgpuBufferLayout = bufferLayout
       .map(layout => ({

@@ -69,18 +69,18 @@ export class ModifyMode extends GeoJsonEditMode implements SnappableEditMode {
       // don't show intermediate point when too close to an existing edit handle
       const featureAsPick = !existingEditHandle && picks.find(pick => !pick.isGuide);
 
-      // is the feature in the pick selected
+      // A shallow copy of the picked feature still represents the same edge.
+      const feature = featureAsPick && props.data.features[featureAsPick.index];
       if (
         featureAsPick &&
-        props.data.features[featureAsPick.index] === featureAsPick.object &&
-        !featureAsPick.object.geometry.type.includes('Point') &&
-        !(
-          props.modeConfig?.lockRectangles && featureAsPick.object.properties.shape === 'Rectangle'
-        ) &&
+        feature &&
+        feature.geometry === featureAsPick.object?.geometry &&
+        !feature.geometry.type.includes('Point') &&
+        !(props.modeConfig?.lockRectangles && feature.properties?.shape === 'Rectangle') &&
         props.selectedIndexes.includes(featureAsPick.index)
       ) {
         const {nearestPoint: intermediatePoint, positionIndexPrefix} = findNearestPointOnGeometry(
-          featureAsPick.object,
+          feature,
           mapCoords,
           props.modeConfig?.viewport,
           props.coordinateSystem,

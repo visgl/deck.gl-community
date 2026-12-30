@@ -4,13 +4,13 @@
 
 /* eslint-env browser */
 
-import type {UpdateParameters, DefaultProps} from '@deck.gl/core';
+import {_deepEqual, type UpdateParameters, type DefaultProps} from '@deck.gl/core';
 import type {MjolnirGestureEvent} from 'mjolnir.js';
 import {GeoJsonLayer, ScatterplotLayer, IconLayer, TextLayer} from '@deck.gl/layers';
 import {
+  BasePointerEvent,
   EditAction,
   ScreenCoordinates,
-  Pick,
   ClickEvent,
   StartDraggingEvent,
   StopDraggingEvent,
@@ -22,8 +22,6 @@ import {
 } from '../edit-modes/types';
 import {fromDeckCoordinateSystem} from '../edit-modes/coordinate-system';
 import {createLayerProjection} from '../utils/layer-projection';
-import {unprojectOnTargetPlane} from '../utils/camera-target';
-import {isNearGeometry} from './press-hit-test';
 
 import {ViewMode} from '../edit-modes/view-mode';
 import {TranslateMode} from '../edit-modes/translate-mode';
@@ -57,7 +55,7 @@ import {GeoJsonEditModeType, isPointerDownOwned} from '../edit-modes/geojson-edi
 import {Color} from '../utils/types';
 import {PROJECTED_PIXEL_SIZE_MULTIPLIER} from '../constants';
 
-import {EditableLayer, EditableLayerProps} from './editable-layer';
+import {EditableLayer, EditableLayerProps, getEditableRows} from './editable-layer';
 import {EditablePathLayer} from './editable-path-layer';
 import {Feature, FeatureCollection, SimpleFeatureCollection} from '../utils/geojson-types';
 
@@ -129,10 +127,6 @@ function getEditHandleOutlineColor(handle) {
   return DEFAULT_EDITING_POINT_OUTLINE_COLOR;
 }
 
-function getHandleNumber(handle: Feature, accessor: number | ((handle: Feature) => number)) {
-  return typeof accessor === 'function' ? accessor(handle) : accessor;
-}
-
 function getEditHandleRadius(handle) {
   switch (handle.properties.editHandleType) {
     case 'existing':
@@ -149,17 +143,22 @@ function getEditHandleRadius(handle) {
 export type EditableGeoJsonLayerProps<DataT = any> = EditableLayerProps & {
   data: DataT;
   mode?: any;
-  /** Mode settings. WebGPU uses the settings in effect when each input arrived. */
+  /** Mode settings captured when each input arrives. */
   modeConfig?: any;
-  /** Selected features in index order. Equal index sequences reuse the selection. */
+  /** Selected features in index order. A selection change refreshes built-in and extension styles. */
   selectedFeatureIndexes?: number[];
-  /** Reports proposed edits. On WebGPU, pointer edits arrive after asynchronous picking. */
-  onEdit?: (editAction: EditAction<DataT>) => void;
+  /**
+   * Reports edits in input order. For a deferred change, return a promise. The next
+   * input waits for new data or settlement, whichever comes first. Rejections go to onError.
+   */
+  onEdit?:
+    | ((editAction: EditAction<DataT>) => void)
+    | ((editAction: EditAction<DataT>) => Promise<void>);
 
   pickable?: boolean;
   /** Search radius around the pointer in CSS pixels. Defaults to 10. */
   pickingRadius?: number;
-  /** WebGL hit depth. Above one, WebGPU queries point guides and data separately. Defaults to 5. */
+  /** Requested point hit depth. With single-hit async picking, query guides and data separately above one. Defaults to 5. */
   pickingDepth?: number;
   fp64?: boolean;
   filled?: boolean;
@@ -323,7 +322,7 @@ export class EditableGeoJsonLayer extends EditableLayer<
     isDraggingWithPrimaryButton: boolean;
     cursor?: 'grabbing' | 'grab' | null;
     // Allow a controlled component to apply any pending edit from this gesture.
-    dragEdits?: WeakSet<object>;
+    dragEdits?: {collections: WeakSet<object>; latestRows?: unknown[]};
     mode: GeoJsonEditModeType;
     lastPointerMoveEvent: PointerMoveEvent;
     tentativeFeature?: Feature;
@@ -361,7 +360,6 @@ export class EditableGeoJsonLayer extends EditableLayer<
       getPointRadius: this.selectionAwareAccessor(getRadius),
       getLineWidth: this.selectionAwareAccessor(getLineWidth),
 
-      // Selection affects styles only. A path-wide trigger also invalidates tessellation.
       _subLayerProps: {
         linestrings: {billboard: this.props.billboard},
         'polygons-stroke': {
@@ -372,14 +370,19 @@ export class EditableGeoJsonLayer extends EditableLayer<
       },
 
       updateTriggers: {
-        getLineColor: [getLineColor, selection, mode].concat(updateTriggers.getLineColor),
-        getFillColor: [getFillColor, selection, mode].concat(updateTriggers.getFillColor),
-        getPointRadius: [getRadius, selection, mode, updateTriggers.getPointRadius].concat(
-          updateTriggers.getRadius
-        ),
-        getLineWidth: [getLineWidth, selection, mode].concat(updateTriggers.getLineWidth)
+        getLineColor: updateTriggers.getLineColor,
+        getFillColor: updateTriggers.getFillColor,
+        getPointRadius: [updateTriggers.getPointRadius, updateTriggers.getRadius].flat(),
+        getLineWidth: updateTriggers.getLineWidth
       }
     });
+
+    // Deck also forwards extension accessors such as getDashArray. Refresh their styles
+    // on selection and mode changes, keeping the geometry-wide 'all' trigger intact.
+    const triggers = subLayerProps.updateTriggers;
+    for (const name of Object.keys(triggers)) {
+      if (name !== 'all') triggers[name] = [selection, mode].concat(triggers[name]);
+    }
 
     let layers: any = [new GeoJsonLayer(subLayerProps)];
 
@@ -441,14 +444,10 @@ export class EditableGeoJsonLayer extends EditableLayer<
       const selectionChanged =
         selected !== previous &&
         (selected.length !== previous.length || selected.some((index, i) => index !== previous[i]));
-      if (
-        context.device?.type === 'webgpu' &&
-        (selectionChanged || this._hasReplacedDragTarget(props.data, selected))
-      ) {
-        this._cancelPendingInput();
-        if (this.state.isDraggingWithPrimaryButton) {
-          this.onLayerKeyUp(createEscapeEvent());
-        }
+      if (selectionChanged || this._hasReplacedTarget(props.data, selected)) {
+        // Retire the selection without discarding later drawing input or its commit.
+        this.state._editableLayerState.targetRevision = Symbol();
+        if (this.state.isDraggingWithPrimaryButton) this._cancelDrag();
       }
       const modePropChanged = Object.keys(oldProps).length === 0 || props.mode !== oldProps.mode;
       if (modePropChanged) {
@@ -512,125 +511,52 @@ export class EditableGeoJsonLayer extends EditableLayer<
     return Boolean(this.state.mode) && !(this.state.mode instanceof ViewMode);
   }
 
+  protected _ownsDrag(press: BasePointerEvent): boolean {
+    return isPointerDownOwned(this.getActiveMode(), () => press, this.getModeProps(this.props));
+  }
+
   _ownsPointerDown(event: MouseEvent, coords?: ScreenCoordinates): boolean {
-    const getEvent = () =>
-      this.context.device?.type === 'webgpu'
-        ? this._getPressEvent(event, coords || (this.getScreenCoords(event) as ScreenCoordinates))
-        : this.toBasePointerEvent(event);
-    return isPointerDownOwned(this.getActiveMode(), getEvent, this.getModeProps(this.props));
+    const mode = this.getActiveMode();
+    const props = this.getModeProps(this.props);
+    // The host requires a synchronous decision. When available, keep its
+    // exact press for the queued drag, including covered WebGL features.
+    const legacyDepth = this.props.pickingDepth > 1 && !this.asyncDepthPicker;
+    if (this.context.device?.type === 'webgl' && (!coords || legacyDepth)) {
+      return isPointerDownOwned(
+        mode,
+        () => {
+          const press = this.toBasePointerEvent(event, coords);
+          if (coords) this.state._editableLayerState.reservedPress = press;
+          return press;
+        },
+        props
+      );
+    }
+
+    // An async-only host cannot undo a pan. Reserve a selection or an active
+    // guide for editing until Deck can defer the gesture (deck.gl#11713).
+    // Only the rendered pick delivered below may actually start a transform.
+    if (
+      this.props.pickable &&
+      (this.props.selectedFeatureIndexes?.length || this._hasEditHandles())
+    ) {
+      return true;
+    }
+    return isPointerDownOwned(
+      mode,
+      () => {
+        const screenCoords = coords || (this.getScreenCoords(event) as ScreenCoordinates);
+        const mapCoords = this._unproject(screenCoords);
+        return mapCoords && {screenCoords, mapCoords, sourceEvent: event, picks: []};
+      },
+      props
+    );
   }
 
-  // Map and controller gesture ownership must be decided in the current DOM event.
-  // Project for the current viewport. A prior hover at this pixel may predate a pan or zoom.
-  private _getPressEvent(sourceEvent: MouseEvent, screenCoords: ScreenCoordinates) {
-    const [x, y] = screenCoords;
-    const mapCoords = unprojectOnTargetPlane(this.context.viewport, screenCoords);
-    if (!mapCoords) return null;
-    const picks: Pick[] = [];
-    const pointer = {screenCoords, mapCoords, sourceEvent, picks};
-    if (!this.props.pickable) return pointer;
-
-    // Only approximate handle bounds for gesture routing. The edit uses the actual GPU pick.
+  private _hasEditHandles() {
     const guides = this.getSubLayers().find(layer => layer.id === `${this.id}-guides`);
-    const features = (guides?.props.data as FeatureCollection)?.features || [];
-    const index = features.findIndex(feature => {
-      if (feature.geometry?.type !== 'Point' || feature.properties?.guideType !== 'editHandle')
-        return false;
-      const [px, py] = this.project(feature.geometry.coordinates);
-      return this._isNearHandle(feature, x - px, y - py);
-    });
-    if (index >= 0) {
-      picks.push({index, isGuide: true, object: features[index]});
-    } else if (this.state.mode.constructor !== ModifyMode) {
-      // A press inside a selected shape can start a translation without touching a handle.
-      for (const selected of this.props.selectedFeatureIndexes || []) {
-        const object = this.props.data.features[selected];
-        if (
-          object?.geometry &&
-          isNearGeometry(
-            object.geometry,
-            screenCoords,
-            this._getPressRadius(object),
-            position => this.project(position),
-            this.props.filled,
-            this.props.stroked
-          )
-        ) {
-          picks.push({index: selected, object});
-          break;
-        }
-      }
-    }
-    return pointer;
-  }
-
-  private _sizeInPixels(value: number, units: string, min = 0, max = Infinity): number {
-    const {metersPerPixel, scale} = this.context.viewport;
-    const pixels =
-      units === 'meters' ? value / metersPerPixel : units === 'common' ? value * scale : value;
-    return Math.min(max, Math.max(min, pixels || 0));
-  }
-
-  private _isNearHandle(handle: Feature, dx: number, dy: number): boolean {
-    const props = this.props;
-    if (props.editHandleType === 'icon') {
-      const size = this._sizeInPixels(
-        getHandleNumber(handle, props.getEditHandleIconSize) * props.editHandleIconSizeScale,
-        props.editHandleIconSizeUnits
-      );
-      const icon = props.getEditHandleIcon(handle);
-      const frame = typeof icon === 'string' ? props.editHandleIconMapping?.[icon] : icon;
-      const {width = 1, height = 1, anchorX = width / 2, anchorY = height / 2} = frame || {};
-      // IconLayer scales by height and rotates around the anchor. Undo that rotation
-      // before measuring the distance from the press to the icon rectangle.
-      if (width <= 0 || height <= 0 || size <= 0) return false;
-      const scale = size / height;
-      const angle = (getHandleNumber(handle, props.getEditHandleIconAngle) * Math.PI) / 180;
-      const cos = Math.cos(angle);
-      const sin = Math.sin(angle);
-      const x = dx * cos - dy * sin + anchorX * scale;
-      const y = dx * sin + dy * cos + anchorY * scale;
-      return (
-        Math.hypot(Math.max(0, -x, x - width * scale), Math.max(0, -y, y - size)) <=
-        props.pickingRadius
-      );
-    }
-    const radius = getHandleNumber(handle, props.getEditHandlePointRadius);
-    const pixels = this._sizeInPixels(
-      radius * props.editHandlePointRadiusScale,
-      props.editHandlePointRadiusUnits,
-      props.editHandlePointRadiusMinPixels,
-      props.editHandlePointRadiusMaxPixels
-    );
-    // ScatterplotLayer applies half the outline width outside the clamped circle.
-    const outline = props.editHandlePointOutline
-      ? this._sizeInPixels(
-          props.editHandlePointStrokeWidth * props.lineWidthScale,
-          props.lineWidthUnits,
-          props.lineWidthMinPixels,
-          props.lineWidthMaxPixels
-        )
-      : 0;
-    return Math.hypot(dx, dy) <= props.pickingRadius + pixels + outline / 2;
-  }
-
-  // Include rendered point and line sizes when the user touches a feature away from
-  // its center. At high pitch this remains an estimate for routing the gesture.
-  private _getPressRadius(feature: Feature): number {
-    const props = this.props;
-    const type = feature.geometry.type;
-    const isPoint = type === 'Point' || type === 'MultiPoint';
-    const isPolygon = type === 'Polygon' || type === 'MultiPolygon';
-    const accessor = isPoint ? props.getRadius : props.getLineWidth;
-    const value = typeof accessor === 'function' ? accessor(feature, true, props.mode) : accessor;
-    const pixels = this._sizeInPixels(
-      value * (isPoint ? props.pointRadiusScale : props.lineWidthScale),
-      isPoint ? 'meters' : props.lineWidthUnits,
-      isPoint ? props.pointRadiusMinPixels : props.lineWidthMinPixels,
-      isPoint ? props.pointRadiusMaxPixels : props.lineWidthMaxPixels
-    );
-    const extra = isPolygon ? props.pickingLineWidthExtraPixels : 0;
-    return props.pickingRadius + (isPoint ? pixels : pixels / 2 + extra);
+    const features = (guides?.props.data as FeatureCollection | undefined)?.features;
+    return features?.some(feature => feature.properties?.guideType === 'editHandle');
   }
 
   protected _canCoalesceDrag(): boolean {
@@ -648,14 +574,14 @@ export class EditableGeoJsonLayer extends EditableLayer<
     );
   }
 
-  protected async getPicksAsync(screen: ScreenCoordinates) {
+  protected async getVisiblePicks(screen: ScreenCoordinates) {
     // deck.gl 10's public async point API returns a single hit. Query handles independently
     // so an overlapping polygon or tentative guide cannot hide a draggable vertex.
     if (
       this.props.pickingDepth === 1 ||
       !this.getSubLayers().some(layer => layer.id === `${this.id}-guides`)
     ) {
-      return super.getPicksAsync(screen);
+      return super.getVisiblePicks(screen);
     }
     const [x, y] = screen;
     const hits = await Promise.all(
@@ -674,9 +600,9 @@ export class EditableGeoJsonLayer extends EditableLayer<
   getModeProps<DataT>(props: EditableGeoJsonLayerProps<DataT>): ModeProps<DataT> {
     return {
       // A delayed polygon completion must keep its operation, even if the toolbar changed.
-      modeConfig: this._inputProps ? this._inputProps.modeConfig : props.modeConfig,
+      modeConfig: this._input ? this._input.props.modeConfig : props.modeConfig,
       data: props.data,
-      selectedIndexes: props.selectedFeatureIndexes,
+      selectedIndexes: this._input?.targetChanged ? [] : props.selectedFeatureIndexes,
       lastPointerMoveEvent: this.state.lastPointerMoveEvent,
       pickingRadius: props.pickingRadius,
       projection: createLayerProjection(this),
@@ -690,17 +616,27 @@ export class EditableGeoJsonLayer extends EditableLayer<
         // This supports double-click where we need to ensure that there's a re-render between the two clicks
         // even though the data wasn't changed, just the internal tentative feature.
         this.setNeedsUpdate();
-        if (editAction.updatedData && typeof editAction.updatedData === 'object') {
-          this.state.dragEdits?.add(editAction.updatedData);
-          // A tentative hover echoes the current collection, including external replacements.
-          if (this._inputProps && editAction.updatedData !== props.data) {
-            this.state._editableLayerState.inputQueue.recordEdit(
-              props.data,
-              editAction.updatedData
-            );
+        const {updatedData} = editAction;
+        // A tentative hover echoes the current collection, including external replacements.
+        if (updatedData && typeof updatedData === 'object' && updatedData !== props.data) {
+          const {dragEdits} = this.state;
+          if (dragEdits) {
+            dragEdits.collections.add(updatedData);
+            dragEdits.latestRows = getEditableRows(updatedData);
+          }
+          if (this._input) {
+            this.state._editableLayerState.inputQueue.recordEdit(props.data, updatedData);
           }
         }
-        props.onEdit(editAction);
+        const pending = props.onEdit(editAction);
+        if (pending) {
+          // Observe rejections even after a render has released the input queue.
+          const commit = Promise.resolve(pending).catch(error => {
+            const cause = error instanceof Error ? error : new Error(String(error));
+            (this.getCurrentLayer() || this).raiseError(cause, 'processing onEdit');
+          });
+          this._input?.commits.push(commit);
+        }
       },
       onUpdateCursor: (cursor: string | null | undefined) => {
         this.setState({cursor});
@@ -879,15 +815,23 @@ export class EditableGeoJsonLayer extends EditableLayer<
     }
   }
 
-  private _hasReplacedDragTarget(data: SimpleFeatureCollection, selected: number[]): boolean {
+  private _hasReplacedTarget(data: SimpleFeatureCollection, selected: number[]): boolean {
     const {dragEdits, selectedFeatures} = this.state;
-    if (!dragEdits || dragEdits.has(data)) return false;
-    // A new feature can occupy the pressed index while a pan sample is in flight.
+    if (
+      dragEdits?.collections.has(data) ||
+      this.state._editableLayerState.inputQueue?.latestEdit === data
+    )
+      return false;
+    // A new feature can occupy the same index while input is in flight.
     // Preserve unchanged rows and stable GeoJSON IDs, including numeric zero.
     return selected.some((index, i) => {
-      const before = selectedFeatures[i];
+      const before = selectedFeatures?.[i];
       const after = data?.features?.[index];
-      return before !== after && (before?.id == null || before.id !== after?.id);
+      if (before === after || (before?.id != null && before.id === after?.id)) return false;
+      // React may wrap the accepted features in a new collection or deserialize
+      // the edit. Only compare the selected row against this drag's proposal.
+      const proposed = dragEdits?.latestRows?.[index];
+      return !proposed || !_deepEqual(proposed, after, -1);
     });
   }
 
@@ -915,13 +859,12 @@ export class EditableGeoJsonLayer extends EditableLayer<
   onStartDragging(event: StartDraggingEvent): void {
     // A native context menu may swallow pointerup, leaving the recognizer active on hover.
     const isDraggingWithPrimaryButton =
-      isPrimaryButtonEvent(event) && event.sourceEvent?.buttons !== 0;
+      isPrimaryButtonEvent(event) &&
+      event.sourceEvent?.buttons !== 0 &&
+      !(this._input?.targetChanged && this._input.props.modeConfig?.booleanOperation);
     this.setState({
       isDraggingWithPrimaryButton,
-      dragEdits:
-        isDraggingWithPrimaryButton && this.context.device?.type === 'webgpu'
-          ? new WeakSet<object>()
-          : undefined
+      dragEdits: isDraggingWithPrimaryButton ? {collections: new WeakSet<object>()} : undefined
     });
     if (!isDraggingWithPrimaryButton) {
       return;

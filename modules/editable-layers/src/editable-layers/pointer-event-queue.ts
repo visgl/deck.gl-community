@@ -7,12 +7,15 @@ type PendingInput = {
   run: (isCurrent: () => boolean) => Promise<void>;
 };
 
-/** Orders WebGPU readbacks across layer replacements and keeps the latest pending move samples. */
+/** Orders input and async readbacks across layer replacements and keeps the latest pending move samples. */
 export class PointerEventQueue {
   private inputs: PendingInput[] = [];
   private active = false;
+  private draining?: Promise<void>;
   private sources?: WeakSet<object>;
   latestEdit?: object;
+  // A new controlled collection can arrive before onEdit finishes a background save.
+  resumeEdit?: () => void;
 
   /** Only successive edits of the same collection can carry a queued gesture forward. */
   recordEdit(source: object, result: object) {
@@ -35,12 +38,18 @@ export class PointerEventQueue {
         (kind === 'panmove' && last === 'pointermove')) &&
       this.inputs.at(-2)?.coalesce === kind
     ) {
-      // Mjolnir alternates pressed pointermove and panmove. Keep the latest of each
-      // in delivery order, without crossing a press, release or other queued event.
-      this.inputs.splice(-2, 1);
+      // Preserve each kind's turn. Moving the next pan behind every pointer
+      // sample can starve the drag indefinitely when a pick takes a frame.
+      this.inputs.splice(-2, 1, input);
+      return;
     }
     this.inputs.push(input);
-    if (!this.active) void this.drain();
+    if (!this.active) this.draining = this.drain();
+  }
+
+  /** Resolves after the current sequence has drained. */
+  whenIdle(): Promise<void> {
+    return this.draining ?? Promise.resolve();
   }
 
   cancel() {
@@ -50,6 +59,8 @@ export class PointerEventQueue {
   }
 
   private finish() {
+    this.resumeEdit?.();
+    this.resumeEdit = undefined;
     this.latestEdit = undefined;
     this.sources = undefined;
     this.active = false;

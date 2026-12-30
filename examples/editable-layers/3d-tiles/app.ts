@@ -164,7 +164,7 @@ export function mountEditableLayers3DTilesExample(container: HTMLElement): () =>
 
   const deck = new Deck({
     parent: host,
-    // TerrainController needs synchronous camera-target picks in deck.gl 10 RC2.
+    // TerrainController needs synchronous camera-target picks in deck.gl 10.0.0.
     deviceProps: {type: 'webgl'},
     views: new MapView(),
     initialViewState: INITIAL_VIEW_STATE,

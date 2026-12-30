@@ -10,7 +10,7 @@
   },
   "dependencies": {
     "@deck.gl-community/layers": "workspace:*",
-    "@deck.gl/core": "10.0.0-rc.2",
+    "@deck.gl/core": "10.0.0",
     "@loaders.gl/tiles": "^5.0.10"
   },
   "devDependencies": {

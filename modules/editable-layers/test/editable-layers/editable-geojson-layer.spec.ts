@@ -1,18 +1,16 @@
-import {WebMercatorViewport} from '@deck.gl/core';
 import {test, expect, vi} from 'vitest';
-import {
-  EditableGeoJsonLayer,
-  type EditableGeoJsonLayerProps
-} from '../../src/editable-layers/editable-geojson-layer';
+import {EditableGeoJsonLayer} from '../../src/editable-layers/editable-geojson-layer';
 import {EditableH3ClusterLayer} from '../../src/editable-layers/editable-h3-cluster-layer';
+import {SplitPolygonMode} from '../../src/edit-modes/split-polygon-mode';
+import {ExtendLineStringMode} from '../../src/edit-modes/extend-line-string-mode';
 import {DrawPointMode} from '../../src/edit-modes/draw-point-mode';
 import {DrawPolygonMode} from '../../src/edit-modes/draw-polygon-mode';
 import {DrawPolygonByDraggingMode} from '../../src/edit-modes/draw-polygon-by-dragging-mode';
+import {DrawRectangleUsingThreePointsMode} from '../../src/edit-modes/draw-rectangle-using-three-points-mode';
 import {DrawRectangleMode} from '../../src/edit-modes/draw-rectangle-mode';
 import {MeasureDistanceMode} from '../../src/edit-modes/measure-distance-mode';
 import {ModifyMode} from '../../src/edit-modes/modify-mode';
 import {ViewMode} from '../../src/edit-modes/view-mode';
-import {TranslateMode} from '../../src/edit-modes/translate-mode';
 import {ScaleMode} from '../../src/edit-modes/scale-mode';
 import {RotateMode} from '../../src/edit-modes/rotate-mode';
 import {ResizeCircleMode} from '../../src/edit-modes/resize-circle-mode';
@@ -20,7 +18,7 @@ import {TransformMode} from '../../src/edit-modes/transform-mode';
 import {
   createClickEvent,
   createFeatureCollection,
-  createPointerMoveEvent,
+  createPolygonFeature,
   createStartDraggingEvent
 } from '../edit-modes/test-utils';
 
@@ -66,7 +64,11 @@ function createGestureLayer() {
     mode
   });
   layer.context = {
-    deck: {getEventManager: () => ({on: vi.fn(), off: vi.fn()}), pickMultipleObjects: () => []},
+    deck: {
+      getEventManager: () => ({on: vi.fn(), off: vi.fn()}),
+      pickMultipleObjects: () => [],
+      pickObjectAsync: vi.fn().mockResolvedValue(null)
+    },
     layerManager: {getLayers: () => []},
     viewport: {unproject: coords => coords}
   } as any;
@@ -87,7 +89,11 @@ test('instantiates legacy string mode names before using them', () => {
     selectedFeatureIndexes: []
   });
   layer.context = {
-    deck: {getEventManager: () => ({on: vi.fn(), off: vi.fn()}), pickMultipleObjects: () => []},
+    deck: {
+      getEventManager: () => ({on: vi.fn(), off: vi.fn()}),
+      pickMultipleObjects: () => [],
+      pickObjectAsync: vi.fn().mockResolvedValue(null)
+    },
     layerManager: {getLayers: () => []},
     viewport: {unproject: coords => coords}
   } as any;
@@ -113,7 +119,7 @@ test.each([
   [{button: 0, buttons: 3}, false],
   [{buttons: 4}, false],
   [{which: 3}, false]
-])('forwards only primary gestures: %j', (sourceEvent, accepted) => {
+])('forwards only primary gestures: %j', async (sourceEvent, accepted) => {
   const {layer, mode} = createGestureLayer();
   const click = {...createClickEvent([0, 0]), sourceEvent};
   layer.onLayerClick(click);
@@ -125,6 +131,7 @@ test.each([
   // Extra move/end events must not continue or commit a completed/rejected drag.
   layer._onpanmove(createGestureEvent());
   layer._onpanend(createGestureEvent());
+  await layer.state._editableLayerState.inputQueue.whenIdle();
   for (const [name, callback] of Object.entries(mode)) {
     if (name !== 'handleKeyUp') expect(callback).toHaveBeenCalledTimes(accepted ? 1 : 0);
   }
@@ -134,18 +141,23 @@ test.each([
   'Escape',
   'pointercancel',
   'missing coordinate'
-])('%s cancels the drag and allows another', reason => {
+])('%s cancels the drag and allows another', async reason => {
   const {layer, mode} = createGestureLayer();
   layer._onpanstart(createGestureEvent());
+  await layer.state._editableLayerState.inputQueue.whenIdle();
   if (reason === 'Escape') layer.onLayerKeyUp({key: 'Escape'} as KeyboardEvent);
   else if (reason === 'pointercancel') layer._onpancancel(createGestureEvent());
   else {
-    const spy = vi.spyOn(layer, 'getMapCoords').mockReturnValue(null);
+    const spy = vi
+      .spyOn(layer.context.layerManager, 'getLayers')
+      .mockReturnValue([{id: 'terrain', props: {pickable: '3d'}}] as any);
     layer._onpanend(createGestureEvent());
+    await layer.state._editableLayerState.inputQueue.whenIdle();
     spy.mockRestore();
   }
   layer._onpanmove(createGestureEvent());
   layer._onpanend(createGestureEvent());
+  await layer.state._editableLayerState.inputQueue.whenIdle();
   expect(mode.handleDragging).not.toHaveBeenCalled();
   expect(mode.handleStopDragging).not.toHaveBeenCalled();
   expect(mode.handleKeyUp).toHaveBeenCalledWith(
@@ -156,15 +168,17 @@ test.each([
   layer._onpanstart(createGestureEvent());
   layer._onpanmove(createGestureEvent());
   layer._onpanend(createGestureEvent());
+  await layer.state._editableLayerState.inputQueue.whenIdle();
   expect(mode.handleDragging).toHaveBeenCalledOnce();
   expect(mode.handleStopDragging).toHaveBeenCalledOnce();
 });
 
-test.each([0, 3])('movement with buttons=%i and non-primary release cannot edit', buttons => {
+test.each([0, 3])('movement with buttons=%i and non-primary release cannot edit', async buttons => {
   const {layer, mode} = createGestureLayer();
   layer._onpanstart(createGestureEvent({button: 0, buttons: 1}));
   layer._onpanmove(createGestureEvent({button: -1, buttons}));
   layer._onpanend(createGestureEvent({button: 2, buttons: 0}));
+  await layer.state._editableLayerState.inputQueue.whenIdle();
   expect(mode.handleDragging).not.toHaveBeenCalled();
   expect(mode.handleStopDragging).not.toHaveBeenCalled();
   expect(layer.state.isDraggingWithPrimaryButton).toBe(false);
@@ -185,6 +199,7 @@ function pressLayer(
     getBoundingClientRect: () => ({left: 0, top: 0, width: 1, height: 1})
   };
   layer.context = {
+    device: {type: 'webgl'},
     deck: {pickMultipleObjects: () => picks},
     layerManager: {getLayers: () => []},
     viewport: {unproject: coords => (onMap ? coords : null)}
@@ -289,13 +304,15 @@ test('H3 editing forwards the application interaction override', () => {
   expect(layer.renderLayers()[0].props.autoPreventMapInteractions).toBe(false);
 });
 
-test('drag completion clears pointer-down picks from cached move props without another move', () => {
+test('drag completion clears pointer-down picks from cached move props without another move', async () => {
   const {layer} = createGestureLayer();
   layer._onpanstart(createGestureEvent());
   layer._onpointermove(createGestureEvent());
+  await layer.state._editableLayerState.inputQueue.whenIdle();
   const previousMove = layer.state.lastPointerMoveEvent;
   expect(previousMove.pointerDownPicks).not.toBeNull();
   layer._onpanend(createGestureEvent());
+  await layer.state._editableLayerState.inputQueue.whenIdle();
   expect(layer.state.lastPointerMoveEvent.pointerDownPicks).toBeNull();
   expect(layer.state.lastPointerMoveEvent.pointerDownMapCoords).toBeNull();
   expect(previousMove.pointerDownPicks).not.toBeNull();
@@ -390,133 +407,15 @@ test('a fast drag inserts an intermediate vertex from the press before moving it
   ]);
 });
 
-test('WebGPU reserves presses inside a wide selected point, but leaves the background to the map', () => {
-  const layer = new EditableGeoJsonLayer({
-    id: 'wide-point',
-    data: {
-      type: 'FeatureCollection',
-      features: [{type: 'Feature', properties: {}, geometry: {type: 'Point', coordinates: [0, 0]}}]
-    },
-    selectedFeatureIndexes: [0],
-    getRadius: 48,
-    pointRadiusMaxPixels: 24,
-    pickingRadius: 1,
-    mode: TranslateMode
-  });
-  layer.state = {mode: new TranslateMode()} as any;
-  layer.context = {
-    device: {type: 'webgpu'},
-    viewport: {unproject: coords => coords, metersPerPixel: 1}
-  } as any;
-  vi.spyOn(layer, 'project').mockReturnValue([100, 100]);
-  expect(layer._ownsPointerDown({} as MouseEvent, [116, 100])).toBe(true);
-  expect(layer._ownsPointerDown({} as MouseEvent, [126, 100])).toBe(false);
-});
-
-test('WebGPU releases the previous hover pixel to the map after a pan', () => {
-  const layer = new EditableGeoJsonLayer({
-    id: 'panned',
-    data: {
-      type: 'FeatureCollection',
-      features: [{type: 'Feature', properties: {}, geometry: {type: 'Point', coordinates: [0, 0]}}]
-    },
-    selectedFeatureIndexes: [0],
-    mode: TranslateMode
-  });
-  const pick = {index: 0, object: layer.props.data.features[0]};
-  layer.state = {
-    ...layer.state,
-    mode: new TranslateMode(),
-    lastPointerMoveEvent: createPointerMoveEvent([0, 0], [pick], [400, 300])
-  };
-  const viewport = new WebMercatorViewport({width: 800, height: 600, zoom: 8, longitude: 0.5});
-  layer.context = {device: {type: 'webgpu'}, viewport} as unknown as typeof layer.context;
-  vi.spyOn(layer, 'project').mockImplementation(position => viewport.project(position));
-  expect(layer._ownsPointerDown({} as MouseEvent, [400, 300])).toBe(false);
-  expect(layer._ownsPointerDown({} as MouseEvent, [218, 300])).toBe(true);
-});
-
-const PRESS_HANDLE = {
-  type: 'Feature',
-  geometry: {type: 'Point', coordinates: [0, 0]},
-  properties: {guideType: 'editHandle', editHandleType: 'existing', featureIndex: 0}
-};
-
 test.each([
-  {units: 'pixels', value: 5, scale: 1, min: 1, max: 1000, pixels: 5},
-  {units: 'meters', value: 12, scale: 2, min: 1, max: 1000, pixels: 12},
-  {units: 'common', value: 2, scale: 1, min: 1, max: 1000, pixels: 8},
-  {units: 'pixels', value: 1, scale: 1, min: 4, max: 20, pixels: 4},
-  {units: 'pixels', value: 5, scale: 3, min: 4, max: 8, pixels: 8}
-])('WebGPU press uses rendered handle size and leaves background drags to the map ($units, $pixels px)', ({
-  units,
-  value,
-  scale,
-  min,
-  max,
-  pixels
-}) => {
-  const layer = createHandlePressLayer({
-    pickingRadius: 2,
-    editHandlePointRadiusUnits: units,
-    editHandlePointRadiusScale: scale,
-    editHandlePointRadiusMinPixels: min,
-    editHandlePointRadiusMaxPixels: max,
-    editHandlePointOutline: false,
-    getEditHandlePointRadius: feature => (feature === PRESS_HANDLE ? value : 0)
-  });
-  expect(layer._ownsPointerDown({} as MouseEvent, [100 + pixels + 2, 100])).toBe(true);
-  expect(layer._ownsPointerDown({} as MouseEvent, [100 + pixels + 3, 100])).toBe(false);
-});
-
-function createHandlePressLayer(props: Partial<EditableGeoJsonLayerProps>) {
-  const layer = new EditableGeoJsonLayer({
-    id: 'sized',
-    data: createFeatureCollection(),
-    mode: ModifyMode,
-    selectedFeatureIndexes: [0],
-    ...props
-  });
-  layer.state = {mode: new ModifyMode()} as any;
-  layer.context = {
-    device: {type: 'webgpu'},
-    viewport: {unproject: coords => coords, metersPerPixel: 2, scale: 4}
-  } as any;
-  vi.spyOn(layer, 'getSubLayers').mockReturnValue([
-    {id: 'sized-guides', props: {data: {features: [PRESS_HANDLE]}}} as any
-  ]);
-  vi.spyOn(layer, 'project').mockReturnValue([100, 100]);
-  return layer;
-}
-
-test('WebGPU reserves square icon corners without claiming nearby map drags', () => {
-  const layer = createHandlePressLayer({
-    editHandleType: 'icon',
-    editHandleIconMapping: {existing: {width: 100, height: 100}},
-    getEditHandleIconSize: 100
-  });
-  expect(layer._ownsPointerDown({} as MouseEvent, [145, 145])).toBe(true);
-  expect(layer._ownsPointerDown({} as MouseEvent, [160, 100])).toBe(true);
-  expect(layer._ownsPointerDown({} as MouseEvent, [161, 100])).toBe(false);
-});
-
-test('WebGPU rotates a rectangular icon around its atlas anchor', () => {
-  const layer = createHandlePressLayer({
-    editHandleType: 'icon',
-    editHandleIconMapping: {existing: {width: 40, height: 20, anchorX: 0, anchorY: 5}},
-    getEditHandleIconSize: 100,
-    getEditHandleIconAngle: () => -90
-  });
-  // The rotated bounds are x = 25..125 and y = 100..300.
-  expect(layer._ownsPointerDown({} as MouseEvent, [60, 290])).toBe(true);
-  expect(layer._ownsPointerDown({} as MouseEvent, [136, 290])).toBe(false);
-});
-
-test.each(['webgl', 'webgpu'])('hiding an active %s drag cancels it and clears the press', type => {
+  'webgl',
+  'webgpu'
+])('hiding an active %s drag cancels it and clears the press', async type => {
   const {layer, mode} = createGestureLayer();
-  layer._onpanstart(createGestureEvent({button: 0, buttons: 1}));
-  expect(layer.state.isDraggingWithPrimaryButton).toBe(true);
   Object.assign(layer.context, {device: {type}});
+  layer._onpanstart(createGestureEvent({button: 0, buttons: 1}));
+  await layer.state._editableLayerState.inputQueue.whenIdle();
+  expect(layer.state.isDraggingWithPrimaryButton).toBe(true);
   layer.updateState({
     props: {...layer.props, visible: false},
     oldProps: layer.props,
@@ -533,11 +432,12 @@ test.each(['webgl', 'webgpu'])('hiding an active %s drag cancels it and clears t
   expect(mode.handleStopDragging).not.toHaveBeenCalled();
 });
 
-test('hiding an unfinished measurement sends Escape with working event methods', () => {
+test('hiding an unfinished measurement sends Escape with working event methods', async () => {
   const {layer} = createGestureLayer();
   const mode = new MeasureDistanceMode();
   layer.state.mode = mode;
   layer._onpanstart(createGestureEvent({button: 0, buttons: 1}));
+  await layer.state._editableLayerState.inputQueue.whenIdle();
   layer.updateState({
     props: {...layer.props, visible: false},
     oldProps: layer.props,
@@ -579,6 +479,269 @@ test('queued WebGPU edits use the settings at input time and the current layer c
   expect(second[1].modeConfig.booleanOperation).toBe('difference');
   first[1].onEdit({editType: 'addFeature'});
   expect(onEdit).toHaveBeenCalledOnce();
+});
+
+test.each([
+  'webgl',
+  'webgpu'
+])('queued %s points and Enter wait for selection and the controlled edit result', async type => {
+  const {layer: base} = createGestureLayer();
+  const updates: number[][] = [];
+  let release!: () => void;
+  const commit = new Promise<void>(resolve => {
+    release = resolve;
+  });
+  const layer = base.clone({
+    data: {type: 'FeatureCollection', features: []},
+    mode: DrawPointMode,
+    onEdit: ({updatedData}) => {
+      updates.push(updatedData.features.map(feature => feature.geometry.coordinates[0]));
+      if (updates.length === 1) {
+        return commit.then(() => {
+          current = layer.clone({data: updatedData, selectedFeatureIndexes: [0]});
+          current.context = layer.context;
+          current.state = layer.state;
+          current.updateState({
+            props: current.props,
+            oldProps: layer.props,
+            changeFlags: {propsOrDataChanged: true, dataChanged: true},
+            context: current.context
+          } as any);
+        });
+      }
+      // Reject the second edit by leaving the collection alone.
+    }
+  });
+  let current = layer;
+  layer.context = base.context;
+  layer.state = {...base.state, mode: new DrawPointMode()};
+  Object.assign(layer.context, {device: {type}});
+  Object.assign(layer.context.layerManager, {updateLayers: vi.fn()});
+  vi.spyOn(layer, 'getCurrentLayer').mockImplementation(() => current);
+  const enter = vi.spyOn(layer.state.mode, 'handleKeyUp');
+  const click = (x: number) =>
+    layer._onclick({...createGestureEvent(), type: 'click', offsetCenter: {x, y: 1}});
+  click(10);
+  click(20);
+  layer._onkeyup({srcEvent: {key: 'Enter'}} as any);
+  await vi.waitFor(() => expect(updates.length).toBeGreaterThan(0));
+  click(30);
+  await new Promise(resolve => setTimeout(resolve, 0));
+  expect(updates).toEqual([[10]]);
+  expect(enter).not.toHaveBeenCalled();
+  release();
+  await layer.state._editableLayerState.inputQueue.whenIdle();
+  expect(updates).toEqual([[10], [10, 20], [10, 30]]);
+  expect(enter).toHaveBeenCalledOnce();
+});
+
+function replaceSelection(layer: EditableGeoJsonLayer, selected: number, data = layer.props.data) {
+  const next = layer.clone({selectedFeatureIndexes: [selected], data});
+  next.context = layer.context;
+  next.state = layer.state;
+  vi.spyOn(layer, 'getCurrentLayer').mockReturnValue(next);
+  next.updateState({
+    props: next.props,
+    oldProps: layer.props,
+    changeFlags: {propsOrDataChanged: true, dataChanged: data !== layer.props.data},
+    context: next.context
+  } as any);
+  return next;
+}
+
+test.each([
+  'selection',
+  'feature'
+])('pending clicks cannot extend a replacement %s', async change => {
+  const {layer: base} = createGestureLayer();
+  const data = {
+    type: 'FeatureCollection',
+    features: [0, 1].map(y => ({
+      type: 'Feature',
+      properties: {},
+      geometry: {
+        type: 'LineString',
+        coordinates: [
+          [0, y],
+          [1, y]
+        ]
+      }
+    }))
+  };
+  const onEdit = vi.fn();
+  const layer = base.clone({mode: ExtendLineStringMode, data, selectedFeatureIndexes: [0], onEdit});
+  layer.context = base.context;
+  layer.state = {
+    ...base.state,
+    mode: new ExtendLineStringMode(),
+    selectedFeatures: [data.features[0]]
+  };
+  Object.assign(layer.context.layerManager, {updateLayers: vi.fn()});
+  const click = {...createGestureEvent(), type: 'click'};
+  layer._onclick(click);
+  const selected = change === 'selection' ? 1 : 0;
+  const next = replaceSelection(
+    layer,
+    selected,
+    change === 'selection' ? data : {...data, features: [...data.features].reverse()}
+  );
+  await next.state._editableLayerState.inputQueue.whenIdle();
+  expect(onEdit).not.toHaveBeenCalled();
+  next._onclick(click);
+  await next.state._editableLayerState.inputQueue.whenIdle();
+  expect(onEdit).toHaveBeenCalledOnce();
+  expect(onEdit.mock.calls[0][0].editContext.featureIndexes).toEqual([selected]);
+});
+
+function createPolygonDrawing(
+  Mode:
+    | typeof DrawPolygonMode
+    | typeof DrawRectangleMode
+    | typeof DrawRectangleUsingThreePointsMode,
+  isUnion = true
+) {
+  const {layer: base} = createGestureLayer();
+  const mode = new Mode();
+  const onEdit = vi.fn();
+  const data = {
+    type: 'FeatureCollection',
+    features: [createPolygonFeature(), {...createPolygonFeature()}]
+  };
+  const layer = base.clone({
+    mode: Mode,
+    modeConfig: isUnion ? {booleanOperation: 'union'} : {},
+    data,
+    selectedFeatureIndexes: [0],
+    onEdit
+  });
+  layer.context = base.context;
+  layer.state = {...base.state, mode, selectedFeatures: [data.features[0]]};
+  Object.assign(layer.context.layerManager, {updateLayers: vi.fn()});
+  return {layer, mode, onEdit, data};
+}
+
+test.each([
+  {Mode: DrawPolygonMode, anchors: 2, replace: false},
+  {Mode: DrawPolygonMode, anchors: 2, replace: true},
+  {Mode: DrawRectangleMode, anchors: 0, replace: false},
+  {Mode: DrawRectangleUsingThreePointsMode, anchors: 1, replace: false}
+])('a selection change keeps queued vertices in $Mode.name (replace data: $replace)', async ({
+  Mode,
+  anchors,
+  replace
+}) => {
+  const {layer, mode, onEdit, data} = createPolygonDrawing(Mode);
+  if (replace) {
+    Object.assign(layer, {getPicksAsync: async () => [{index: 0, object: data.features[0]}]});
+  }
+  const points = [
+    [0, 0],
+    [2, 0]
+  ].slice(0, anchors);
+  for (const point of points) mode.addClickSequence(createClickEvent(point));
+  layer._onclick({...createGestureEvent(), type: 'click'});
+  const finish = (target: EditableGeoJsonLayer) => {
+    if (Mode === DrawPolygonMode) target._onkeyup({srcEvent: {key: 'Enter'}} as any);
+    else target._onclick({...createGestureEvent(), type: 'click', offsetCenter: {x: 4, y: 3}});
+  };
+  finish(layer);
+  const next = replaceSelection(
+    layer,
+    1,
+    replace ? {...data, features: [...data.features].reverse()} : data
+  );
+  await next.state._editableLayerState.inputQueue.whenIdle();
+  expect(mode.getClickSequence()).toEqual([...points, [10, 20]]);
+  expect(onEdit.mock.calls.every(([edit]) => edit.editType === 'addTentativePosition')).toBe(true);
+  finish(next);
+  await next.state._editableLayerState.inputQueue.whenIdle();
+  expect(onEdit.mock.calls.at(-1)[0].editContext.featureIndexes).toEqual([1]);
+  expect(mode.getClickSequence()).toEqual([]);
+});
+
+test.each([
+  'Enter',
+  'dblclick',
+  'handle',
+  'union handle'
+])('selection changes preserve a polygon draft during queued %s', async finish => {
+  const isUnion = finish !== 'handle';
+  const {layer, mode, onEdit, data} = createPolygonDrawing(DrawPolygonMode, isUnion);
+  const vertices = [
+    [0, 0],
+    [2, 0],
+    [0, 2]
+  ];
+  for (const point of vertices) mode.addClickSequence(createClickEvent(point));
+  const enter = {srcEvent: {key: 'Enter'}} as any;
+  if (finish === 'Enter') {
+    layer.state._editableLayerState.inputQueue.enqueue({run: async () => {}});
+    layer._onkeyup(enter);
+  } else if (finish === 'dblclick') {
+    layer._ondblclick({...createGestureEvent(), type: 'dblclick'});
+  } else {
+    // Closing handle belongs to the drawing, even over a replaced data row.
+    const handle = mode.getGuides(layer.getModeProps(layer.props)).features[1];
+    Object.assign(layer, {
+      getPicksAsync: async () => [
+        {isGuide: true, object: handle},
+        {index: 0, object: data.features[0]}
+      ]
+    });
+    layer._onclick({...createGestureEvent(), type: 'click'});
+  }
+  const next = replaceSelection(
+    layer,
+    1,
+    isUnion ? data : {...data, features: [...data.features].reverse()}
+  );
+  const queue = next.state._editableLayerState.inputQueue;
+  await queue.whenIdle();
+  if (isUnion) {
+    expect(onEdit).not.toHaveBeenCalled();
+    expect(mode.getClickSequence()).toEqual(vertices);
+    next._onkeyup(enter);
+    await queue.whenIdle();
+  }
+  expect(onEdit).toHaveBeenCalledOnce();
+  expect(onEdit.mock.calls[0][0].editContext.featureIndexes).toEqual([isUnion ? 1 : 2]);
+  expect(mode.getClickSequence()).toEqual([]);
+});
+
+test('a pending right-angle split loses its guide when the selection is cleared', () => {
+  const {layer} = createGestureLayer();
+  const mode = new SplitPolygonMode();
+  mode.addClickSequence(createClickEvent([0, 0]));
+  const props = layer.getModeProps(layer.props);
+  expect(
+    mode.getGuides({
+      ...props,
+      selectedIndexes: [],
+      modeConfig: {lock90Degree: true},
+      lastPointerMoveEvent: {...props.lastPointerMoveEvent, mapCoords: [1, 1]}
+    }).features
+  ).toEqual([]);
+});
+
+test('a press cannot pick up a new selection while waiting for the first drag sample', async () => {
+  const {layer, mode} = createGestureLayer();
+  Object.assign(layer.context.deck, {pickObjectAsync: async () => HANDLE_PICK});
+  layer._onpanstart({...createGestureEvent({buttons: 1}), type: 'panstart', deltaX: 2});
+  const next = layer.clone({selectedFeatureIndexes: [0]});
+  next.context = layer.context;
+  next.state = layer.state;
+  vi.spyOn(layer, 'getCurrentLayer').mockReturnValue(next);
+  next.updateState({
+    props: next.props,
+    oldProps: layer.props,
+    changeFlags: {propsOrDataChanged: true},
+    context: next.context
+  } as any);
+  await next.state._editableLayerState.inputQueue.whenIdle();
+  expect(mode.handleStartDragging).toHaveBeenCalledWith(
+    expect.objectContaining({picks: [], pointerDownPicks: []}),
+    expect.anything()
+  );
 });
 
 test.each([false, true])('WebGPU keeps two queued rectangle drags (overlap: %s)', async overlap => {

@@ -3,6 +3,7 @@
 // Copyright (c) vis.gl contributors
 
 import {LayerManager, WebMercatorViewport} from '@deck.gl/core';
+import {PathStyleExtension} from '@deck.gl/extensions';
 import {NullDevice} from '@luma.gl/core/test-utils';
 import {expect, onTestFinished, test, vi} from 'vitest';
 import {ModifyMode} from '../../src/edit-modes/modify-mode';
@@ -80,6 +81,68 @@ test('equal selections reuse membership and real selection or mode changes only 
   for (const update of paths) expect(update).toHaveBeenCalled();
 });
 
+test('selection moves extension dashes between paths without rebuilding either geometry', () => {
+  const {render, child, data} = mountLayer();
+  const extensions = [new PathStyleExtension({dash: true})];
+  const draw = (selected: number) =>
+    render({
+      extensions,
+      selectedFeatureIndexes: [selected],
+      getDashArray: feature => (feature === data.features[selected] ? [5, 2] : [0, 0])
+    });
+  const paths = ['geojson-linestrings', 'geojson-polygons-stroke'];
+  const dashes = () =>
+    paths.map(id =>
+      Array.from(
+        child(id).getAttributeManager().getAttributes().instanceDashArrays.value.slice(0, 2)
+      )
+    );
+  draw(1);
+  expect(dashes()).toEqual([
+    [5, 2],
+    [0, 0]
+  ]);
+  const updates = paths.map(id => vi.spyOn(child(id).state.pathTesselator, 'updateGeometry'));
+  draw(2);
+  expect(dashes()).toEqual([
+    [0, 0],
+    [5, 2]
+  ]);
+  for (const update of updates) expect(update).not.toHaveBeenCalled();
+});
+
+test('new inline style functions leave unchanged features alone until a trigger changes', () => {
+  const {render} = mountLayer();
+  const selectedFeatureIndexes = [1];
+  const read = vi.fn();
+  const draw = (theme: number) =>
+    render({
+      selectedFeatureIndexes,
+      getLineColor: () => read('line') ?? [theme, 0, 0],
+      getFillColor: () => read('fill') ?? [0, 0, 0],
+      getLineWidth: () => read('width') ?? 2,
+      getRadius: () => read('radius') ?? 3,
+      updateTriggers: {getLineColor: [theme]}
+    });
+  draw(0);
+  expect(new Set(read.mock.calls.flat())).toEqual(new Set(['line', 'fill', 'width', 'radius']));
+  read.mockClear();
+  for (let i = 0; i < 5; i++) draw(0);
+  expect(read).not.toHaveBeenCalled();
+  draw(25);
+  expect(new Set(read.mock.calls.flat())).toEqual(new Set(['line']));
+});
+
+test('shallow feature copies preserve the insertion handle on the picked geometry', () => {
+  const {render, data, child, move} = mountLayer();
+  move(render(), 1.5);
+  const insertion = () => child('guides').props.data.features[3];
+  const handle = insertion();
+  expect(handle.properties.editHandleType).toBe('intermediate');
+  render({data: {...data, features: data.features.map(feature => ({...feature}))}});
+  expect(insertion()).toEqual(handle);
+});
+
 test('custom accessors and their triggers invalidate styles with unchanged data and selection', () => {
   const {render} = mountLayer();
   const getRadius = vi.fn(() => 5);
@@ -100,7 +163,7 @@ test('custom accessors and their triggers invalidate styles with unchanged data 
 
   const getLineWidth = vi.fn(() => 4);
   const getEditHandlePointRadius = vi.fn(() => 3);
-  render({...props, getLineWidth, getEditHandlePointRadius});
+  render({...props, getLineWidth, getEditHandlePointRadius, updateTriggers: {getLineWidth: [1]}});
   expect(getLineWidth).toHaveBeenCalled();
   expect(getEditHandlePointRadius).toHaveBeenCalled();
 });

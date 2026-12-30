@@ -130,6 +130,10 @@ export class Draw90DegreePolygonMode extends GeoJsonEditMode {
         (clickedEditHandle.properties.positionIndexes[1] === 0 ||
           clickedEditHandle.properties.positionIndexes[1] === polygon.coordinates[0].length - 3)
       ) {
+        if (!this.canFinishPolygon(props)) {
+          clickSequence.pop();
+          return;
+        }
         // They clicked the first or last point (or double-clicked), so complete the polygon
         const polygonToAdd: Polygon = {
           type: 'Polygon',

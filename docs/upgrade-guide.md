@@ -6,7 +6,7 @@ Please refer the documentation of each module for detailed upgrade guides.
 
 ## Unreleased
 
-Update deck.gl to `10.0.0-rc.2`, luma.gl to `^10.0.6`, loaders.gl to `^5.0.10` and
+Update deck.gl to `^10.0.0`, luma.gl to `^10.0.6`, loaders.gl to `^5.0.10` and
 math.gl to `^5.0.6`. See the deck.gl v10 upgrade guide for the framework changes. Changes
 that affect `@deck.gl-community` code:
 
@@ -30,13 +30,23 @@ that affect `@deck.gl-community` code:
   instead of the deprecated `shadow` module. `TreeLayer` and `SplatLayer` cast into these maps,
   and trees receive them. On WebGL2 trees tint toward the effect's `shadowColor`, like deck.gl's
   own layers; on WebGPU they lose direct light by the alpha of `shadowColor`.
-  Tree shadows no longer use their own soft-edged filter or blend between map sizes. A
-  transparent layer no longer catches shadows, because deck.gl 10 keeps the receiver's alpha
+  Tree shadows no longer use their own soft-edged filter or blend between map sizes.
+  Transparent layers catch shadows with deck.gl 10.0.0, but not with 10.0.0-rc.2
   ([visgl/deck.gl#11826](https://github.com/visgl/deck.gl/issues/11826)).
-- deck.gl now creates a WebGPU device when the browser supports one. On WebGPU, wait for
-  `onEdit` after pointer input. For region selection, synchronous callbacks or multiple overlapping
-  data hits at one pixel, set `deviceProps: {type: 'webgl'}` on `Deck` or `DeckGL`. See
-  [pickingDepth](./modules/editable-layers/api-reference/layers/editable-geojson-layer.md#pickingdepth-number-optional).
+- `EditableGeoJsonLayer` now delivers pointer edits asynchronously on **both WebGL and WebGPU**.
+  Read the edited collection in `onEdit` and pass `updatedData` back to the layer. Code that
+  dispatches a click and immediately reads the result needs to wait for the callback.
+  If an existing `async onEdit` also saves to a server, apply local state before awaiting
+  the save. For a proposed data change, input resumes when the layer receives new data
+  or the returned promise settles, whichever happens first. Rejections reach `onError`
+  and do not cancel a drag. If neither happens, the queue waits. Escape cancels pending input.
+- A custom mode that overrides a drag handler should also implement
+  [`ownsPointerDown(event, props)`](./modules/editable-layers/developer-guide/geojson-types.md).
+  Return `false` for a press the map should handle. Without this method the mode takes
+  every drag, including a background pan on a standalone Deck controller.
+- deck.gl 10.0.0 provides a single hit per asynchronous point query. Custom modes that need
+  every overlapping feature should review the [picking depth limits](./modules/editable-layers/api-reference/layers/editable-geojson-layer.md#pickingdepth-number-optional).
+  For rectangle or lasso selection with `SelectionLayer`, set `deviceProps: {type: 'webgl'}`.
 - On WebGPU, `DeckPanel` canvases are opaque in this release. Pass
   `deviceProps: {type: 'webgl'}` where the page should show through a panel. The Leaflet
   `DeckOverlay` defaults to WebGL for its synchronous pick methods; pass `deviceProps` to

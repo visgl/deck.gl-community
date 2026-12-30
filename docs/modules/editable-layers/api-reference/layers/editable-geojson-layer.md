@@ -82,10 +82,15 @@ There are a extensive number of modes that come out-of-the-box with from '@deck.
 
 - Default: `true`
 
-Keeps the presses the mode uses (edit handles, the `TranslateMode` selection, drag-to-draw) from
-the parent MapLibre/Mapbox map; other mouse presses pan and click the map. Modes declare these
-presses with `ownsPointerDown()`. Multi-touch navigation remains available; set to `false` to
-manage gesture propagation yourself.
+Modes declare which presses they use with `ownsPointerDown()`. On a standalone Deck canvas
+with its controller enabled, the layer waits for the rendered hit and passes background
+drags to the controller. An interleaved MapLibre or Mapbox map needs a decision at mouse
+down. The layer can check the WebGL hit immediately for that decision.
+
+With a separate WebGPU overlay, the native map can start panning before picking completes.
+While a feature is selected or a handle is active, the editor reserves the primary press,
+including on empty space. Switch to `ViewMode` for navigation or set this prop to `false`
+and coordinate the map yourself. Multi-touch navigation remains available.
 
 #### `eventTarget` (HTMLElement, optional) {/* #eventtarget */}
 
@@ -144,12 +149,21 @@ Passing a new array with the same indexes in the same order preserves the select
 Supply a new array when the selection changes and a new `data` object when editing geometry.
 This lets `ModifyMode` reuse existing vertex handles while you move the pointer.
 
-If a style accessor depends on external state, include that state in its `updateTriggers` entry,
+Selection and mode changes refresh style attributes, including extension styles such as
+`getDashArray`. Recreating a feature style function on each render leaves cached styles intact.
+If an accessor depends on external state, include that state in its `updateTriggers` entry,
 for example `updateTriggers: {getEditHandlePointColor: [theme], getRadius: [scale]}`.
 
 #### `onEdit` (Function, optional)
 
-The `onEdit` event is the core event provided by this layer and must be handled in order to accept and render edits. The `event` argument includes the following properties:
+Supply the accepted collection on the next render. In React, call your state setter in
+`onEdit`. If your application defers a decision beyond that render, return a promise from
+`onEdit` and resolve it after applying the change or deciding to ignore it. For a proposed
+data change, later input waits until new data arrives or that promise settles. A background
+save can continue after a render. A rejection is reported through `onError`. Only the
+collection supplied to the layer becomes the basis of the next edit.
+
+The event includes the following properties.
 
 - `updatedData` (Object): A new `FeatureCollection` with the edit applied.
 
@@ -431,27 +445,29 @@ Number of pixels around the mouse cursor used for picking. This value determines
 
 - Default: `5`
 
-On WebGL this limits the number of overlapping objects returned at the pointer.
+This limits the number of hits requested at the pointer. At depth one, modes receive the
+closest visible hit. At greater depths the layer uses asynchronous multi-object picking
+when Deck provides it.
 
-WebGPU delivers pointer edits after asynchronous picking. With `pickingDepth: 1` the mode
-receives the closest visible hit. At higher values, the layer queries point guides and data
-separately, with at most one hit from each and the guide first. This lets you drag a vertex
-over a filled polygon. If a custom mode needs several overlapping data features at one pixel,
-use `deviceProps: {type: 'webgl'}` on the deck.
+With deck.gl 10.0.0, asynchronous point queries return one visible hit. When guides are
+present, the layer queries handles and data separately and delivers at most one of each,
+handle first. This lets a vertex remain draggable over a polygon. A covered feature can
+still be identified by a WebGL press check, but custom modes should not assume that a click
+returns all overlapping data.
 
-A map needs to decide whether to pan before WebGPU can return the pick. On a first touch,
-the layer estimates the hit from projected handles and selected geometry. At high pitch or
-with custom rendering, this estimate can differ from the visible boundary. The edit itself
-uses the GPU result.
+On both backends, wait for `onEdit` before reading the result of a pointer event. Enter
+finishes the preceding clicks in order. Escape cancels pending input immediately.
+Each input keeps the `modeConfig` it arrived with. Replace the settings object when
+changing tools so a pending polygon completion keeps the intended operation.
 
-WebGPU uses the `modeConfig` from when each pointer or keyboard event arrived. For example,
-a polygon completed with `union` keeps that operation if the toolbar changes to `difference`
-during readback. Replace the settings object when changing tools so queued input retains its values.
-
-During a WebGPU drag, pass the `updatedData` from `onEdit` back to the layer. If you rebuild
-the selected features yourself, preserve each feature's GeoJSON `id`. Replacing a selected
-feature without a stable ID can cancel the drag so a delayed release cannot edit a new
-feature at the same index.
+During a drag, pass `updatedData` from `onEdit` back to the layer. You can also wrap
+its features in a new collection or return a JSON copy. If you modify the selected
+features before returning them, preserve each feature's GeoJSON `id`. Otherwise a
+different feature at the same index can cancel the drag.
+A boolean operation requires one selected Polygon or MultiPolygon when the drawing
+finishes. You can still place vertices while the selection changes. If a pending finish
+loses its target, the draft stays open. Check the selection and finish again to apply
+the operation to the current polygon.
 
 ### 3D Terrain Support
 
@@ -459,7 +475,7 @@ feature at the same index.
 
 When a 3D pick is performed, only the longitude and latitude are used — the Z (elevation) coordinate is discarded so that extensions like `TerrainExtension` can drape the edited geometry onto the terrain without double-offsetting. If the 3D pick misses (for example, over empty sky), the layer ignores that input. When there are no 3D targets, the layer unprojects onto the camera target plane.
 
-The 3D Tiles example uses WebGL because deck.gl 10 RC2's `TerrainController` needs synchronous camera-target picks.
+The 3D Tiles example uses WebGL because deck.gl 10.0.0's `TerrainController` needs synchronous camera-target picks.
 
 Requires deck.gl 9.3+.
 

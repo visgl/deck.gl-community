@@ -132,13 +132,13 @@ export class DrawPolygonMode extends GeoJsonEditMode implements SnappableEditMod
     if (!this.isDrawingHole && clickSequence.length > 2) {
       if (isNearFirstPoint(coords, clickSequence[0])) {
         this.finishDrawing(props);
-        this.resetClickSequence();
         return;
       }
     }
 
     if (this.isDrawingHole) {
       const current = this.holeSequence;
+      if (current.length >= 2 && !this.canFinishPolygon(props)) return;
       current.push(coords);
 
       if (current.length > 2) {
@@ -182,13 +182,11 @@ export class DrawPolygonMode extends GeoJsonEditMode implements SnappableEditMod
 
   handleDoubleClick(_event: DoubleClickEvent, props: ModeProps<SimpleFeatureCollection>) {
     this.finishDrawing(props);
-    this.resetClickSequence();
   }
 
   handleKeyUp(event: KeyboardEvent, props: ModeProps<SimpleFeatureCollection>) {
     if (event.key === 'Enter') {
       this.finishDrawing(props);
-      this.resetClickSequence();
     } else if (event.key === 'Escape') {
       this.resetClickSequence();
       this.holeSequence = [];
@@ -214,8 +212,10 @@ export class DrawPolygonMode extends GeoJsonEditMode implements SnappableEditMod
 
   // eslint-disable-next-line max-statements, complexity
   finishDrawing(props: ModeProps<SimpleFeatureCollection>) {
+    if (!this.canFinishPolygon(props)) return;
     const clickSequence = this.getClickSequence();
     if (clickSequence.length < 3) {
+      this.resetClickSequence();
       return;
     }
     const polygon = [...clickSequence, clickSequence[0]];
