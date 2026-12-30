@@ -2,7 +2,19 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
+import {_deepEqual} from '@deck.gl/core';
+
+/** Rows whose identity can be checked when a prior queued edit replaced the data. */
+export function getEditableRows(data: unknown): unknown[] | undefined {
+  if (Array.isArray(data)) return data;
+  if (data && typeof data === 'object' && 'features' in data && Array.isArray(data.features)) {
+    return data.features;
+  }
+  return undefined;
+}
+
 type PendingInput = {
+  press?: boolean;
   coalesce?: 'hover' | 'pointermove' | 'panmove';
   run: (isCurrent: () => boolean) => Promise<void>;
 };
@@ -19,13 +31,27 @@ export class PointerEventQueue {
 
   /** Only successive edits of the same collection can carry a queued gesture forward. */
   recordEdit(source: object, result: object) {
-    if (!this.sources || source !== this.latestEdit) this.sources = new WeakSet();
+    // A second press may already be waiting behind several controlled renders.
+    // Only check for a copied collection when that earlier link is still needed.
+    if (
+      !this.sources ||
+      (source !== this.latestEdit &&
+        !(this.inputs.some(input => input.press) && this.matchesEdit(source)))
+    ) {
+      this.sources = new WeakSet();
+    }
     if (source && typeof source === 'object') this.sources.add(source);
     this.latestEdit = result;
   }
 
   followsEdit(source: unknown, result: unknown) {
-    return result === this.latestEdit && this.sources?.has(source as object);
+    return this.sources?.has(source as object) && this.matchesEdit(result);
+  }
+
+  private matchesEdit(data: unknown) {
+    if (data === this.latestEdit) return true;
+    const proposed = getEditableRows(this.latestEdit);
+    return proposed && _deepEqual(proposed, getEditableRows(data), -1);
   }
 
   enqueue(input: PendingInput) {

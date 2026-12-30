@@ -744,7 +744,12 @@ test('a press cannot pick up a new selection while waiting for the first drag sa
   );
 });
 
-test.each([false, true])('WebGPU keeps two queued rectangle drags (overlap: %s)', async overlap => {
+test.each([
+  {overlap: false, copy: 'original'},
+  {overlap: true, copy: 'original'},
+  {overlap: true, copy: 'wrapper'},
+  {overlap: false, copy: 'JSON'}
+])('WebGPU keeps queued rectangle drags (overlap: $overlap, $copy)', async ({overlap, copy}) => {
   const {layer: base} = createGestureLayer();
   let pending = base;
   const layer = base.clone({
@@ -752,7 +757,13 @@ test.each([false, true])('WebGPU keeps two queued rectangle drags (overlap: %s)'
     mode: DrawRectangleMode,
     modeConfig: {dragToDraw: true},
     onEdit: ({updatedData}) => {
-      const next = current.clone({data: updatedData});
+      const data =
+        copy === 'wrapper'
+          ? {...updatedData}
+          : copy === 'JSON'
+            ? JSON.parse(JSON.stringify(updatedData))
+            : updatedData;
+      const next = current.clone({data});
       next.context = current.context;
       next.state = current.state;
       pending = next;

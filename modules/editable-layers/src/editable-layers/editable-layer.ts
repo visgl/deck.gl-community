@@ -19,11 +19,14 @@ import {
   ScreenCoordinates
 } from '../edit-modes/types';
 import {Position} from '../utils/geojson-types';
-import {PointerEventQueue} from './pointer-event-queue';
+import {getEditableRows, PointerEventQueue} from './pointer-event-queue';
 import {unprojectOnTargetPlane} from '../utils/camera-target';
 
 // A deferred pan must still reach other editors before the controller.
 const RESUMED_PAN = Symbol('resumedPan');
+type PanReplay = {
+  [RESUMED_PAN]?: {skipped: string[]; press: ScreenCoordinates; pressTime: number};
+};
 
 const NATIVE_EVENT_HANDLERS: Record<string, keyof EditableLayer> = {
   pointerdown: '_onNativeClick',
@@ -46,15 +49,6 @@ export const EVENT_TYPES = [
   'keyup',
   'dblclick'
 ];
-
-/** Rows whose identity can be checked when a prior queued edit replaced the data. */
-export function getEditableRows(data: unknown): unknown[] | undefined {
-  if (Array.isArray(data)) return data;
-  if (data && typeof data === 'object' && 'features' in data && Array.isArray(data.features)) {
-    return data.features;
-  }
-  return undefined;
-}
 
 // Handles on an unfinished drawing have a vertex index but no owner in the data.
 function isDrawingHandle({isGuide, object}: BasePointerEvent['picks'][number]) {
@@ -328,9 +322,9 @@ export abstract class EditableLayer<
   }
 
   // The original listener forwards native and recognized events after layer replacement.
-  _forwardEventToCurrentLayer(event: (MjolnirEvent | Event) & {[RESUMED_PAN]?: string[]}) {
+  _forwardEventToCurrentLayer(event: (MjolnirEvent | Event) & PanReplay) {
     const currentLayer = this.getCurrentLayer() || this;
-    if (!currentLayer.props.visible || event[RESUMED_PAN]?.includes(this.id)) return;
+    if (!currentLayer.props.visible || event[RESUMED_PAN]?.skipped.includes(this.id)) return;
     const handlerName =
       'srcEvent' in event ? `_on${event.type}` : NATIVE_EVENT_HANDLERS[event.type];
     const handler = currentLayer[handlerName];
@@ -418,6 +412,7 @@ export abstract class EditableLayer<
     if (event.type === 'pointerdown') {
       if ((event as PointerEvent).isPrimary !== false) {
         editableState.didDrag = false;
+        editableState.pressTime = event.timeStamp;
         editableState.pressScreenCoords = this.getScreenCoords(event);
       }
       return;
@@ -506,14 +501,20 @@ export abstract class EditableLayer<
     });
   }
 
-  _onpanstart(event: MjolnirGestureEvent & {[RESUMED_PAN]?: string[]}) {
+  _onpanstart(event: MjolnirGestureEvent & PanReplay) {
     const state = this.state._editableLayerState;
-    state.didDrag = true;
-    const press: ScreenCoordinates = state.pressScreenCoords || [
-      event.offsetCenter.x - (event.deltaX || 0),
-      event.offsetCenter.y - (event.deltaY || 0)
-    ];
-    state.pressScreenCoords = press;
+    const replay = event[RESUMED_PAN];
+    const press: ScreenCoordinates = replay?.press ||
+      state.pressScreenCoords || [
+        event.offsetCenter.x - (event.deltaX || 0),
+        event.offsetCenter.y - (event.deltaY || 0)
+      ];
+    // Other editors can receive a new native press while this pan waits for a pick.
+    const pressTime = replay ? replay.pressTime : state.pressTime;
+    if (pressTime === state.pressTime) {
+      state.didDrag = true;
+      state.pressScreenCoords = press;
+    }
     // The controller sees this event before any async edit callback can run.
     const source = event.srcEvent as MouseEvent;
     state.blockPan =
@@ -537,9 +538,9 @@ export abstract class EditableLayer<
             input.blockPan = editing;
           }
           if (!editing) {
-            const skipped = [...(event[RESUMED_PAN] || []), layer.id];
+            const skipped = [...(replay?.skipped || []), layer.id];
             for (const sample of pending) {
-              input.eventManager.emit({...sample, [RESUMED_PAN]: skipped});
+              input.eventManager.emit({...sample, [RESUMED_PAN]: {skipped, press, pressTime}});
             }
             return;
           }
@@ -585,7 +586,7 @@ export abstract class EditableLayer<
     });
   }
 
-  _onpanend(event: MjolnirGestureEvent) {
+  _onpanend(event: MjolnirGestureEvent & PanReplay) {
     const state = this.state._editableLayerState;
     if (state.blockPan) event.stopImmediatePropagation();
     state.pendingPan?.push(event);
@@ -609,7 +610,8 @@ export abstract class EditableLayer<
       layer._resetPointerDownState();
     });
     // Clear the native press after capturing its view, before another press can arrive.
-    state.pressScreenCoords = null;
+    const replay = event[RESUMED_PAN];
+    if (!replay || replay.pressTime === state.pressTime) state.pressScreenCoords = null;
   }
 
   _onpancancel(_event: MjolnirGestureEvent) {
@@ -662,7 +664,7 @@ export abstract class EditableLayer<
   }
 
   private _dispatchPointer(
-    event: MjolnirGestureEvent | MouseEvent,
+    event: (MjolnirGestureEvent | MouseEvent) & PanReplay,
     dispatch: (
       layer: this,
       pointer: BasePointerEvent | null,
@@ -678,7 +680,8 @@ export abstract class EditableLayer<
     const state = this.state._editableLayerState;
     // Crossing a view boundary must not change projection halfway through a drag.
     const {targetRevision} = state;
-    const origin = (state.didDrag && state.pressScreenCoords) || screen;
+    const origin =
+      event[RESUMED_PAN]?.press || (state.didDrag && state.pressScreenCoords) || screen;
     const viewport = this._inputViewport(origin);
     const sameView = origin === screen || viewport.id === this._inputViewport(screen).id;
     const capture = (screenCoords: ScreenCoordinates) => {
@@ -697,6 +700,7 @@ export abstract class EditableLayer<
     if (press) this.state._editableLayerState.reservedPress = null;
     const queue: PointerEventQueue = this.state._editableLayerState.inputQueue;
     queue.enqueue({
+      press: Boolean(press),
       coalesce:
         event.type === 'pointermove' && !(sourceEvent as MouseEvent).buttons
           ? 'hover'
