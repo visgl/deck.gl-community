@@ -31,10 +31,10 @@ export type SkyLayerProps = LayerProps & {
   stars?: boolean | Partial<StarfieldLayerProps>;
   clouds?: boolean | (CloudProps & GlobeCloudProps);
   /**
-   * Local scattering sky on flat maps. On a globe, a sunlit limb and night-side shading
-   * ({@link GlobeAtmosphereLayer}) drawn over the layers before this one. `enabled: 0` turns both
-   * off. `sunDirection` applies on a globe only, as a globe-centered vector; flat maps always use
-   * the computed local sun.
+   * Local scattering sky on flat maps. On a globe, {@link GlobeAtmosphereLayer} draws a sunlit
+   * limb, a soft Earth-like halo and night-side shading over earlier layers. Set `haloHeight: 0`
+   * to remove the halo or `enabled: 0` to turn the atmosphere off. `sunDirection` applies only
+   * on a globe as a globe-centered vector. Flat maps always use the computed local sun.
    */
   atmosphere?: boolean | Partial<AtmosphereLayerProps & GlobeAtmosphereLayerProps>;
 };

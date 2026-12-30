@@ -10,8 +10,8 @@
   },
   "dependencies": {
     "@deck.gl-community/panels": "workspace:*",
-    "@deck.gl/core": "10.0.0-rc.2",
-    "@deck.gl/widgets": "10.0.0-rc.2",
+    "@deck.gl/core": "10.0.0",
+    "@deck.gl/widgets": "10.0.0",
     "@luma.gl/core": "^10.0.6"
   },
   "devDependencies": {

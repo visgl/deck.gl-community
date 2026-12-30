@@ -28,12 +28,17 @@ for (const [identifier, setter] of [
   ['sun', scene.setSun],
   ['moon', scene.setMoon],
   ['stars', scene.setStars],
-  ['atmosphere', scene.setAtmosphere],
+  ['halo', scene.setHalo],
   ['animate', scene.setAnimate]
 ] as const) {
   const input = document.querySelector<HTMLInputElement>(`#${identifier}`)!;
   input.addEventListener('change', () => setter(input.checked));
 }
+const atmosphere = document.querySelector<HTMLInputElement>('#atmosphere')!;
+atmosphere.addEventListener('change', () => {
+  document.querySelector<HTMLInputElement>('#halo')!.disabled = !atmosphere.checked;
+  scene.setAtmosphere(atmosphere.checked);
+});
 for (const [identifier, setter] of [
   ['cover', scene.setCover],
   ['scale', scene.setScale],

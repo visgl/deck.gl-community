@@ -13,6 +13,8 @@ Run `yarn --cwd examples/layers/globe-clouds start`. Select WebGPU or WebGL2 usi
 **Atmosphere** turns on the `SkyLayer` globe atmosphere: a sunlit blue limb and a night side
 that fades out as you zoom toward the ground. While it is on, the Earth surface is drawn unlit,
 like photorealistic 3D tiles, and the atmosphere supplies the day and night shading.
+**Halo** shows the default Earth-like glow, which fades to zero 100 km above the surface.
+Uncheck it to keep the thin limb and night shading alone (`haloHeight: 0`).
 
 The example now uses the reusable `SkyLayer` composite with one math.gl observer and
 UTC clock for the sun, moon, catalog stars and cloud illumination. Toggle each sky
