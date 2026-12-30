@@ -89,7 +89,7 @@ export class SplitPolygonMode extends GeoJsonEditMode implements SnappableEditMo
       features: []
     };
 
-    if (clickSequence.length === 0 || !props.lastPointerMoveEvent) {
+    if (!clickSequence.length || !props.lastPointerMoveEvent || !this.getSelectedGeometry(props)) {
       // nothing to do yet
       return guides;
     }

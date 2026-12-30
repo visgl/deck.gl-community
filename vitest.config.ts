@@ -102,6 +102,7 @@ const BROWSER_OPTIMIZE_DEPS_CONFIG = {
     '@deck.gl/layers',
     '@deck.gl/mapbox',
     '@deck.gl/maplibre',
+    '@deck.gl/react',
     'h3-js',
     '@luma.gl/engine',
     '@luma.gl/core/webgl',

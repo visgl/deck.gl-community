@@ -18,6 +18,7 @@ import {ClickSnappingStrategy} from './snapping/click-snapping-strategy';
 
 export class ThreeClickPolygonMode extends GeoJsonEditMode implements SnappableEditMode {
   handleClick(event: ClickEvent, props: ModeProps<SimpleFeatureCollection>) {
+    if (this.getClickSequence().length >= 2 && !this.canFinishPolygon(props)) return;
     this.addClickSequence(event);
 
     const {modeConfig} = props;

@@ -12,15 +12,24 @@ import {
   shouldCancelPan
 } from './utils';
 import {SimpleFeatureCollection} from '../utils/geojson-types';
-import {ModeProps, StartDraggingEvent, StopDraggingEvent, DraggingEvent} from './types';
+import {
+  BasePointerEvent,
+  ModeProps,
+  StartDraggingEvent,
+  StopDraggingEvent,
+  DraggingEvent
+} from './types';
 import {ModifyMode} from './modify-mode';
 import {ImmutableFeatureCollection} from './immutable-feature-collection';
 import {DragSnappingStrategy} from './snapping/drag-snapping-strategy';
 
 export class ExtrudeMode extends ModifyMode {
-  // this mode is busted =(
-
   isPointAdded = false;
+
+  /** Extrusion starts on an edit handle, as in ModifyMode. */
+  ownsPointerDown(event: BasePointerEvent): boolean {
+    return super.ownsPointerDown(event);
+  }
 
   handleDragging(event: DraggingEvent, props: ModeProps<SimpleFeatureCollection>): void {
     const editHandle = getPickedEditHandle(event.pointerDownPicks);
@@ -65,13 +74,15 @@ export class ExtrudeMode extends ModifyMode {
   }
 
   handleStartDragging(event: StartDraggingEvent, props: ModeProps<SimpleFeatureCollection>) {
-    if (shouldCancelPan(event)) {
+    this.isPointAdded = false;
+    const picks = event.pointerDownPicks ?? event.picks;
+    if (getPickedEditHandle(picks) || shouldCancelPan({...event, picks})) {
       event.cancelPan();
     }
 
     const selectedFeatureIndexes = props.selectedIndexes;
 
-    const editHandle = getPickedIntermediateEditHandle(event.picks);
+    const editHandle = getPickedIntermediateEditHandle(picks);
     if (selectedFeatureIndexes.length && editHandle) {
       const {positionIndexes, featureIndex} = editHandle.properties;
 

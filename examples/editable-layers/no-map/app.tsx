@@ -119,8 +119,6 @@ export function mountNoMapExample(container: HTMLElement): () => void {
 
   const deck = new Deck({
     parent: rootElement,
-    // Editable layers pick synchronously, which deck.gl supports only on WebGL.
-    deviceProps: {type: 'webgl'},
     views: new OrthographicView(),
     initialViewState: INITIAL_VIEW_STATE,
     controller: {doubleClickZoom: false},

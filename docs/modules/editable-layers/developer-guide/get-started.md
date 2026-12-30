@@ -80,7 +80,6 @@ export function GeometryEditor() {
 
   return (
     <DeckGL
-      deviceProps={{type: 'webgl'}}
       initialViewState={INITIAL_VIEW_STATE}
       controller={{doubleClickZoom: false}}
       layers={[layer]}
@@ -94,10 +93,14 @@ export function GeometryEditor() {
 }
 ```
 
-Editable layers pick synchronously in their pointer handlers, and deck.gl supports synchronous
-picking only on WebGL. deck.gl 10 creates a WebGPU device when the browser supports it, so pass
-`deviceProps: {type: 'webgl'}` to a `Deck` or `DeckGL` that draws editable layers. Overlays that
-share a MapLibre or Mapbox WebGL context already use WebGL.
+On a standalone canvas, deck.gl 10 chooses WebGPU when available. On either backend, read
+edits in `onEdit` and supply `updatedData` on the next render. Pointer input is processed in
+order after picking completes. Press Escape to cancel pending input.
+
+Interleaved MapLibre and Mapbox overlays share the map's WebGL context. For rectangle and
+lasso selection with `SelectionLayer`, use `deviceProps={{type: 'webgl'}}`. See
+[picking depth](../api-reference/layers/editable-geojson-layer.md#pickingdepth-number-optional)
+for overlapping features.
 
 See the [getting-started example](https://github.com/visgl/deck.gl-community/tree/master/examples/editable-layers/getting-started) for a complete runnable version.
 

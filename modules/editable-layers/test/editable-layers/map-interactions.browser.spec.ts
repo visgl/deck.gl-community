@@ -2,6 +2,7 @@ import {expect, test, vi} from 'vitest';
 import maplibre from 'maplibre-gl';
 import {MapLibreOverlay} from '@deck.gl/maplibre';
 import {EditableGeoJsonLayer} from '../../src/editable-layers/editable-geojson-layer';
+import type {GeoJsonEditModeConstructor} from '../../src/edit-modes/geojson-edit-mode';
 import {DrawPolygonMode} from '../../src/edit-modes/draw-polygon-mode';
 import {DrawRectangleMode} from '../../src/edit-modes/draw-rectangle-mode';
 import {ModifyMode} from '../../src/edit-modes/modify-mode';
@@ -21,7 +22,7 @@ test('interleaved editing preserves map controls, view navigation, and the appli
   const overlay = new MapLibreOverlay({interleaved: true});
   const actions: any[] = [];
   let layer: EditableGeoJsonLayer;
-  let mode = DrawRectangleMode;
+  let mode: GeoJsonEditModeConstructor = DrawRectangleMode;
   let autoPreventMapInteractions = true;
   let data: any = {type: 'FeatureCollection', features: []};
   const updateLayer = () => {
@@ -168,7 +169,8 @@ test('interleaved editing preserves map controls, view navigation, and the appli
       expect(map.getZoom()).toBeCloseTo(zoom, 8);
       await sendTouch(endType, [], [first]);
       const currentLayer = layer.getCurrentLayer() as EditableGeoJsonLayer;
-      const click = vi.spyOn(currentLayer, 'onLayerClick');
+      // Check suppression at input time, before an async click could reach the mode.
+      const click = vi.spyOn(currentLayer, '_onclick');
       canvas.dispatchEvent(
         new MouseEvent('click', {
           clientX: bounds.left + 260,

@@ -6,8 +6,10 @@ import {expect, test, vi} from 'vitest';
 import {userEvent} from 'vitest/browser';
 import maplibre from 'maplibre-gl';
 import {MapLibreOverlay} from '@deck.gl/maplibre';
+import {requireWebGPUAdapter} from '../../../layers/test/common-layers/webgpu-test-utils';
 import {EditableGeoJsonLayer} from '../../src/editable-layers/editable-geojson-layer';
 import {SelectionLayer} from '../../src/editable-layers/selection-layer';
+import type {GeoJsonEditModeConstructor} from '../../src/edit-modes/geojson-edit-mode';
 import {DrawPolygonMode} from '../../src/edit-modes/draw-polygon-mode';
 import {DrawPolygonByDraggingMode} from '../../src/edit-modes/draw-polygon-by-dragging-mode';
 import {ModifyMode} from '../../src/edit-modes/modify-mode';
@@ -69,10 +71,20 @@ async function clickWithSmallJitter(canvas: HTMLCanvasElement, position: number[
   await frame();
 }
 
-test.each([
-  false,
-  true
-])('drawing, modification, and navigation work with interleaved: %s', async interleaved => {
+test.for([
+  {type: 'webgl', interleaved: false},
+  {type: 'webgl', interleaved: true},
+  {type: 'webgpu', interleaved: false}
+] as const)(
+  'MapLibre edits on $type, interleaved $interleaved',
+  {timeout: 60000},
+  async ({type, interleaved}, {skip}) => {
+    if (type === 'webgpu') await requireWebGPUAdapter(skip);
+    await checkMapEditing(type, interleaved);
+  }
+);
+
+async function checkMapEditing(type: 'webgl' | 'webgpu', interleaved: boolean) {
   const container = document.createElement('div');
   container.style.cssText = 'width:512px;height:384px;position:relative';
   document.body.append(container);
@@ -83,13 +95,15 @@ test.each([
     zoom: 3,
     pixelRatio: 1
   });
-  const overlay = new MapLibreOverlay({interleaved});
+  const overlay = new MapLibreOverlay({interleaved, deviceProps: {type}});
   let data: any = {type: 'FeatureCollection', features: []};
   let layer: EditableGeoJsonLayer;
-  let mode = DrawPolygonMode;
+  let mode: GeoJsonEditModeConstructor = DrawPolygonMode;
   let selectedFeatureIndexes: number[] = [];
   let eventTarget = interleaved ? null : map.getCanvas();
   const actions: any[] = [];
+  const vertices = () => actions.filter(action => action.editType === 'addTentativePosition');
+  const cancellations = () => actions.filter(action => action.editType === 'cancelFeature');
   const updateLayer = () => {
     layer = new EditableGeoJsonLayer({
       id: 'editable',
@@ -124,6 +138,7 @@ test.each([
     updateLayer();
     await ready();
     const canvas = map.getCanvas();
+    expect(layer.context.device.type).toBe(type);
     for (const [index, position] of [
       {x: 140, y: 120},
       {x: 300, y: 120},
@@ -137,10 +152,9 @@ test.each([
       } else {
         await userEvent.click(canvas, {position: {...position}});
       }
-      expect(actions.filter(action => action.editType === 'addTentativePosition')).toHaveLength(
-        index + 1
-      );
-      const actual = actions.at(-1).editContext.position;
+      // The first visible guide compiles its picking pipeline on software WebGPU.
+      await expect.poll(vertices, {timeout: 30000}).toHaveLength(index + 1);
+      const actual = vertices()[index].editContext.position;
       const projected = map.project(actual);
       // Browser iframe scaling rounds physical pointer coordinates.
       expect(Math.abs(projected.x - expectedPosition.x)).toBeLessThanOrEqual(1.5);
@@ -148,7 +162,9 @@ test.each([
       await ready();
     }
     await userEvent.dblClick(canvas, {position: {x: 300, y: 250}});
-    expect(actions.filter(action => action.editType === 'addFeature')).toHaveLength(1);
+    await expect
+      .poll(() => actions.filter(action => action.editType === 'addFeature'), {timeout: 10000})
+      .toHaveLength(1);
     expect(data.features).toHaveLength(1);
     expect(map.getCenter().lng).toBeCloseTo(0, 8);
     expect(map.getCenter().lat).toBeCloseTo(0, 8);
@@ -156,17 +172,25 @@ test.each([
     selectedFeatureIndexes = [0];
     updateLayer();
     await ready();
-    await vi.waitFor(() =>
-      expect(
-        overlay
-          .pickMultipleObjects({x: 140, y: 120, radius: 5, depth: 4})
-          .some(info => info.object?.properties?.editHandleType === 'existing')
-      ).toBe(true)
-    );
+    await expect
+      .poll(
+        async () => {
+          const hit = await layer.context.deck.pickObjectAsync({
+            x: 140,
+            y: 120,
+            radius: 5,
+            layerIds: [`${layer.id}-guides-points`]
+          });
+          return hit?.object?.properties?.editHandleType;
+        },
+        {timeout: 10000}
+      )
+      .toBe('existing');
     await drag(canvas, [140, 120], [115, 95]);
-    await vi.waitFor(() =>
-      expect(actions.some(action => action.editType === 'movePosition')).toBe(true)
-    );
+    await expect
+      .poll(() => actions.map(action => action.editType), {timeout: 10000})
+      .toContain('finishMovePosition');
+    expect(actions.some(action => action.editType === 'movePosition')).toBe(true);
     const movedPosition = data.features[0].geometry.coordinates[0][0];
     const expected = map.unproject([115, 95]);
     expect(movedPosition[0]).toBeCloseTo(expected.lng);
@@ -185,47 +209,33 @@ test.each([
       updateLayer();
       await ready();
       await drag(canvas, [400, 80], [440, 110], false);
-      await ready();
-      const cancellations = actions.filter(action => action.editType === 'cancelFeature').length;
+      await expect
+        .poll(() => layer.getCurrentLayer()?.state.isDraggingWithPrimaryButton, {timeout: 10000})
+        .toBe(true);
+      const dragCancelCount = cancellations().length;
       eventTarget = otherCanvas;
       updateLayer();
       await ready();
-      expect(actions.filter(action => action.editType === 'cancelFeature')).toHaveLength(
-        cancellations + 1
-      );
+      await expect.poll(cancellations, {timeout: 10000}).toHaveLength(dragCancelCount + 1);
       mode = DrawPolygonMode;
       updateLayer();
       await ready();
-      const actionCount = actions.filter(
-        action => action.editType === 'addTentativePosition'
-      ).length;
+      const vertexCount = vertices().length;
       await userEvent.click(canvas, {position: {x: 400, y: 300}});
-      expect(actions.filter(action => action.editType === 'addTentativePosition')).toHaveLength(
-        actionCount
-      );
+      expect(vertices()).toHaveLength(vertexCount);
       await userEvent.click(otherCanvas, {position: {x: 100, y: 80}});
-      await vi.waitFor(() =>
-        expect(actions.filter(action => action.editType === 'addTentativePosition')).toHaveLength(
-          actionCount + 1
-        )
-      );
-      const clickCancelCount = actions.filter(action => action.editType === 'cancelFeature').length;
+      await expect.poll(vertices, {timeout: 10000}).toHaveLength(vertexCount + 1);
+      const clickCancelCount = cancellations().length;
       eventTarget = canvas;
       updateLayer();
       await ready();
-      await vi.waitFor(() =>
-        expect(actions.filter(action => action.editType === 'cancelFeature')).toHaveLength(
-          clickCancelCount + 1
-        )
-      );
+      await expect.poll(cancellations, {timeout: 10000}).toHaveLength(clickCancelCount + 1);
       expect(
         (layer.getCurrentLayer()?.state.mode as DrawPolygonMode).getClickSequence()
       ).toHaveLength(0);
       otherCanvas.remove();
       await userEvent.click(canvas, {position: {x: 400, y: 300}});
-      expect(actions.filter(action => action.editType === 'addTentativePosition')).toHaveLength(
-        actionCount + 2
-      );
+      await expect.poll(vertices, {timeout: 10000}).toHaveLength(vertexCount + 2);
     }
 
     mode = ViewMode;
@@ -250,7 +260,7 @@ test.each([
     map.remove();
     container.remove();
   }
-}, 30000);
+}
 
 test('rectangle selection uses the map canvas in overlaid mode without panning the map', async () => {
   const container = document.createElement('div');
@@ -320,7 +330,7 @@ test('rectangle selection uses the map canvas in overlaid mode without panning t
     expect.soft(innerEditableLayer?.props.eventTarget).toBe(map.getCanvas());
     expect.soft(innerEditableLayer?.state._editableLayerState.eventTarget).toBe(map.getCanvas());
     expect.soft(innerEditableLayer?._isEditing()).toBe(true);
-    expect.soft(selected).toHaveLength(1);
+    await expect.poll(() => selected).toHaveLength(1);
     expect.soft(map.getCenter().lng).toBeCloseTo(center.lng, 8);
     expect.soft(map.getCenter().lat).toBeCloseTo(center.lat, 8);
     expect.soft(map.dragPan.isEnabled()).toBe(true);

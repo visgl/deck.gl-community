@@ -43,9 +43,14 @@ test('draws a polygon with real clicks on the imperative DeckGL base map', async
     const last = targetAt(...points.at(-1)!);
     await userEvent.dblClick(last.element, {position: last.position});
 
-    await expect.poll(featureCount).toBe('3');
+    await expect.poll(featureCount, {timeout: 15000}).toBe('3');
+    // Let Deck present the completed polygon and finish its own pointer picks before teardown.
+    await new Promise<void>(resolve =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+    );
+    expect(featureCount()).toBe('3');
   } finally {
     cleanup();
     container.remove();
   }
-}, 30000);
+}, 60000);

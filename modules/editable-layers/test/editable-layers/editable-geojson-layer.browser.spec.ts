@@ -7,7 +7,7 @@ import {webgl2Adapter} from '@luma.gl/core/webgl';
 import {expect, test} from 'vitest';
 import {DrawPolygonByDraggingMode} from '../../src/edit-modes/draw-polygon-by-dragging-mode';
 import {EditableGeoJsonLayer} from '../../src/editable-layers/editable-geojson-layer';
-import type {FeatureCollection} from '../../src/utils/geojson-types';
+import type {SimpleFeatureCollection} from '../../src/utils/geojson-types';
 
 async function createGestureScene() {
   const parent = document.createElement('div');
@@ -15,10 +15,10 @@ async function createGestureScene() {
   parent.style.height = '240px';
   document.body.append(parent);
   const mode = new DrawPolygonByDraggingMode();
-  let data: FeatureCollection = {type: 'FeatureCollection', features: []};
+  let data: SimpleFeatureCollection = {type: 'FeatureCollection', features: []};
   const errors: Error[] = [];
   const edits: string[] = [];
-  let deck: Deck;
+  let deck: Deck<OrthographicView>;
   const createLayer = () =>
     new EditableGeoJsonLayer({
       id: 'gesture-browser-test',
@@ -99,8 +99,8 @@ test.each([
     await expect.poll(() => scene.original.getCurrentLayer()).not.toBe(scene.original);
     await scene.sendPointer('pointermove', 180, 180, pointerType);
     await scene.sendPointer(end, 30, 180, pointerType);
+    await expect.poll(() => scene.edits.filter(type => type === editType)).toHaveLength(1);
     expect(scene.getData().features).toHaveLength(end === 'pointerup' ? 1 : 0);
-    expect(scene.edits.filter(type => type === editType)).toHaveLength(1);
     expect(scene.mode.getClickSequence()).toEqual([]);
     expect(scene.original.state.isDraggingWithPrimaryButton).toBe(false);
     expect(scene.errors).toEqual([]);
