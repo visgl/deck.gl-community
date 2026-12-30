@@ -274,7 +274,6 @@ in vec3 instancePositions;
 in vec3 instancePositions64Low;
 in float instanceRadii;
 in vec4 instanceColors;
-in vec3 instancePickingColors;
 
 out vec2 unitPosition;
 out vec4 vColor;
@@ -282,7 +281,7 @@ out vec4 vColor;
 void main(void) {
   geometry.worldPosition = instancePositions;
   geometry.uv = positions.xy;
-  geometry.pickingColor = instancePickingColors;
+  geometry.pickingColor = picking_getPickingColorFromInstanceID();
   unitPosition = positions.xy;
 
   float radiusPixels = clamp(

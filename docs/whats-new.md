@@ -7,7 +7,7 @@ This page lists module additions and major changes in each release. For detailed
 - **editable-layers** uses the pressed handle for touch edits without requiring a prior hover.
 - **editable-layers** widens polygon strokes during picking on WebGL and WebGPU without changing their visible width.
 
-- All modules and examples use deck.gl `10.0.0-rc.2`, luma.gl `^10.0.6`, loaders.gl
+- All modules and examples use deck.gl `10.0.0`, luma.gl `^10.0.6`, loaders.gl
   `^5.0.10` and math.gl `^5.0.6`. See the [upgrade guide](./upgrade-guide.md#unreleased).
 - **layers:** `TreeLayer` casts and receives deck.gl 10's cascaded `LightingEffect` shadows on
   WebGL2 and WebGPU. `SplatLayer` casts them on WebGL2.
@@ -17,6 +17,8 @@ This page lists module additions and major changes in each release. For detailed
   draws a sunlit blue limb and a night side over a `GlobeView` globe or 3D tiles. `SkyLayer`
   now draws it on globes by default; pass `atmosphere: false` to keep the previous look.
   The night side is strong from space and fades out as the camera descends.
+  The default halo fades to zero 100 km above the surface. Set `atmosphere: {haloHeight: 0}`
+  on `SkyLayer` to keep just the thin limb and night shading.
 
 ## v10.0.0-alpha.4
 

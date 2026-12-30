@@ -510,21 +510,9 @@ it('casts tree shadows onto a SimpleMeshLayer ground in an interleaved MapLibre 
   expect(shadowed).toBeLessThan(lit * 0.6);
 }, 60000);
 
-// deck.gl 10 keeps a receiver's alpha when it tints it for shadow, so a transparent layer cannot
-// show the shadows on it: https://github.com/visgl/deck.gl/issues/11826. When that is fixed this
-// test fails, and it.fails can go.
-it.fails('casts tree shadows onto a transparent shadow catcher over the basemap in an interleaved MapLibre map', async () => {
-  // Only the missing shadow may count as the expected failure. A broken or hung setup returns
-  // before the runner's timeout, which it.fails reports as a failure.
-  let deadline: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<null>(resolve => {
-    deadline = setTimeout(() => resolve(null), 90000);
-  });
-  const result = await Promise.race([
-    renderInterleavedShadows(shadowCatcher).catch(() => null),
-    timeout
-  ]);
-  clearTimeout(deadline);
-  if (!result || result.errors.length || result.lit <= 100) return;
-  expect(result.shadowed).toBeLessThan(result.lit * 0.6);
-}, 120000);
+it('casts tree shadows onto a transparent shadow catcher over the basemap in an interleaved MapLibre map', async () => {
+  const {errors, lit, shadowed} = await renderInterleavedShadows(shadowCatcher);
+  expect(errors).toEqual([]);
+  expect(lit).toBeGreaterThan(100);
+  expect(shadowed).toBeLessThan(lit * 0.6);
+}, 60000);
