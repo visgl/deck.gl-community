@@ -515,17 +515,19 @@ export abstract class EditableLayer<
       state.didDrag = true;
       state.pressScreenCoords = press;
     }
-    // The controller sees this event before any async edit callback can run.
+    // Keep controller pans in input order. Even a known miss can move the camera
+    // before the previous gesture has finished reading its press.
+    const controller = Boolean(this._hasController(press));
     const source = event.srcEvent as MouseEvent;
     state.blockPan =
       this.props.visible &&
       this._isEditing() &&
       (source.buttons === undefined || source.buttons === 1) &&
-      this._ownsPointerDown(source, press);
+      (this._ownsPointerDown(source, press) || (controller && state.inputQueue.busy));
     if (state.blockPan) event.stopImmediatePropagation();
     // Deck's controller can wait for the rendered hit. Keep the original sequence
     // even if the release arrives first. Native maps already decided at mousedown.
-    const pending = state.blockPan && this._hasController(press) ? [event] : null;
+    const pending = state.blockPan && controller ? [event] : null;
     state.pendingPan = pending;
     this._dispatchPointer(
       event,

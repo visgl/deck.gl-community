@@ -73,6 +73,11 @@ export class PointerEventQueue {
     if (!this.active) this.draining = this.drain();
   }
 
+  /** A controller pan must wait for earlier picks to finish in the original view. */
+  get busy(): boolean {
+    return this.active;
+  }
+
   /** Resolves after the current sequence has drained. */
   whenIdle(): Promise<void> {
     return this.draining ?? Promise.resolve();
