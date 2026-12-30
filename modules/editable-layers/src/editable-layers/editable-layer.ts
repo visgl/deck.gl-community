@@ -48,7 +48,7 @@ export const EVENT_TYPES = [
 ];
 
 /** Rows whose identity can be checked when a prior queued edit replaced the data. */
-function getEditableRows(data: unknown): unknown[] | undefined {
+export function getEditableRows(data: unknown): unknown[] | undefined {
   if (Array.isArray(data)) return data;
   if (data && typeof data === 'object' && 'features' in data && Array.isArray(data.features)) {
     return data.features;
@@ -241,6 +241,9 @@ export abstract class EditableLayer<
 
   updateState(params: UpdateParameters<this>) {
     super.updateState(params);
+    if (params.props.data !== params.oldProps.data) {
+      this.state._editableLayerState.inputQueue?.resumeEdit?.();
+    }
     const {eventTarget, deckEventRoot} = this.state._editableLayerState;
     const nextTarget = this.props.eventTarget || deckEventRoot;
     if (params.oldProps.visible && !params.props.visible) {
@@ -458,13 +461,23 @@ export abstract class EditableLayer<
       this._input = previous;
     }
     const edit = queue.latestEdit;
-    if (commits.length) await Promise.all(commits);
-    if (!edit || edit === previousEdit || queue.latestEdit !== edit) return;
+    if (!edit || edit === previousEdit) return;
+    const awaitingData = () => (this.getCurrentLayer() || this).props.data === this.props.data;
     // Flush imperative setProps immediately. React may commit after the frame callback,
     // so allow a full render cycle. Never use a proposal the application ignored.
     this.context.layerManager.updateLayers();
+    if (commits.length && queue.latestEdit === edit && awaitingData()) {
+      const changed = new Promise<void>(resolve => {
+        queue.resumeEdit = resolve;
+      });
+      await Promise.race([changed, Promise.all(commits)]);
+      if (queue.latestEdit !== edit) return;
+      queue.resumeEdit = undefined;
+      this.context.layerManager.updateLayers();
+    }
     if (
-      (this.getCurrentLayer() || this).props.data === this.props.data &&
+      queue.latestEdit === edit &&
+      awaitingData() &&
       typeof requestAnimationFrame === 'function'
     ) {
       await new Promise<void>(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));

@@ -151,9 +151,10 @@ _Note: make sure to pass in the same array instance on each render if you are no
 
 Supply the accepted collection on the next render. In React, call your state setter in
 `onEdit`. If your application defers a decision beyond that render, return a promise from
-`onEdit` and resolve it after applying the change or deciding to ignore it. Later queued
-input waits for the promise and reads the collection supplied to the layer. An ignored
-proposal never becomes the basis of the next edit.
+`onEdit` and resolve it after applying the change or deciding to ignore it. For a proposed
+data change, later input waits until new data arrives or that promise settles. A background
+save can continue after a render. A rejection is reported through `onError`. Only the
+collection supplied to the layer becomes the basis of the next edit.
 
 The event includes the following properties.
 
@@ -441,7 +442,7 @@ This limits the number of hits requested at the pointer. At depth one, modes rec
 closest visible hit. At greater depths the layer uses asynchronous multi-object picking
 when Deck provides it.
 
-With deck.gl 10 RC2, asynchronous point queries return one visible hit. When guides are
+With deck.gl 10.0.0, asynchronous point queries return one visible hit. When guides are
 present, the layer queries handles and data separately and delivers at most one of each,
 handle first. This lets a vertex remain draggable over a polygon. A covered feature can
 still be identified by a WebGL press check, but custom modes should not assume that a click
@@ -452,9 +453,10 @@ finishes the preceding clicks in order. Escape cancels pending input immediately
 Each input keeps the `modeConfig` it arrived with. Replace the settings object when
 changing tools so a pending polygon completion keeps the intended operation.
 
-During a drag, pass `updatedData` from `onEdit` back to the layer. If you rebuild the
-selected features, preserve each feature's GeoJSON `id`. Replacing a selected feature
-without a stable ID can cancel the drag to protect a new feature at the same index.
+During a drag, pass `updatedData` from `onEdit` back to the layer. You can also wrap
+its features in a new collection or return a JSON copy. If you modify the selected
+features before returning them, preserve each feature's GeoJSON `id`. Otherwise a
+different feature at the same index can cancel the drag.
 A boolean operation requires one selected Polygon or MultiPolygon when the drawing
 finishes. You can still place vertices while the selection changes. If a pending finish
 loses its target, the draft stays open. Check the selection and finish again to apply
@@ -466,7 +468,7 @@ the operation to the current polygon.
 
 When a 3D pick is performed, only the longitude and latitude are used — the Z (elevation) coordinate is discarded so that extensions like `TerrainExtension` can drape the edited geometry onto the terrain without double-offsetting. If the 3D pick misses (for example, over empty sky), the layer ignores that input. When there are no 3D targets, the layer unprojects onto the camera target plane.
 
-The 3D Tiles example uses WebGL because deck.gl 10 RC2's `TerrainController` needs synchronous camera-target picks.
+The 3D Tiles example uses WebGL because deck.gl 10.0.0's `TerrainController` needs synchronous camera-target picks.
 
 Requires deck.gl 9.3+.
 

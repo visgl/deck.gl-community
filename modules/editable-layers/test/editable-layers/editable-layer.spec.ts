@@ -785,6 +785,34 @@ test.each([
   ]);
 });
 
+test('slow picks do not starve pan updates when Mjolnir also sends pointermove', async () => {
+  const pick = setupWebGPUInput();
+  const blocked = deferredPick();
+  pick.mockReturnValueOnce(blocked.promise);
+  Object.assign(layer, {_canCoalesceDrag: () => true});
+  Object.assign(layer.state._editableLayerState, MOCK_POINTER_DOWN_STATE);
+  const dragging = vi.spyOn(layer, 'onDragging');
+  const pointer = {
+    ...makeMockGestureEvent('pointermove'),
+    type: 'pointermove',
+    srcEvent: {buttons: 1}
+  };
+  const move = {...makeMockGestureEvent('panmove'), type: 'panmove'};
+  layer._onpointermove(pointer as any);
+  layer._onpanmove(move);
+  layer._onpointermove(pointer as any);
+  layer._onpanmove(move);
+  // The second pointer sample will wait for its own readback.
+  const next = deferredPick();
+  pick.mockResolvedValueOnce(MOCK_EVENT_PICK).mockReturnValueOnce(next.promise);
+  blocked.resolve(MOCK_EVENT_PICK);
+  await vi.waitFor(() => expect(pick).toHaveBeenCalledTimes(3));
+  const progress = dragging.mock.calls.length;
+  next.resolve(MOCK_EVENT_PICK);
+  await layer.state._editableLayerState.inputQueue.whenIdle();
+  expect(progress).toBe(1);
+});
+
 test.each(['webgl', 'webgpu'])('Escape immediately cancels queued input on %s', async type => {
   mockContext.device.type = type;
   const blocked = deferredPick();

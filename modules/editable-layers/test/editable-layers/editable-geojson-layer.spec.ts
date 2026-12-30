@@ -497,16 +497,17 @@ test.each([
     onEdit: ({updatedData}) => {
       updates.push(updatedData.features.map(feature => feature.geometry.coordinates[0]));
       if (updates.length === 1) {
-        current = layer.clone({data: updatedData, selectedFeatureIndexes: [0]});
-        current.context = layer.context;
-        current.state = layer.state;
-        current.updateState({
-          props: current.props,
-          oldProps: layer.props,
-          changeFlags: {propsOrDataChanged: true, dataChanged: true},
-          context: current.context
-        } as any);
-        return commit;
+        return commit.then(() => {
+          current = layer.clone({data: updatedData, selectedFeatureIndexes: [0]});
+          current.context = layer.context;
+          current.state = layer.state;
+          current.updateState({
+            props: current.props,
+            oldProps: layer.props,
+            changeFlags: {propsOrDataChanged: true, dataChanged: true},
+            context: current.context
+          } as any);
+        });
       }
       // Reject the second edit by leaving the collection alone.
     }

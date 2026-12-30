@@ -4,11 +4,16 @@
 
 import type {SnappingStrategy} from './snapping/snapping-strategy';
 
-import {StartDraggingEvent, ModeProps} from './types';
+import {BasePointerEvent, StartDraggingEvent, ModeProps} from './types';
 import {SimpleFeatureCollection} from '../utils/geojson-types';
 import {TranslateMode} from './translate-mode';
 
 export class DuplicateMode extends TranslateMode {
+  /** Duplicate only a pressed selection, leaving background drags to the map. */
+  ownsPointerDown(event: BasePointerEvent, props: ModeProps<SimpleFeatureCollection>): boolean {
+    return super.ownsPointerDown(event, props);
+  }
+
   handleStartDragging(event: StartDraggingEvent, props: ModeProps<SimpleFeatureCollection>) {
     super.handleStartDragging(event, props);
 

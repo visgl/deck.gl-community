@@ -36,10 +36,15 @@ that affect `@deck.gl-community` code:
 - `EditableGeoJsonLayer` now delivers pointer edits asynchronously on **both WebGL and WebGPU**.
   Read the edited collection in `onEdit` and pass `updatedData` back to the layer. Code that
   dispatches a click and immediately reads the result needs to wait for the callback.
-  If you defer applying an edit beyond the next render, return a promise from `onEdit`
-  that resolves after your application has applied or declined it. Mode handlers still
-  receive resolved events in input order. Escape cancels pending input.
-- deck.gl 10 RC2 provides a single hit per asynchronous point query. Custom modes that need
+  If an existing `async onEdit` also saves to a server, apply local state before awaiting
+  the save. For a proposed data change, input resumes when the layer receives new data
+  or the returned promise settles, whichever happens first. Rejections reach `onError`
+  and do not cancel a drag. If neither happens, the queue waits. Escape cancels pending input.
+- A custom mode that overrides a drag handler should also implement
+  [`ownsPointerDown(event, props)`](./modules/editable-layers/developer-guide/geojson-types.md).
+  Return `false` for a press the map should handle. Without this method the mode takes
+  every drag, including a background pan on a standalone Deck controller.
+- deck.gl 10.0.0 provides a single hit per asynchronous point query. Custom modes that need
   every overlapping feature should review the [picking depth limits](./modules/editable-layers/api-reference/layers/editable-geojson-layer.md#pickingdepth-number-optional).
   For rectangle or lasso selection with `SelectionLayer`, set `deviceProps: {type: 'webgl'}`.
 - On WebGPU, `DeckPanel` canvases are opaque in this release. Pass

@@ -5,7 +5,7 @@ This page lists module additions and major changes in each release. For detailed
 ## Unreleased
 
 - **editable-layers** delivers pointer edits asynchronously on WebGL and WebGPU.
-  See the [upgrade guide](./upgrade-guide.md#unreleased) for callback timing and overlapping hits.
+  See the [upgrade guide](./upgrade-guide.md#unreleased) for callback timing, drag ownership and overlapping hits.
 - **editable-layers** uses the pressed handle for touch edits without requiring a prior hover.
 - **editable-layers** widens polygon strokes during picking on WebGL and WebGPU without changing their visible width.
 

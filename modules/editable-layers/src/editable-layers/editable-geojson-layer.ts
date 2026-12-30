@@ -4,7 +4,7 @@
 
 /* eslint-env browser */
 
-import type {UpdateParameters, DefaultProps} from '@deck.gl/core';
+import {_deepEqual, type UpdateParameters, type DefaultProps} from '@deck.gl/core';
 import type {MjolnirGestureEvent} from 'mjolnir.js';
 import {GeoJsonLayer, ScatterplotLayer, IconLayer, TextLayer} from '@deck.gl/layers';
 import {
@@ -54,7 +54,7 @@ import {GeoJsonEditModeType, isPointerDownOwned} from '../edit-modes/geojson-edi
 import {Color} from '../utils/types';
 import {PROJECTED_PIXEL_SIZE_MULTIPLIER} from '../constants';
 
-import {EditableLayer, EditableLayerProps} from './editable-layer';
+import {EditableLayer, EditableLayerProps, getEditableRows} from './editable-layer';
 import {EditablePathLayer} from './editable-path-layer';
 import {Feature, FeatureCollection, SimpleFeatureCollection} from '../utils/geojson-types';
 
@@ -146,8 +146,8 @@ export type EditableGeoJsonLayerProps<DataT = any> = EditableLayerProps & {
   modeConfig?: any;
   selectedFeatureIndexes?: number[];
   /**
-   * Reports proposed edits asynchronously in input order. Return a promise for a deferred
-   * data change to hold later input until the application has applied or declined the edit.
+   * Reports edits in input order. For a deferred change, return a promise. The next
+   * input waits for new data or settlement, whichever comes first. Rejections go to onError.
    */
   onEdit?:
     | ((editAction: EditAction<DataT>) => void)
@@ -319,7 +319,7 @@ export class EditableGeoJsonLayer extends EditableLayer<
     isDraggingWithPrimaryButton: boolean;
     cursor?: 'grabbing' | 'grab' | null;
     // Allow a controlled component to apply any pending edit from this gesture.
-    dragEdits?: WeakSet<object>;
+    dragEdits?: {collections: WeakSet<object>; latestRows?: unknown[]};
     mode: GeoJsonEditModeType;
     lastPointerMoveEvent: PointerMoveEvent;
     tentativeFeature?: Feature;
@@ -612,18 +612,27 @@ export class EditableGeoJsonLayer extends EditableLayer<
         // This supports double-click where we need to ensure that there's a re-render between the two clicks
         // even though the data wasn't changed, just the internal tentative feature.
         this.setNeedsUpdate();
-        if (editAction.updatedData && typeof editAction.updatedData === 'object') {
-          this.state.dragEdits?.add(editAction.updatedData);
-          // A tentative hover echoes the current collection, including external replacements.
-          if (this._input && editAction.updatedData !== props.data) {
-            this.state._editableLayerState.inputQueue.recordEdit(
-              props.data,
-              editAction.updatedData
-            );
+        const {updatedData} = editAction;
+        // A tentative hover echoes the current collection, including external replacements.
+        if (updatedData && typeof updatedData === 'object' && updatedData !== props.data) {
+          const {dragEdits} = this.state;
+          if (dragEdits) {
+            dragEdits.collections.add(updatedData);
+            dragEdits.latestRows = getEditableRows(updatedData);
+          }
+          if (this._input) {
+            this.state._editableLayerState.inputQueue.recordEdit(props.data, updatedData);
           }
         }
         const pending = props.onEdit(editAction);
-        if (pending && this._input) this._input.commits.push(pending);
+        if (pending) {
+          // Observe rejections even after a render has released the input queue.
+          const commit = Promise.resolve(pending).catch(error => {
+            const cause = error instanceof Error ? error : new Error(String(error));
+            (this.getCurrentLayer() || this).raiseError(cause, 'processing onEdit');
+          });
+          this._input?.commits.push(commit);
+        }
       },
       onUpdateCursor: (cursor: string | null | undefined) => {
         this.setState({cursor});
@@ -781,14 +790,21 @@ export class EditableGeoJsonLayer extends EditableLayer<
 
   private _hasReplacedTarget(data: SimpleFeatureCollection, selected: number[]): boolean {
     const {dragEdits, selectedFeatures} = this.state;
-    if (dragEdits?.has(data) || this.state._editableLayerState.inputQueue?.latestEdit === data)
+    if (
+      dragEdits?.collections.has(data) ||
+      this.state._editableLayerState.inputQueue?.latestEdit === data
+    )
       return false;
     // A new feature can occupy the same index while input is in flight.
     // Preserve unchanged rows and stable GeoJSON IDs, including numeric zero.
     return selected.some((index, i) => {
       const before = selectedFeatures?.[i];
       const after = data?.features?.[index];
-      return before !== after && (before?.id == null || before.id !== after?.id);
+      if (before === after || (before?.id != null && before.id === after?.id)) return false;
+      // React may wrap the accepted features in a new collection or deserialize
+      // the edit. Only compare the selected row against this drag's proposal.
+      const proposed = dragEdits?.latestRows?.[index];
+      return !proposed || !_deepEqual(proposed, after, -1);
     });
   }
 
@@ -821,7 +837,7 @@ export class EditableGeoJsonLayer extends EditableLayer<
       !(this._input?.targetChanged && this._input.props.modeConfig?.booleanOperation);
     this.setState({
       isDraggingWithPrimaryButton,
-      dragEdits: isDraggingWithPrimaryButton ? new WeakSet<object>() : undefined
+      dragEdits: isDraggingWithPrimaryButton ? {collections: new WeakSet<object>()} : undefined
     });
     if (!isDraggingWithPrimaryButton) {
       return;
