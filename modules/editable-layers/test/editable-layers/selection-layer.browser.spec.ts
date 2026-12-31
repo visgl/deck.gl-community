@@ -71,6 +71,7 @@ test.each([
   const onError = vi.fn();
   const deck = new Deck({
     parent: host,
+    deviceProps: {type: 'webgl'},
     width: 600,
     height: 600,
     useDevicePixels: false,
@@ -117,6 +118,7 @@ async function withTarget(target, run, {size = 600, zoom = 4} = {}) {
   const onError = vi.fn();
   const deck = new Deck({
     parent: host,
+    deviceProps: {type: 'webgl'},
     width: size,
     height: size,
     useDevicePixels: false,

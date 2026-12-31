@@ -33,6 +33,7 @@ test('real canvas clicks update polygon vertices immediately and double-click fi
   try {
     await new Promise<void>((resolve, reject) => {
       deck = new Deck({
+        deviceProps: {type: 'webgl'},
         canvas,
         width: 256,
         height: 256,
@@ -125,6 +126,7 @@ test('clicks on React DeckGL children reach the layer through the events root', 
   try {
     await new Promise<void>((resolve, reject) => {
       deck = new Deck({
+        deviceProps: {type: 'webgl'},
         canvas,
         width: 256,
         height: 256,

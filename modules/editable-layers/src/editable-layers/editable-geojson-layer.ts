@@ -144,6 +144,7 @@ export type EditableGeoJsonLayerProps<DataT = any> = EditableLayerProps & {
   lineWidthScale?: number;
   lineWidthMinPixels?: number;
   lineWidthMaxPixels?: number;
+  /** Extra width in pixels on each side of a polygon stroke during picking only. */
   pickingLineWidthExtraPixels?: number;
   lineWidthUnits?: string;
   lineJointRounded?: boolean;
