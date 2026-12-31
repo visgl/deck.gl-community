@@ -28,3 +28,13 @@ export {
   type OrbitPropagator,
   type OrbitSample
 } from './orbit-layer/orbit-propagator';
+export {
+  CelestialBodyLayer,
+  getClipDistances,
+  type BodyCaster,
+  type BodyRadii,
+  type CelestialBodyLayerProps,
+  type CelestialBodyPickingInfo,
+  type ClipDistancesOptions,
+  type SunLight
+} from './celestial-body-layer/index';

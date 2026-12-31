@@ -1,0 +1,277 @@
+.celestial-bodies {
+  --line: #2b2f36;
+  --text: #e9e7e2;
+  --quiet: #a3a6ad;
+  --sun: #ffe29e;
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  background: #000;
+  color: var(--text);
+  color-scheme: dark;
+  font: 14px/1.4 system-ui, sans-serif;
+}
+
+.celestial-bodies .view {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.celestial-bodies .markers {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.celestial-bodies .marker {
+  position: absolute;
+  left: -14px;
+  top: -14px;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.celestial-bodies .marker.dot::after {
+  position: absolute;
+  left: 11px;
+  top: 11px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color);
+  content: '';
+}
+
+.celestial-bodies .marker span {
+  position: absolute;
+  left: calc(var(--radius) + 18px);
+  top: 4px;
+  padding: 0 4px;
+  line-height: 20px;
+  text-shadow: 0 0 4px #000, 0 0 2px #000;
+}
+
+.celestial-bodies .marker:hover span {
+  text-decoration: underline;
+}
+
+.celestial-bodies .view:focus-visible::after {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border: 2px solid var(--sun);
+  content: '';
+  pointer-events: none;
+}
+
+.celestial-bodies .error {
+  position: absolute;
+  inset: 16px 16px auto;
+  z-index: 1;
+  margin: 0;
+  text-align: center;
+}
+
+.celestial-bodies .panel {
+  position: absolute;
+  left: 20px;
+  bottom: 20px;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 12px 8px;
+  align-items: end;
+  box-sizing: border-box;
+  width: 324px;
+  max-height: calc(100% - 40px);
+  padding: 16px;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: rgb(12 13 16 / 88%);
+}
+
+.celestial-bodies h1 {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.celestial-bodies .targets,
+.celestial-bodies .events,
+.celestial-bodies .readout,
+.celestial-bodies .credits {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.celestial-bodies .targets {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+
+.celestial-bodies legend,
+.celestial-bodies .field {
+  padding: 0;
+  color: var(--quiet);
+  font-size: 12px;
+}
+
+.celestial-bodies legend {
+  margin-bottom: 4px;
+}
+
+.celestial-bodies .targets label {
+  position: relative;
+}
+
+.celestial-bodies .targets input {
+  position: absolute;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.celestial-bodies .targets label span {
+  display: block;
+  padding: 7px 0;
+  border: 1px solid var(--line);
+  margin-left: -1px;
+  text-align: center;
+}
+
+.celestial-bodies .targets label:first-of-type span {
+  border-radius: 4px 0 0 4px;
+  margin-left: 0;
+}
+
+.celestial-bodies .targets label:last-of-type span {
+  border-radius: 0 4px 4px 0;
+}
+
+.celestial-bodies .targets input:checked + span {
+  background: var(--sun);
+  color: #15130c;
+}
+
+.celestial-bodies .field {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.celestial-bodies .panel button,
+.celestial-bodies .field input,
+.celestial-bodies .field select {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  margin: 0;
+  background: #17191e;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.celestial-bodies .panel button {
+  min-width: 72px;
+  cursor: pointer;
+}
+
+.celestial-bodies .panel button:hover,
+.celestial-bodies .targets label:hover input:not(:checked) + span {
+  background: #23262d;
+}
+
+.celestial-bodies :is(button, input, select):focus-visible,
+.celestial-bodies .targets input:focus-visible + span {
+  outline: 2px solid var(--sun);
+  outline-offset: 2px;
+}
+
+.celestial-bodies .events {
+  display: grid;
+  gap: 8px;
+}
+
+.celestial-bodies .events button {
+  text-align: left;
+}
+
+.celestial-bodies .readout {
+  min-height: 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+.celestial-bodies .credits {
+  color: var(--quiet);
+  font-size: 11px;
+}
+
+/* A narrow page: the scene is above the controls. */
+@media (max-width: 640px) {
+  .celestial-bodies {
+    display: grid;
+    grid-template-rows: minmax(40%, 1fr) auto;
+  }
+
+  .celestial-bodies .view {
+    position: relative;
+    inset: auto;
+  }
+
+  .celestial-bodies .panel {
+    position: relative;
+    left: auto;
+    bottom: auto;
+    gap: 8px;
+    width: 100%;
+    max-height: none;
+    padding: 10px 12px;
+    border-width: 1px 0 0;
+    border-radius: 0;
+    background: #0c0d10;
+  }
+
+  .celestial-bodies h1 {
+    font-size: 15px;
+  }
+
+  .celestial-bodies .events {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .celestial-bodies .events button {
+    padding: 0 6px;
+    font-size: 12px;
+    text-align: center;
+  }
+
+  /* 16 pixels prevents the zoom of iOS when a field gets the focus. */
+  .celestial-bodies .field input,
+  .celestial-bodies .field select {
+    font-size: 16px;
+  }
+}

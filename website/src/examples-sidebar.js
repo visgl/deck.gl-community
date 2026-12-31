@@ -67,6 +67,11 @@ const sidebars = {
     },
     {
       type: 'category',
+      label: '@deck.gl-community/layers/space-layers',
+      items: ['layers/celestial-bodies']
+    },
+    {
+      type: 'category',
       label: '@deck.gl-community/layers/geo-layers',
       items: [
         'geo-layers/satellite-orbits',

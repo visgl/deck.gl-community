@@ -179,7 +179,7 @@
           {
             "type": "category",
             "label": "Space",
-            "items": ["modules/layers/api-reference/orbit-layer"]
+            "items": ["modules/layers/api-reference/celestial-body-layer", "modules/layers/api-reference/orbit-layer"]
           }
         ]
       },
